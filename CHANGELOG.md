@@ -35,3 +35,11 @@
 - Nút AI mờ khi chưa có key Gemini, rê chuột hiện hướng dẫn vào Cài đặt. Hộp xác nhận lần đầu gửi dữ liệu nêu rõ dữ liệu, nơi nhận, dung lượng ước tính. Log lỗi API che key.
 - Provider giả (`?mockAI=1`, `?mockAI=bad`) để kiểm thử không cần key.
 - Kiểm thử: 61 unit test (thêm hậu xử lý AI, JSON lỗi, mốc ngoài phạm vi, transcript, che key); 4 E2E AI.
+
+## G4 — Đóng gói Electron portable và GitHub Actions
+
+- Electron 45: phục vụ bản web qua scheme riêng `app://bundle/` (secure context; Worker, WASM, WebCodecs chạy như web), scheme `media://` phục vụ video theo đường dẫn tuyệt đối có hỗ trợ HTTP Range (mở lại dự án tự nạp video), preload tối thiểu qua `contextBridge` (contextIsolation, sandbox).
+- IPC: hộp thoại lưu/mở của hệ điều hành, ghi file xuất theo vị trí (hủy thì xóa file dở), đọc/ghi `.timeline.json`, mã hóa key bằng `safeStorage` (API async), gọi ElevenLabs/Gemini qua main process (`net.fetch`, chỉ cho phép 2 host), tự lưu phiên trước khi đóng cửa sổ.
+- electron-builder: target `portable` x64 (`VideoEditorPCGX-<version>-portable.exe`), không đóng gói node_modules (mọi thứ đã bundle bởi Vite). Build được cả trên Linux không cần Wine.
+- GitHub Actions: `pages.yml` (push `main` → typecheck, unit test, build với `BASE_PATH=/<tên repo>/`, deploy Pages), `release.yml` (push tag `v*` → build `.exe` trên `windows-latest`, gắn vào GitHub Releases).
+- Kiểm thử: `npm run test:electron` mở bản Electron đóng gói (Linux), nạp video, kiểm tra `media://` (206 + Content-Range), safeStorage, mở lại video theo đường dẫn, phân tích, xuất 1080×1920 qua IPC (ffprobe xác nhận).

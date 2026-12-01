@@ -19,7 +19,8 @@
     "gen:fixtures": "bash scripts/gen-fixtures.sh",
     "build:electron": "npm run assets && vite build --mode electron && node scripts/build-electron.mjs",
     "electron:start": "npm run build:electron && electron .",
-    "dist:win": "npm run build:electron && electron-builder --win portable --publish never"
+    "dist:win": "npm run build:electron && electron-builder --win portable --publish never",
+    "test:electron": "electron-builder --linux dir --publish never && node tests/electron-smoke.cjs"
   },
   "dependencies": {
     "@fontsource/be-vietnam-pro": "5.3.0",
