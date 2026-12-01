@@ -46,7 +46,7 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.getByTestId('export-dialog').waitFor();
   await page.screenshot({ path: `${DIR}/06-hop-thoai-xuat.png` });
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Đóng', exact: true }).click();
+  await page.getByTestId('export-dialog').waitFor({ state: 'detached' });
 
   await page.getByRole('button', { name: 'Cài đặt' }).click();
   await page.getByTestId('settings-dialog').waitFor();

@@ -43,3 +43,11 @@
 - electron-builder: target `portable` x64 (`VideoEditorPCGX-<version>-portable.exe`), không đóng gói node_modules (mọi thứ đã bundle bởi Vite). Build được cả trên Linux không cần Wine.
 - GitHub Actions: `pages.yml` (push `main` → typecheck, unit test, build với `BASE_PATH=/<tên repo>/`, deploy Pages), `release.yml` (push tag `v*` → build `.exe` trên `windows-latest`, gắn vào GitHub Releases).
 - Kiểm thử: `npm run test:electron` mở bản Electron đóng gói (Linux), nạp video, kiểm tra `media://` (206 + Content-Range), safeStorage, mở lại video theo đường dẫn, phân tích, xuất 1080×1920 qua IPC (ffprobe xác nhận).
+
+## G5 — Tài liệu, hoàn thiện kiểm thử
+
+- README tiếng Việt: cách dùng bản web và bản portable, phím tắt, cách lấy API key ElevenLabs và Gemini, dữ liệu gửi đi, thời gian phân tích đo được (video 60 phút 1080p), lệnh phát triển, phát hành, việc cần tự làm.
+- Báo cáo kiểm thử `docs/test-report.md`, ảnh chụp màn hình `docs/screenshots/` (7 trạng thái).
+- Thêm E2E: tự lưu + khôi phục phiên, hủy xuất (xóa cả file rỗng do hộp thoại lưu tạo ra); phím Esc đóng hộp thoại; danh sách phương án AI tự cuộn vào tầm nhìn.
+- KNOWN_ISSUES.md cập nhật đầy đủ các hạn chế còn lại.
+- Kết quả cuối: typecheck đạt, 61/61 unit test, 12/12 E2E, smoke test Electron đạt.

@@ -117,40 +117,40 @@ Model MediaPipe: `blaze_face_full_range.tflite` (float16, nhận mặt nhỏ/xa 
 ## 5. Danh sách việc theo giai đoạn
 
 ### G1 — Khung app và luồng cơ bản
-- [ ] Scaffold Vite/React/TS, theme tối, font cục bộ, cảnh báo trình duyệt không hỗ trợ
-- [ ] Nạp video (nút + kéo thả), đọc metadata, kiểm tra codec, hash 1 MB đầu
-- [ ] Store dự án + lịch sử lệnh (undo/redo)
-- [ ] PreviewEngine: phát liền mạch qua các đoạn, crop theo tỉ lệ, chế độ xem khung gốc + hộp kéo
-- [ ] Chọn tỉ lệ 9:16 / 3:4 / Tự do (cấu hình trong `src/config/aspects.ts`)
-- [ ] Timeline: thước, kim phát, zoom Ctrl+lăn, cuộn, cắt mép, tách (S), xóa dồn (Delete), kéo đổi thứ tự, nhân bản (Ctrl+D), hút dính, phím tắt
-- [ ] Cột phải: thuộc tính đoạn
-- [ ] Xuất MP4 H.264+AAC trong worker, tiến độ + Hủy, kiểm tra lại file
-- [ ] Lưu/mở .timeline.json, tự lưu IndexedDB 30 s + khi đóng, hỏi khôi phục
-- [ ] Unit test: timeline ops, crop, đọc/ghi .timeline.json; script tạo fixture ffmpeg
+- [x] Scaffold Vite/React/TS, theme tối, font cục bộ, cảnh báo trình duyệt không hỗ trợ
+- [x] Nạp video (nút + kéo thả), đọc metadata, kiểm tra codec, hash 1 MB đầu
+- [x] Store dự án + lịch sử lệnh (undo/redo)
+- [x] PreviewEngine: phát liền mạch qua các đoạn, crop theo tỉ lệ, chế độ xem khung gốc + hộp kéo
+- [x] Chọn tỉ lệ 9:16 / 3:4 / Tự do (cấu hình trong `src/config/aspects.ts`)
+- [x] Timeline: thước, kim phát, zoom Ctrl+lăn, cuộn, cắt mép, tách (S), xóa dồn (Delete), kéo đổi thứ tự, nhân bản (Ctrl+D), hút dính, phím tắt
+- [x] Cột phải: thuộc tính đoạn
+- [x] Xuất MP4 H.264+AAC trong worker, tiến độ + Hủy, kiểm tra lại file
+- [x] Lưu/mở .timeline.json, tự lưu IndexedDB 30 s + khi đóng, hỏi khôi phục
+- [x] Unit test: timeline ops, crop, đọc/ghi .timeline.json; script tạo fixture ffmpeg
 
 ### G2 — Phân tích và reframe
-- [ ] analysis.worker: thumbnail, waveform, chuyển cảnh, khoảng lặng, theo dõi chủ thể (MediaPipe + chuyển động)
-- [ ] Làm mượt + keyframe tự động + đánh dấu hai người xa nhau
-- [ ] Hiển thị thumbnail/waveform/lane keyframe trên timeline
-- [ ] Nút "Chuyển Short thủ công" + tham số + seed + "Trộn lại"
-- [ ] Unit test: làm mượt, chọn đoạn thủ công, snap
-- [ ] Đo thời gian phân tích video 60 phút 1080p
+- [x] analysis.worker: thumbnail, waveform, chuyển cảnh, khoảng lặng, theo dõi chủ thể (MediaPipe + chuyển động)
+- [x] Làm mượt + keyframe tự động + đánh dấu hai người xa nhau
+- [x] Hiển thị thumbnail/waveform/lane keyframe trên timeline
+- [x] Nút "Chuyển Short thủ công" + tham số + seed + "Trộn lại"
+- [x] Unit test: làm mượt, chọn đoạn thủ công, snap
+- [x] Đo thời gian phân tích video 60 phút 1080p
 
 ### G3 — AI
-- [ ] Cài đặt (key, model, ngôn ngữ, ngưỡng), "Kiểm tra kết nối", lưu key (localStorage / safeStorage)
-- [ ] Tách audio Opus mono 64 kbps, ElevenLabs STT, Gemini chép lời dự phòng
-- [ ] Nhánh có lời / không lời, Phân tích sâu (proxy 360p qua Files API)
-- [ ] Prompt + structured output, hậu xử lý, thử lại khi JSON lỗi
-- [ ] Danh sách phương án, hộp xác nhận gửi dữ liệu, provider giả cho kiểm thử
-- [ ] Unit test hậu xử lý AI
+- [x] Cài đặt (key, model, ngôn ngữ, ngưỡng), "Kiểm tra kết nối", lưu key (localStorage / safeStorage)
+- [x] Tách audio Opus mono 64 kbps, ElevenLabs STT, Gemini chép lời dự phòng
+- [x] Nhánh có lời / không lời, Phân tích sâu (proxy 360p qua Files API)
+- [x] Prompt + structured output, hậu xử lý, thử lại khi JSON lỗi
+- [x] Danh sách phương án, hộp xác nhận gửi dữ liệu, provider giả cho kiểm thử
+- [x] Unit test hậu xử lý AI
 
 ### G4 — Đóng gói
-- [ ] Electron main/preload, scheme app:// và media://, IPC lưu file/hộp thoại/safeStorage/http
-- [ ] electron-builder portable Windows
-- [ ] GitHub Actions: Pages (main) và Release .exe (tag v*)
+- [x] Electron main/preload, scheme app:// và media://, IPC lưu file/hộp thoại/safeStorage/http
+- [x] electron-builder portable Windows
+- [x] GitHub Actions: Pages (main) và Release .exe (tag v*)
 
 ### G5 — Hoàn thiện
-- [ ] README tiếng Việt, E2E Playwright đầy đủ, ảnh chụp màn hình, báo cáo kiểm thử, dọn KNOWN_ISSUES.md
+- [x] README tiếng Việt, E2E Playwright đầy đủ, ảnh chụp màn hình, báo cáo kiểm thử, dọn KNOWN_ISSUES.md
 
 ## 6. Giả định đã tự quyết (không hỏi lại theo mục 0)
 

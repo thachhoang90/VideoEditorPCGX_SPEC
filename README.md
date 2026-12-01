@@ -8,6 +8,10 @@ Công cụ chuyển video ngang dài (16:9) thành video dọc ngắn cho YouTub
 
 Mọi chức năng chạy offline, trừ hai lời gọi API (ElevenLabs, Gemini). Video gốc không rời khỏi máy.
 
+![Giao diện sau khi tạo phương án AI](docs/screenshots/05-danh-sach-phuong-an-ai.png)
+
+Thêm ảnh: [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
+
 ## Yêu cầu
 
 - Google Chrome hoặc Microsoft Edge bản mới trên Windows (cần WebCodecs và File System Access). Trình duyệt khác sẽ thấy cảnh báo.
@@ -117,6 +121,14 @@ Kiến trúc và lựa chọn kỹ thuật: [PLAN.md](PLAN.md). Kết quả ki�
 
 - Push nhánh `main` → workflow **Deploy GitHub Pages** build và deploy (base path tự lấy theo tên repo).
 - Push tag `v*` (ví dụ `git tag v0.1.0` rồi `git push origin v0.1.0`) → workflow **Release Windows portable** build `.exe` trên `windows-latest` và gắn vào GitHub Releases.
+
+## Việc cần tự làm
+
+1. Merge nhánh `claude/dazzling-brown-3ywxr6` vào `main` của repo `VideoEditorPCGX_SPEC`.
+2. Bật GitHub Pages: Settings → Pages → Build and deployment → Source: **GitHub Actions**. Sau khi push/merge vào `main`, workflow "Deploy GitHub Pages" sẽ deploy lên `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/`.
+3. Tạo bản portable: push tag, ví dụ `git tag v0.1.0` rồi `git push origin v0.1.0`; file `.exe` sẽ được gắn vào trang Releases.
+4. Nhập key Gemini (và ElevenLabs nếu có) trong Cài đặt, bấm "Kiểm tra kết nối", thử "Chuyển Short bằng AI" với một video ngắn (≤ 2 phút) trước.
+5. Trên bản web, kiểm tra "Kiểm tra kết nối" ElevenLabs: nếu báo lỗi CORS thì dùng bản portable cho ElevenLabs (xem KNOWN_ISSUES.md mục 1).
 
 ## Giới hạn hiện tại
 

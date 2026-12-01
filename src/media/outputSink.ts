@@ -55,7 +55,11 @@ export async function fileHandleSink(handle: FileSystemFileHandle): Promise<Outp
     location: handle.name,
     write: (position, data) => writable.write({ type: 'write', position, data: data as unknown as BufferSource }),
     close: () => writable.close(),
-    abort: () => writable.abort().catch(() => {}),
+    abort: async () => {
+      await writable.abort().catch(() => {});
+      // Chrome creates the (empty) file when the picker returns: remove it too.
+      await (handle as unknown as { remove?: () => Promise<void> }).remove?.().catch(() => {});
+    },
     readBack: async () => ({ kind: 'file', file: await handle.getFile() }),
   };
 }
