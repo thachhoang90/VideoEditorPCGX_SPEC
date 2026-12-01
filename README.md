@@ -1,0 +1,123 @@
+# Video Editor PCGX - thsky
+
+Công cụ chuyển video ngang dài (16:9) thành video dọc ngắn cho YouTube Shorts, TikTok, Facebook Reels. Chạy hoàn toàn trong trình duyệt (không có server), có bản Windows portable một file `.exe`.
+
+- **Tự động reframe:** phân tích video và đặt khung dọc (mặc định 9:16) bám theo khuôn mặt, người hoặc vùng chuyển động; nhảy thẳng tại điểm chuyển cảnh.
+- **Chọn đoạn:** cắt tay trên timeline, hoặc bấm **Chuyển Short thủ công** (offline, có seed) / **Chuyển Short bằng AI** (ElevenLabs chép lời + Gemini chọn đoạn) để app tự xếp đoạn lên timeline rồi sửa tiếp.
+- **Xuất MP4 dọc** H.264 + AAC 720p/1080p, ghi thẳng ra ổ đĩa.
+
+Mọi chức năng chạy offline, trừ hai lời gọi API (ElevenLabs, Gemini). Video gốc không rời khỏi máy.
+
+## Yêu cầu
+
+- Google Chrome hoặc Microsoft Edge bản mới trên Windows (cần WebCodecs và File System Access). Trình duyệt khác sẽ thấy cảnh báo.
+- Video đầu vào: MP4/MOV/MKV với H.264 chạy chắc chắn. HEVC/H.265, VP9, AV1 chỉ chạy nếu máy giải mã được; nếu không, app báo bằng tiếng Việt và gợi ý chuyển sang H.264 (HandBrake preset "Fast 1080p30" hoặc `ffmpeg -i vao.mkv -c:v libx264 -crf 20 -c:a aac ra.mp4`).
+
+## Dùng bản web
+
+Mở link GitHub Pages: `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/` (có sau khi bật Pages và merge vào nhánh `main`, xem mục "Việc cần tự làm").
+
+1. **Nhập video:** bấm "Nhập video" hoặc kéo thả file vào cửa sổ. App đọc thông tin file rồi phân tích nền (thanh tiến độ ở trên, có nút Hủy). Giao diện vẫn dùng được trong lúc phân tích.
+2. **Xem trước:** khung giữa hiện đúng khung dọc đầu ra. Bấm "Xem khung gốc" để thấy toàn bộ khung 16:9 với hộp cắt: kéo hộp để đặt khung thủ công (tạo keyframe tại kim phát), kéo góc để zoom, ở tỉ lệ "Tự do" kéo mép để đổi tỉ lệ.
+3. **Chọn đoạn:**
+   - Chọn thời lượng mục tiêu (15/30/45/60/90/180 giây hoặc tự nhập).
+   - **Chuyển Short thủ công:** chạy ngay, không cần mạng. Mở "Tùy chọn chọn đoạn thủ công" để chỉnh độ dài mỗi đoạn, kiểu chọn (Rải đều / Ngẫu nhiên / Ưu tiên đoạn sôi động), giữ thứ tự, bỏ qua đầu/cuối, seed. "Trộn lại" đổi seed để ra phương án khác; cùng seed luôn ra cùng kết quả.
+   - **Chuyển Short bằng AI:** cần key Gemini (xem dưới). Lần đầu gửi dữ liệu, app hỏi xác nhận và ghi rõ dữ liệu nào gửi tới ai, dung lượng ước tính. Kết quả là danh sách phương án (tiêu đề, câu hook, điểm, thời lượng); phương án điểm cao nhất tự nạp lên timeline, bấm phương án khác để nạp.
+4. **Sửa trên timeline:** kéo mép đoạn để cắt, `S` tách tại kim phát, `Delete` xóa và dồn khoảng trống, kéo thả đổi thứ tự, `Ctrl+D` nhân bản. Đoạn do AI (tím) hoặc thuật toán (cam) chọn có màu riêng, rê chuột để xem lý do. Cột phải chỉnh điểm vào/ra, âm lượng, chế độ khung (Theo chủ thể / Giữa khung / Thủ công / Vừa khung + nền mờ), zoom.
+5. **Xuất video:** bấm "Xuất video", chọn 720p / 1080p / theo độ phân giải gốc của vùng cắt và mức chất lượng, chọn nơi lưu. Xuất xong app đọc lại file để kiểm tra thời lượng và kích thước khung.
+6. **Lưu dự án:** "Lưu" (`Ctrl+S`) ghi file `<tên>.timeline.json` (không chứa API key). App còn tự lưu vào trình duyệt mỗi 30 giây và khi đóng; lần mở sau sẽ hỏi khôi phục. Bản web không giữ được đường dẫn file nên khi mở lại dự án cần chọn lại video nguồn; app kiểm tra khớp bằng tên + dung lượng + hash 1 MB đầu. Schema file mô tả ở [docs/timeline-schema.md](docs/timeline-schema.md) để có thể nhờ AI tạo/sửa file rồi mở vào app.
+
+### Phím tắt
+
+| Phím | Tác dụng |
+|---|---|
+| Space | Phát / dừng |
+| ← / → | Lùi / tiến 1 khung (Shift: 10 khung) |
+| S | Tách tại kim phát |
+| Delete | Xóa đoạn đang chọn, dồn khoảng trống |
+| Ctrl+D | Nhân bản đoạn |
+| Ctrl+Z / Ctrl+Y | Hoàn tác / Làm lại |
+| Ctrl+S | Lưu dự án (Ctrl+Shift+S: lưu thành file khác) |
+| Ctrl + lăn chuột | Phóng to / thu nhỏ timeline |
+
+## Dùng bản Windows portable
+
+1. Vào trang **Releases** của repo, tải `VideoEditorPCGX-<phiên bản>-portable.exe`.
+2. Chạy trực tiếp, không cần cài. File chưa có chữ ký số nên lần đầu Windows SmartScreen có thể cảnh báo: bấm "More info" → "Run anyway".
+3. Cách dùng giống bản web. Khác biệt: lưu/xuất dùng hộp thoại của Windows; dự án lưu đường dẫn tuyệt đối của video nên mở lại tự nạp video; API key được mã hóa bằng `safeStorage` của Windows; mọi lời gọi API đi qua tiến trình chính (không bị giới hạn CORS).
+
+## Lấy API key
+
+Key chỉ lưu trên máy của bạn (bản web: localStorage của trình duyệt; bản portable: mã hóa bằng safeStorage). Nhập trong **Cài đặt** rồi bấm **Kiểm tra kết nối**. Tên menu trên trang của nhà cung cấp có thể thay đổi theo thời gian.
+
+### Gemini (bắt buộc cho nút AI)
+
+1. Vào Google AI Studio (`aistudio.google.com`), đăng nhập tài khoản Google.
+2. Chọn **Get API key** → **Create API key** (chọn hoặc tạo một Google Cloud project).
+3. Copy key (thường bắt đầu bằng `AIza`) và dán vào ô "API key Gemini".
+4. Bấm "Kiểm tra kết nối": app tải danh sách model vào ô gợi ý. Model mặc định là `gemini-3.8-flash` (model Flash hiện hành theo tài liệu Google lúc build); có thể đổi trong Cài đặt.
+
+### ElevenLabs (tùy chọn, để chép lời chính xác)
+
+1. Đăng nhập `elevenlabs.io`, vào phần **Developers / API Keys** (hoặc biểu tượng tài khoản → API Keys).
+2. Tạo key mới, cấp quyền **Speech to Text** (nếu có chọn quyền).
+3. Copy key (thường bắt đầu bằng `sk_`) và dán vào ô "API key ElevenLabs".
+
+Không có key ElevenLabs thì app gửi âm thanh nén cho Gemini chép lời; độ chính xác điểm cắt sẽ thấp hơn.
+
+### Dữ liệu gửi đi khi dùng AI
+
+| Gửi tới | Dữ liệu | Dung lượng ước tính |
+|---|---|---|
+| ElevenLabs (hoặc Google nếu không có key ElevenLabs) | Âm thanh AAC mono ~64 kbps | ~0,5 MB mỗi phút video |
+| Google | Bản chép lời theo câu + danh sách cảnh (văn bản) | vài chục KB |
+| Google (video không lời) | Ảnh 320×180 mỗi cảnh (tối đa 120 ảnh) | ~14 KB mỗi ảnh |
+| Google (Phân tích sâu, video ngắn) | Bản 360p của video | ~3,7 MB mỗi phút |
+
+Bản chép lời được lưu trong dự án, lần sau không gọi lại.
+
+## Thời gian phân tích
+
+Đo bằng Chromium headless trong container Linux 4 nhân, không GPU (giải mã video và vẽ canvas bằng phần mềm). Trên Windows có GPU, Chrome/Edge giải mã H.264 bằng phần cứng nên dự kiến nhanh hơn; chưa đo được trên máy Windows thật.
+
+| Video | Thời lượng | Thời gian phân tích | Ghi chú |
+|---|---|---|---|
+| `sample_3min.mp4` 1920×1080, 30 fps, H.264 | 3 phút | 41–44 giây | 5 cảnh, 60 khoảng lặng, 180 thumbnail |
+| `long_60min.mp4` 1920×1080, 30 fps, H.264 | 60 phút | **14 phút 5 giây** (845 giây) | 108 000 khung, 100 cảnh, 1 200 khoảng lặng, 801 thumbnail |
+
+Phân bổ thời gian cho video 60 phút: vẽ/thu nhỏ khung 1080p lên canvas 461 giây, nhận diện khuôn mặt 174 giây, nhận diện người 136 giây, chờ giải mã 45 giây, âm thanh 15 giây. Phần lớn là vẽ canvas bằng phần mềm, phần việc mà GPU trên máy Windows làm nhanh hơn nhiều. Trong lúc đo có vài phút máy bận đóng gói Electron nên con số có thể cao hơn một chút. Kết quả phân tích lưu trong dự án (khoảng 2,7 MB cho video 60 phút) và cache theo file, mở lại không phân tích lại.
+
+## Phát triển
+
+```bash
+npm install
+```
+
+```bash
+npm run dev
+```
+
+| Lệnh | Việc |
+|---|---|
+| `npm run dev` | Dev server (Vite) |
+| `npm run build` | Build bản web vào `dist/` (đặt `BASE_PATH=/ten-repo/` khi build cho GitHub Pages) |
+| `npm run typecheck` | Kiểm tra kiểu TypeScript (web + Electron) |
+| `npm run test:unit` | Unit test (Vitest) |
+| `npm run gen:fixtures` | Tạo video mẫu bằng ffmpeg vào `tests/fixtures/` (cần ffmpeg) |
+| `npm run test:e2e` | E2E (Playwright, Chromium) — chạy `npm run build` và `npm run gen:fixtures` trước |
+| `npm run build:electron` | Build web cho Electron + bundle main/preload |
+| `npm run electron:start` | Chạy bản Electron từ mã nguồn |
+| `npm run dist:win` | Đóng gói `.exe` portable vào `release/` |
+
+Kiểm thử AI không cần key: mở app với `?mockAI=1` (provider giả, không gửi dữ liệu ra ngoài) hoặc `?mockAI=bad` (giả lập Gemini trả JSON lỗi). Có key thật thì tạo `.env.local` (đã nằm trong `.gitignore`) và chạy thử với video ngắn không quá 2 phút.
+
+Kiến trúc và lựa chọn kỹ thuật: [PLAN.md](PLAN.md). Kết quả kiểm thử: [docs/test-report.md](docs/test-report.md). Lỗi còn tồn tại: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
+### Phát hành
+
+- Push nhánh `main` → workflow **Deploy GitHub Pages** build và deploy (base path tự lấy theo tên repo).
+- Push tag `v*` (ví dụ `git tag v0.1.0` rồi `git push origin v0.1.0`) → workflow **Release Windows portable** build `.exe` trên `windows-latest` và gắn vào GitHub Releases.
+
+## Giới hạn hiện tại
+
+Không có phụ đề, chữ, nhạc nền, hiệu ứng, chuyển cảnh, bộ lọc màu, xuất 4K (ngoài phạm vi SPEC). Xem [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

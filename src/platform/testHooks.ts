@@ -6,6 +6,8 @@ import { engine } from '../media/player';
 import * as actions from '../state/actions';
 import * as analysis from '../state/analysisActions';
 import * as short from '../state/shortActions';
+import * as ai from '../state/aiActions';
+import { useSettings } from '../storage/settings';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -15,5 +17,7 @@ export function installTestHooks(): void {
     actions,
     analysis,
     short,
+    ai,
+    settings: useSettings,
   };
 }

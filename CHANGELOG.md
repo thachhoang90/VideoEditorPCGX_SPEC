@@ -24,3 +24,14 @@
 - Nút "Chuyển Short thủ công": tham số độ dài đoạn, kiểu chọn (Rải đều / Ngẫu nhiên / Ưu tiên đoạn sôi động), giữ thứ tự gốc, bỏ qua đầu/cuối, seed hiển thị, nút "Trộn lại"; đoạn không vắt qua điểm chuyển cảnh, điểm cắt bám khoảng lặng, tổng đúng thời lượng mục tiêu.
 - Sửa lỗi MediaPipe: loader ES-module chỉ tạo được một task mỗi URL → mỗi detector dùng loader riêng.
 - Kiểm thử: 47 unit test (thêm làm mượt, chọn đoạn thủ công + seed, snap, âm thanh, chuyển cảnh, chuyển động); E2E nghiệm thu: nạp video mẫu, reframe bám khối màu (sai số trung bình 2,5% bề ngang, khối nằm trọn trong khung 99,4% thời gian), tách/xóa/undo/redo, Chuyển Short thủ công 20 giây, xuất 1080×1920, ffprobe xác nhận.
+
+## G3 — Cài đặt API, Chuyển Short bằng AI
+
+- Cài đặt: API key ElevenLabs và Gemini (bản web lưu localStorage; bản Electron mã hóa safeStorage), nút "Kiểm tra kết nối" cho từng key, tên model Gemini (mặc định `gemini-3.8-flash`, ô gợi ý nạp danh sách model khi kiểm tra kết nối), ngôn ngữ chép lời (Tiếng Việt / English / tự nhận), ngưỡng "không lời" (20 từ/phút), ngưỡng video cho Phân tích sâu (20 phút).
+- Chuyển Short bằng AI: tách âm thanh AAC mono 64 kbps trong worker → ElevenLabs Scribe v2 (mốc thời gian từng từ, diarize) hoặc Gemini chép lời khi không có key ElevenLabs (cảnh báo độ chính xác thấp hơn); transcript lưu vào dự án, có rồi thì không gọi lại.
+- Nhánh có lời gửi Gemini transcript theo câu + danh sách cảnh; nhánh không lời gửi ảnh từng cảnh kèm mốc thời gian, chỉ số chuyển động, năng lượng âm thanh; tùy chọn Phân tích sâu gửi bản 360p qua Files API. Structured output (`responseJsonSchema`, dự phòng `responseFormat`) theo schema cố định của SPEC.
+- Hậu xử lý cục bộ: kiểm tra mốc, bỏ/kẹp mốc ngoài video, gộp chồng lấn, snap vào ranh giới từ hoặc khoảng lặng (đệm 0,15 giây), gộp đoạn cách < 0,3 giây, bỏ đoạn < 1 giây, đưa tổng thời lượng về ±10% mục tiêu bằng cách cắt/nới mép đoạn ít điểm nhất; JSON lỗi thì thử lại 1 lần rồi báo tiếng Việt và gợi ý Chuyển Short thủ công.
+- Danh sách phương án (tiêu đề, hook, điểm, thời lượng), tự nạp phương án điểm cao nhất, bấm để nạp phương án khác (hoàn tác được).
+- Nút AI mờ khi chưa có key Gemini, rê chuột hiện hướng dẫn vào Cài đặt. Hộp xác nhận lần đầu gửi dữ liệu nêu rõ dữ liệu, nơi nhận, dung lượng ước tính. Log lỗi API che key.
+- Provider giả (`?mockAI=1`, `?mockAI=bad`) để kiểm thử không cần key.
+- Kiểm thử: 61 unit test (thêm hậu xử lý AI, JSON lỗi, mốc ngoài phạm vi, transcript, che key); 4 E2E AI.

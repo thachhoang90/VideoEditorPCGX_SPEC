@@ -8,6 +8,8 @@ import { Overlays } from './Overlays';
 import { ExportDialog } from './ExportDialog';
 import { SettingsDialog } from './SettingsDialog';
 import { RestoreDialog } from './RestoreDialog';
+import { ConsentDialog } from './ConsentDialog';
+import { mockMode } from '../ai/mock';
 import { useShortcuts } from './useShortcuts';
 import { useEditor } from '../state/store';
 import { importVideo } from '../state/actions';
@@ -60,7 +62,8 @@ export function App() {
   return (
     <>
       {!support.ok && <div className="banner">{support.message}</div>}
-      <div className="app" style={!support.ok ? { height: 'calc(100% - 29px)' } : undefined}>
+      {mockMode() && <div className="banner info">Chế độ kiểm thử: AI dùng provider giả lập (?mockAI), không gửi dữ liệu ra ngoài.</div>}
+      <div className="app" style={!support.ok || mockMode() ? { height: `calc(100% - ${29 * ((support.ok ? 0 : 1) + (mockMode() ? 1 : 0))}px)` } : undefined}>
         <TopBar />
         <LeftPanel />
         <PreviewPanel />
@@ -71,6 +74,7 @@ export function App() {
       {dialogs.export && <ExportDialog />}
       {dialogs.settings && <SettingsDialog />}
       <RestoreDialog />
+      <ConsentDialog />
       {dragOver && <div className="drag-overlay">Thả video vào đây để nạp</div>}
     </>
   );

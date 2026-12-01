@@ -61,6 +61,18 @@ export function ShortPanel() {
         </div>
       </div>
       <AiButton />
+      <details className="advanced">
+        <summary>Tùy chọn AI</summary>
+        <label className="row" style={{ marginBottom: 6 }} title="Bỏ qua chép lời, chọn đoạn theo hình ảnh">
+          <input type="checkbox" checked={short.noSpeech} onChange={(e) => setShort({ noSpeech: e.target.checked })} data-testid="ai-nospeech" /> Video không lời
+        </label>
+        <label className="row" style={{ marginBottom: 6 }}>
+          <input type="checkbox" checked={short.allowReorder} onChange={(e) => setShort({ allowReorder: e.target.checked })} /> Cho phép đảo thứ tự nếu kể chuyện tốt hơn
+        </label>
+        <label className="row" style={{ marginBottom: 6 }} title="Gửi bản 360p qua Files API của Gemini (chỉ video ngắn)">
+          <input type="checkbox" checked={short.deepAnalysis} onChange={(e) => setShort({ deepAnalysis: e.target.checked })} /> Phân tích sâu (nhánh không lời)
+        </label>
+      </details>
       <div className="row" style={{ marginTop: 8 }}>
         <button className="btn big" disabled={!ready} onClick={runManualShort} data-testid="manual-short" title="Chọn đoạn ngẫu nhiên có kiểm soát, chạy offline">
           <Shuffle size={16} /> Chuyển Short thủ công

@@ -2,4 +2,38 @@
 
 Lỗi và hạn chế còn tồn tại. Mỗi mục ghi: mô tả, cách tái hiện, đã thử gì.
 
-_(Chưa có mục nào ở G1.)_
+## 1. Chưa xác minh được CORS của ElevenLabs trên bản web
+
+- **Mô tả:** mạng của môi trường build chặn `api.elevenlabs.io`, nên không gửi được preflight CORS để kiểm tra. Gemini đã kiểm tra thực tế: `generateContent` và `upload/v1beta/files` đều trả `access-control-allow-origin` cho origin GitHub Pages. Nếu ElevenLabs chặn CORS, nút "Kiểm tra kết nối" ElevenLabs trên bản web sẽ báo "Không kết nối được tới máy chủ API… có thể trình duyệt chặn CORS".
+- **Tái hiện:** mở bản web → Cài đặt → nhập key ElevenLabs → Kiểm tra kết nối.
+- **Đã thử:** preflight bằng curl (bị proxy chặn), đọc typings SDK chính thức (SDK có chế độ token dùng một lần cho frontend, gợi ý API cho phép gọi từ trình duyệt, nhưng chưa xác nhận được).
+- **Cách tránh:** bản Windows portable luôn gọi cả hai API qua main process (không phụ thuộc CORS). Bản web vẫn chép lời được bằng Gemini khi không dùng key ElevenLabs (độ chính xác điểm cắt thấp hơn). Không tự dựng server theo SPEC.
+
+## 2. Chưa chạy thử AI thật (không có API key trong môi trường build)
+
+- **Mô tả:** không có `.env.local` chứa key nên luồng ElevenLabs/Gemini thật chưa được gọi. Luồng AI được kiểm thử bằng provider giả (`?mockAI=1`), gồm cả JSON lỗi (`?mockAI=bad`), hậu xử lý, thử lại, xác nhận gửi dữ liệu.
+- **Tái hiện / kiểm tra khi có key:** Cài đặt → nhập key → Kiểm tra kết nối từng key → nạp video ≤ 2 phút → Chuyển Short bằng AI.
+- **Đã thử:** đối chiếu request với typings SDK ElevenLabs (`POST /v1/speech-to-text`, `model_id=scribe_v2`, `timestamps_granularity=word`, `diarize=true`) và discovery document REST của Gemini (`generateContent`, `responseMimeType` + `responseJsonSchema`, dự phòng `responseFormat`, Files API upload multipart).
+
+## 3. Phân tích video dài chậm hơn thực tế trong môi trường kiểm thử
+
+- **Mô tả:** số đo trong README lấy từ Chromium headless trong container Linux 4 nhân, không GPU (vẽ canvas và giải mã bằng phần mềm). Trên Windows có GPU, Chrome/Edge giải mã H.264 bằng phần cứng và vẽ canvas bằng GPU nên nhanh hơn đáng kể; chưa đo được trên máy Windows thật.
+- **Đã thử:** tối ưu thứ tự vẽ (một lần downscale khung 1080p cho cả phân tích cảnh và nhận diện), chạy MediaPipe bằng CPU (XNNPACK) thay vì GPU giả lập, detector người chỉ chạy 0,5 lần/giây khi không thấy mặt.
+
+## 4. File .exe portable chưa ký số và chưa chạy trên Windows thật
+
+- **Mô tả:** `.exe` build được trên Linux (electron-builder, không cần Wine) và trên GitHub Actions `windows-latest`, nhưng môi trường build không có Windows để mở thử. Bản Linux đóng gói từ cùng mã nguồn đã mở thử và chạy hết luồng (nạp video, phân tích, mở lại video qua `media://`, safeStorage, xuất MP4). File không có chữ ký số nên Windows SmartScreen sẽ cảnh báo lần đầu.
+- **Cách tránh:** SmartScreen → "More info" → "Run anyway".
+
+## 5. Nhận diện khuôn mặt rất nhỏ
+
+- **Mô tả:** dùng BlazeFace full-range trên khung 384×216. Mặt quá nhỏ (khoảng dưới 5–7% chiều cao khung) có thể không được nhận; khi đó app chuyển sang nhận diện người, rồi vùng chuyển động.
+- **Đã thử:** model short-range (không bắt được mặt cỡ vừa trong khung 16:9), full-range (bắt được, đang dùng).
+
+## 6. Xem trước có thể khựng rất ngắn ở điểm nối giữa hai đoạn rời nhau
+
+- **Mô tả:** khi đoạn kế tiếp nằm xa trong video gốc và thẻ video chờ chưa kịp nạp xong (đoạn rất ngắn, dưới ~0,3 giây, hoặc ổ đĩa chậm), có thể khựng vài khung. File xuất không bị ảnh hưởng (xuất giải mã độc lập từng khung).
+
+## 7. Tài liệu chính thức của thư viện được đọc qua nguồn thay thế
+
+- **Mô tả:** mạng build chặn các trang mediabunny.dev, ai.google.dev, elevenlabs.io, electronjs.org, electron.build. Tài liệu được đọc từ mã nguồn tài liệu trên GitHub, typings/OpenAPI trong gói npm chính thức và discovery document REST của Google (chi tiết ở PLAN.md mục 0). Tên model Gemini mặc định (`gemini-3.8-flash`) lấy từ README `@google/genai` và cookbook chính thức tại thời điểm build; đổi được trong Cài đặt.
