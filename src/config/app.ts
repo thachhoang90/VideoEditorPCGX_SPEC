@@ -9,8 +9,8 @@ export const ANALYSIS = {
   sceneFps: 15,
   /** Subject tracking samples per second (spec: 2–4). */
   trackFps: 3,
-  /** Person detector at most this many times per second. */
-  personFps: 1,
+  /** Person detector at most this many times per second (only when no face). */
+  personFps: 0.5,
   /** Small analysis canvas size (≥ 128×129 px so Chrome keeps it GPU-backed). */
   canvasW: 256,
   canvasH: 144,
@@ -18,8 +18,8 @@ export const ANALYSIS = {
   detectW: 384,
   detectH: 216,
   /** Thumbnail size. */
-  thumbW: 160,
-  thumbH: 90,
+  thumbW: 128,
+  thumbH: 72,
   /** Audio analysis rate (values per second). */
   audioRate: 50,
   /** Smoothing: dead zone as fraction of frame width. */

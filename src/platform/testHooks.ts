@@ -4,6 +4,8 @@ import { useEditor } from '../state/store';
 import { usePlayback } from '../state/playback';
 import { engine } from '../media/player';
 import * as actions from '../state/actions';
+import * as analysis from '../state/analysisActions';
+import * as short from '../state/shortActions';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -11,5 +13,7 @@ export function installTestHooks(): void {
     playback: usePlayback,
     engine,
     actions,
+    analysis,
+    short,
   };
 }

@@ -41,10 +41,12 @@ class PreviewEngine {
       v.addEventListener('seeked', () => this.requestDraw());
       v.addEventListener('loadeddata', () => this.requestDraw());
     }
-    this.unsub = useEditor.subscribe((s) => {
+    this.unsub = useEditor.subscribe((s, prev) => {
       if (s.doc !== this.lastDoc) {
         this.lastDoc = s.doc;
         this.onDocChanged();
+      } else if (s.analysis?.reframe !== prev.analysis?.reframe || s.viewMode !== prev.viewMode) {
+        this.requestDraw();
       }
     });
     this.lastDoc = useEditor.getState().doc;

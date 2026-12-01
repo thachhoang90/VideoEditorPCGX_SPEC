@@ -40,8 +40,8 @@ export function ClipThumbs({ clip, left, width, height, view, pps }: Props) {
     // Draw one thumbnail every `tw` px, sampling the source time at that x.
     const startX = Math.floor(x0 / tw) * tw;
     for (let x = startX; x < x0 + w; x += tw) {
-      const srcT = clip.sourceStart + (x + tw / 2) / pps;
-      if (srcT > clip.sourceEnd + 1e-3) break;
+      const dur = clip.sourceEnd - clip.sourceStart;
+      const srcT = clip.sourceStart + Math.min(dur, Math.max(0, (x + Math.min(tw, width) / 2) / pps));
       const idx = Math.min(images.length - 1, Math.max(0, Math.round(srcT / thumbs.interval)));
       const img = nearestLoaded(images, idx);
       if (img) ctx.drawImage(img, x - x0, 0, tw, height);

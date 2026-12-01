@@ -65,7 +65,7 @@ CORS đã kiểm tra thực tế bằng preflight: Gemini `generateContent` và 
 ├─ index.html, vite.config.ts, tsconfig.json, package.json
 ├─ electron/            main.ts, preload.ts (bundle bằng esbuild → dist-electron/)
 ├─ electron-builder.yml
-├─ public/models/       blaze_face_short_range.tflite, efficientdet_lite0.tflite
+├─ public/models/       blaze_face_full_range.tflite, efficientdet_lite0.tflite
 ├─ public/mediapipe/    (sinh lúc build, gitignore) wasm MediaPipe
 ├─ scripts/             copy-mediapipe.mjs, gen-fixtures.sh, build-electron.mjs
 ├─ src/
@@ -102,7 +102,7 @@ CORS đã kiểm tra thực tế bằng preflight: Gemini `generateContent` và 
 | electron-builder | 26.18.0 | đóng gói `portable` Windows |
 | esbuild | 0.28.2 | bundle main/preload Electron |
 
-Model MediaPipe: `blaze_face_short_range.tflite` (float16), `efficientdet_lite0.tflite` (int8) từ storage.googleapis.com/mediapipe-models.
+Model MediaPipe: `blaze_face_full_range.tflite` (float16, nhận mặt nhỏ/xa tốt hơn bản short-range trong khung 16:9), `efficientdet_lite0.tflite` (int8) từ storage.googleapis.com/mediapipe-models.
 
 ## 4. Quyết định kỹ thuật chính
 
