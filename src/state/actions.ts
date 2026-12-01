@@ -1,0 +1,318 @@
+// App-level actions that connect the UI, the store and the media layer.
+import { findPreset, FREE_ASPECT_ID } from '../config/aspects';
+import { defaultExportName, outputFps, outputSize, videoBitrate, audioBitrate } from '../core/exportSettings';
+import { docFromFile, parseProject, ProjectParseError, serializeProject } from '../core/project';
+import { makeClip, mainClips, timelineDuration, withMainClips } from '../core/timeline';
+import type { AnalysisCache, ProjectDoc } from '../core/types';
+import { formatDuration, formatSeconds } from '../core/format';
+import { engine } from '../media/player';
+import { mediaUrl, matchesSource, probeSource, SourceError, type SourceRef } from '../media/source';
+import { pickOutputSink, SaveCancelled } from '../media/outputSink';
+import { ExportCancelled, runExport, verifyOutput } from '../media/exportClient';
+import { electron } from '../platform/electron';
+import { idbGet, idbSet } from '../storage/idb';
+import { markSessionClean } from '../storage/autosave';
+import { startTask, toast, useEditor } from './store';
+import { usePlayback } from './playback';
+import { startAnalysis, stopAnalysis } from './analysisActions';
+
+let revokeUrl: (() => void) | null = null;
+
+function fingerprint(info: { name: string; size: number; hash1mb: string }): string {
+  return `${info.size}:${info.hash1mb}`;
+}
+
+/** Import a new video (replaces the source; resets the timeline unless relinking). */
+export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {}): Promise<boolean> {
+  const st = useEditor.getState();
+  const task = startTask('Đang đọc video…');
+  useEditor.setState({ sourceStatus: 'loading', sourceError: undefined });
+  try {
+    if (opts.relink && st.doc.source) {
+      const m = await matchesSource(ref, st.doc.source);
+      if (!m.ok) {
+        toast('error', `Video không khớp với dự án (${m.reason}).`, `Dự án cần: ${st.doc.source.name}`);
+        useEditor.setState({ sourceStatus: 'missing' });
+        return false;
+      }
+      if (m.reason) toast('warning', `Lưu ý: ${m.reason}.`);
+    }
+    const info = await probeSource(ref);
+    const el = electron();
+    if (el && ref.kind === 'file') {
+      const p = el.getPathForFile(ref.file);
+      if (p) info.path = p;
+    } else if (ref.kind === 'url' && st.doc.source?.path) {
+      info.path = st.doc.source.path;
+    }
+    stopAnalysis();
+    revokeUrl?.();
+    const media = mediaUrl(ref);
+    revokeUrl = media.revoke;
+
+    const cached = await idbGet<AnalysisCache>('analysis', fingerprint(info)).catch(() => undefined);
+    // A hand-written project without "source": keep its clips, clamp them to the video.
+    const adoptTimeline = !opts.relink && !st.doc.source && mainClips(st.doc).length > 0;
+    if (adoptTimeline) {
+      useEditor.setState((s) => {
+        const clips = mainClips(s.doc)
+          .map((c) => ({ ...c, sourceStart: Math.min(c.sourceStart, info.duration), sourceEnd: Math.min(c.sourceEnd, info.duration) }))
+          .filter((c) => c.sourceEnd - c.sourceStart >= 0.05);
+        return {
+          sourceRef: ref,
+          sourceStatus: 'ready',
+          doc: withMainClips({ ...s.doc, source: info }, clips),
+          analysis: s.analysis ?? cached,
+          revision: s.revision + 1,
+        };
+      });
+    } else if (opts.relink) {
+      useEditor.setState((s) => ({
+        sourceRef: ref,
+        sourceStatus: 'ready',
+        doc: { ...s.doc, source: { ...info, name: s.doc.source?.name ?? info.name } },
+        analysis: s.analysis ?? cached,
+      }));
+    } else {
+      useEditor.getState().commit('Nạp video', (d) => {
+        const base: ProjectDoc = { ...d, source: info, aiOptions: [], activeAiOptionId: undefined };
+        const name = d.name === 'Dự án mới' ? info.name.replace(/\.[^.]+$/, '') : d.name;
+        return withMainClips({ ...base, name }, [makeClip(0, info.duration)]);
+      });
+      useEditor.setState({ sourceRef: ref, sourceStatus: 'ready', analysis: cached, transcript: undefined, selectedClipId: null });
+    }
+    engine.setSource(media.url);
+    usePlayback.setState({ time: 0 });
+    toast('success', `Đã nạp "${info.name}" (${formatDuration(info.duration)}, ${info.width}×${info.height}).`);
+    const analysis = useEditor.getState().analysis;
+    if (!analysis?.done.audio || !analysis?.done.video) startAnalysis();
+    return true;
+  } catch (err) {
+    const msg = err instanceof SourceError ? err.message : `Không mở được video: ${(err as Error)?.message ?? err}`;
+    const hint = err instanceof SourceError ? err.hint : undefined;
+    useEditor.setState({ sourceStatus: useEditor.getState().doc.source ? 'missing' : 'error', sourceError: msg });
+    toast('error', msg, hint, 15000);
+    return false;
+  } finally {
+    task.done();
+  }
+}
+
+export async function saveAnalysisCache(analysis: AnalysisCache): Promise<void> {
+  const src = useEditor.getState().doc.source;
+  if (!src) return;
+  await idbSet('analysis', fingerprint(src), analysis).catch(() => {});
+}
+
+// ---------------- aspect ----------------
+
+export function setAspectPreset(id: string): void {
+  const p = findPreset(id);
+  useEditor.getState().commit('Đổi tỉ lệ khung', (d) => {
+    if (p) return { ...d, aspect: { preset: p.id, w: p.w, h: p.h } };
+    return { ...d, aspect: { ...d.aspect, preset: FREE_ASPECT_ID } };
+  });
+}
+
+export function setFreeAspect(w: number, h: number): void {
+  if (!(w > 0 && h > 0)) return;
+  useEditor.getState().commit('Đổi tỉ lệ khung', (d) => ({ ...d, aspect: { preset: FREE_ASPECT_ID, w, h } }));
+}
+
+// ---------------- project files ----------------
+
+let projectHandle: FileSystemFileHandle | null = null;
+let projectPath: string | null = null;
+
+interface FsWindow {
+  showSaveFilePicker?: (o: unknown) => Promise<FileSystemFileHandle>;
+  showOpenFilePicker?: (o: unknown) => Promise<FileSystemFileHandle[]>;
+}
+
+function projectFileName(doc: ProjectDoc): string {
+  const base = doc.name.replace(/[\\/:*?"<>|]/g, '_').trim() || 'du-an';
+  return `${base}.timeline.json`;
+}
+
+export async function saveProject(saveAs = false): Promise<void> {
+  const { doc, analysis, transcript } = useEditor.getState();
+  const json = serializeProject(doc, analysis, transcript);
+  const el = electron();
+  try {
+    if (el) {
+      if (!projectPath || saveAs) {
+        const p = await el.showSaveDialog({ defaultPath: projectFileName(doc), filters: [{ name: 'Dự án', extensions: ['json'] }] });
+        if (!p) return;
+        projectPath = p;
+      }
+      await el.writeTextFile(projectPath, json);
+    } else {
+      const w = window as unknown as FsWindow;
+      if (typeof w.showSaveFilePicker === 'function') {
+        if (!projectHandle || saveAs) {
+          projectHandle = await w.showSaveFilePicker({
+            suggestedName: projectFileName(doc),
+            types: [{ description: 'Dự án Video Editor PCGX', accept: { 'application/json': ['.json'] } }],
+          });
+        }
+        const wr = await projectHandle.createWritable();
+        await wr.write(json);
+        await wr.close();
+      } else {
+        const blob = new Blob([json], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = projectFileName(doc);
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+      }
+    }
+    useEditor.getState().markSaved();
+    toast('success', 'Đã lưu dự án.');
+  } catch (e) {
+    if ((e as DOMException)?.name === 'AbortError') return;
+    toast('error', `Không lưu được dự án: ${(e as Error).message}`);
+  }
+}
+
+/** Open a .timeline.json. On the web the user must re-pick the video. */
+export async function openProjectFromText(text: string, handle?: FileSystemFileHandle | null, path?: string | null): Promise<void> {
+  try {
+    const file = parseProject(text);
+    stopAnalysis();
+    engine.setSource(null);
+    revokeUrl?.();
+    revokeUrl = null;
+    useEditor.getState().loadDoc(docFromFile(file), { analysis: file.analysis, transcript: file.transcript });
+    const needsVideo = !!file.source || file.tracks.some((t) => t.clips.length > 0);
+    useEditor.setState({ sourceRef: null, sourceStatus: needsVideo ? 'missing' : 'none' });
+    projectHandle = handle ?? null;
+    projectPath = path ?? null;
+    markSessionClean();
+    usePlayback.setState({ time: 0 });
+    toast('success', `Đã mở dự án "${file.name}".`);
+    await reconnectSourceAutomatically();
+  } catch (e) {
+    const msg = e instanceof ProjectParseError ? e.message : (e as Error).message;
+    toast('error', `Không mở được dự án: ${msg}`);
+  }
+}
+
+/** Electron keeps absolute paths: reopen the source without asking. */
+export async function reconnectSourceAutomatically(): Promise<boolean> {
+  const el = electron();
+  const src = useEditor.getState().doc.source;
+  if (!el || !src?.path) return false;
+  const st = await el.statFile(src.path);
+  if (!st) {
+    toast('warning', `Không tìm thấy video tại ${src.path}. Hãy chọn lại video nguồn.`);
+    return false;
+  }
+  const url = await el.registerMedia(src.path);
+  return importVideo({ kind: 'url', url, name: src.name, size: st.size, lastModified: st.mtimeMs }, { relink: true });
+}
+
+export async function openProjectDialog(): Promise<void> {
+  const el = electron();
+  if (el) {
+    const p = await el.showOpenDialog({ filters: [{ name: 'Dự án', extensions: ['json'] }] });
+    if (!p) return;
+    await openProjectFromText(await el.readTextFile(p), null, p);
+    return;
+  }
+  const w = window as unknown as FsWindow;
+  if (typeof w.showOpenFilePicker === 'function') {
+    try {
+      const [h] = await w.showOpenFilePicker({
+        types: [{ description: 'Dự án Video Editor PCGX', accept: { 'application/json': ['.json'] } }],
+      });
+      const f = await h.getFile();
+      await openProjectFromText(await f.text(), h);
+    } catch (e) {
+      if ((e as DOMException)?.name !== 'AbortError') toast('error', (e as Error).message);
+    }
+    return;
+  }
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = async () => {
+    const f = input.files?.[0];
+    if (f) await openProjectFromText(await f.text());
+  };
+  input.click();
+}
+
+// ---------------- export ----------------
+
+export async function exportVideo(): Promise<void> {
+  const { doc, sourceRef, analysis } = useEditor.getState();
+  const src = doc.source;
+  if (!src || !sourceRef) {
+    toast('error', 'Chưa có video nguồn.');
+    return;
+  }
+  const clips = mainClips(doc);
+  if (clips.length === 0) {
+    toast('error', 'Timeline đang trống.');
+    return;
+  }
+  const size = outputSize(doc.aspect, doc.exportSettings.resolution, src.width, src.height);
+  const fps = outputFps(src.fps);
+  const duration = timelineDuration(doc);
+  const name = defaultExportName(doc.name, doc.aspect, duration);
+  engine.pause();
+  let sink;
+  try {
+    sink = await pickOutputSink(name);
+  } catch (e) {
+    if (e instanceof SaveCancelled) return;
+    toast('error', `Không mở được file để ghi: ${(e as Error).message}`);
+    return;
+  }
+  const audioTrack = doc.tracks.find((t) => t.kind === 'audio');
+  const running = runExport(
+    {
+      source: sourceRef,
+      srcW: src.width,
+      srcH: src.height,
+      aspect: { w: doc.aspect.w, h: doc.aspect.h },
+      clips,
+      autoKeyframes: analysis?.reframe?.keyframes ?? [],
+      outW: size.width,
+      outH: size.height,
+      fps,
+      videoBitrate: videoBitrate(size, fps, doc.exportSettings.quality),
+      audioBitrate: audioBitrate(doc.exportSettings.quality),
+      includeAudio: src.hasAudio && !audioTrack?.muted,
+    },
+    sink,
+    (p, detail) => task.update(p, detail),
+  );
+  const task = startTask(`Đang xuất ${size.width}×${size.height}…`, () => running.cancel());
+  try {
+    await running.promise;
+    task.setLabel('Đang kiểm tra file đầu ra…');
+    task.update(null);
+    const ref = await sink.readBack().catch(() => null);
+    if (ref) {
+      const v = await verifyOutput(ref);
+      const okDur = Math.abs(v.duration - duration) <= 0.5;
+      const okSize = v.width === size.width && v.height === size.height;
+      const text = `Đã xuất "${sink.location}": ${v.width}×${v.height}, ${formatSeconds(v.duration)}, ${v.hasAudio ? 'có âm thanh' : 'không có âm thanh'}.`;
+      if (okDur && okSize) toast('success', text, undefined, 9000);
+      else toast('warning', `${text} Kết quả lệch so với dự kiến (${size.width}×${size.height}, ${formatSeconds(duration)}).`, undefined, 12000);
+      lastExport = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location };
+    } else {
+      toast('success', `Đã xuất "${sink.location}".`);
+    }
+  } catch (e) {
+    if (e instanceof ExportCancelled) toast('info', 'Đã hủy xuất video. File dở dang đã bị xóa.');
+    else toast('error', `Xuất video thất bại: ${(e as Error).message}`);
+  } finally {
+    task.done();
+  }
+}
+
+/** Last verified export (read by E2E tests and the export dialog). */
+export let lastExport: (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string }) | null = null;

@@ -1,0 +1,110 @@
+import { Download } from 'lucide-react';
+import { Modal } from './Modal';
+import { setDialog, useEditor } from '../state/store';
+import { exportVideo } from '../state/actions';
+import { audioBitrate, defaultExportName, outputFps, outputSize, videoBitrate } from '../core/exportSettings';
+import { timelineDuration } from '../core/timeline';
+import type { ExportQuality, ExportResolution } from '../core/types';
+import { formatBytes } from '../core/format';
+import { electron } from '../platform/electron';
+
+const RES: Array<{ id: ExportResolution; label: string }> = [
+  { id: '720', label: '720p' },
+  { id: '1080', label: '1080p' },
+  { id: 'source', label: 'Theo độ phân giải gốc của vùng cắt' },
+];
+const QUALITY: Array<{ id: ExportQuality; label: string }> = [
+  { id: 'light', label: 'Nhẹ' },
+  { id: 'balanced', label: 'Cân bằng' },
+  { id: 'high', label: 'Chất lượng cao' },
+];
+
+export function ExportDialog() {
+  const doc = useEditor((s) => s.doc);
+  const src = doc.source;
+  const close = () => setDialog('export', false);
+  if (!src) return null;
+  const settings = doc.exportSettings;
+  const size = outputSize(doc.aspect, settings.resolution, src.width, src.height);
+  const fps = outputFps(src.fps);
+  const dur = timelineDuration(doc);
+  const vbr = videoBitrate(size, fps, settings.quality);
+  const abr = audioBitrate(settings.quality);
+  const estBytes = ((vbr + (src.hasAudio ? abr : 0)) * dur) / 8;
+  const name = defaultExportName(doc.name, doc.aspect, dur);
+  const set = (patch: Partial<typeof settings>) =>
+    useEditor.getState().commit('Đổi cài đặt xuất', (d) => ({ ...d, exportSettings: { ...d.exportSettings, ...patch } }));
+  const upscale = settings.resolution !== 'source' && size.height > src.height;
+
+  return (
+    <Modal
+      title="Xuất video"
+      onClose={close}
+      testId="export-dialog"
+      footer={
+        <>
+          <button className="btn" onClick={close}>
+            Đóng
+          </button>
+          <button
+            className="btn primary"
+            data-testid="start-export"
+            onClick={() => {
+              close();
+              void exportVideo();
+            }}
+          >
+            <Download size={16} /> Chọn nơi lưu và xuất
+          </button>
+        </>
+      }
+    >
+      <div className="field">
+        <span className="field-label">Độ phân giải (theo cạnh ngắn)</span>
+        <div className="chips">
+          {RES.map((r) => (
+            <button key={r.id} className={`chip ${settings.resolution === r.id ? 'on' : ''}`} onClick={() => set({ resolution: r.id })} data-testid={`res-${r.id}`}>
+              {r.label}
+            </button>
+          ))}
+        </div>
+        {upscale && <span className="hint" style={{ color: 'var(--warning)' }}>Vùng cắt gốc nhỏ hơn kích thước xuất nên hình sẽ bị phóng to. Chọn "Theo độ phân giải gốc của vùng cắt" để tránh.</span>}
+      </div>
+      <div className="field">
+        <span className="field-label">Chất lượng (bitrate)</span>
+        <div className="chips">
+          {QUALITY.map((q) => (
+            <button key={q.id} className={`chip ${settings.quality === q.id ? 'on' : ''}`} onClick={() => set({ quality: q.id })}>
+              {q.label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <dl className="kv" style={{ marginTop: 14 }}>
+        <dt>Kích thước khung</dt>
+        <dd data-testid="export-size">
+          {size.width}×{size.height}
+        </dd>
+        <dt>Tỉ lệ</dt>
+        <dd>
+          {Math.round(doc.aspect.w * 100) / 100}:{Math.round(doc.aspect.h * 100) / 100}
+        </dd>
+        <dt>Khung hình/giây</dt>
+        <dd>{Math.round(fps * 100) / 100} (giữ theo gốc, tối đa 60)</dd>
+        <dt>Thời lượng</dt>
+        <dd>{dur.toFixed(1).replace('.', ',')} giây</dd>
+        <dt>Bitrate</dt>
+        <dd>
+          {(vbr / 1e6).toFixed(1).replace('.', ',')} Mbps video{src.hasAudio ? ` + ${abr / 1000} kbps AAC` : ''}
+        </dd>
+        <dt>Dung lượng ước tính</dt>
+        <dd>~{formatBytes(estBytes)}</dd>
+        <dt>Tên file</dt>
+        <dd title={name}>{name}</dd>
+      </dl>
+      <p className="hint" style={{ marginTop: 12 }}>
+        MP4 H.264 + AAC, mã hóa bằng phần cứng của máy qua WebCodecs. {electron() ? 'File được ghi thẳng ra ổ đĩa.' : 'Trình duyệt sẽ hỏi nơi lưu, file được ghi thẳng ra ổ đĩa.'} Xuất xong app tự đọc lại file để kiểm tra thời lượng và kích thước.
+      </p>
+    </Modal>
+  );
+}

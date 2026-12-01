@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-electron/
+release/
+public/mediapipe/
+tests/fixtures/*.mp4
+tests/fixtures/*.mkv
+tests/fixtures/*.webm
+tests/fixtures/*.json
+!tests/fixtures/README.md
+test-results/
+playwright-report/
+samples/
+.env
+.env.local
+*.log
+.DS_Store

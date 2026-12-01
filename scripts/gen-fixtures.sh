@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# Generate test videos with ffmpeg (dev machine only, never bundled in the app).
+#
+#   tests/fixtures/sample_3min.mp4  1920x1080 30 fps, 180 s, H.264 + AAC
+#     - 5 scenes of 36 s (4 cuts at 36, 72, 108, 144 s), different colours
+#     - one coloured 200x300 block moving horizontally (the "subject")
+#       scene k: x_left(u) = 100 + 1520 * tri(u / P[k] + PHASE[k]), y_top = 390
+#       tri(s) = 1 - |2*frac(s) - 1|, u = t - 36k
+#       P = [12, 10, 14, 9, 12], PHASE = [0, 0.5, 0.25, 0.75, 0.1]
+#     - audio: 880 Hz beep for 1.5 s, then 1.5 s silence, repeating
+#   tests/fixtures/sample_hevc.mp4  short HEVC clip (unsupported-codec message)
+#   tests/fixtures/long_60min.mp4   (with --long) the 3-min file looped to 60 min
+set -euo pipefail
+cd "$(dirname "$0")/.."
+OUT=tests/fixtures
+mkdir -p "$OUT"
+
+BG=(0x203040 0x3a2a1a 0x1e3d2a 0x3b1f3b 0x2b2b2b)
+FG=(0xff5a36 0x36c2ff 0xffe14d 0x7cff4d 0xff4dd2)
+P=(12 10 14 9 12)
+PH=(0 0.5 0.25 0.75 0.1)
+SCENE=36
+
+if [ ! -f "$OUT/sample_3min.mp4" ] || [ "${FORCE:-0}" = "1" ]; then
+  inputs=()
+  filters=""
+  for k in 0 1 2 3 4; do
+    inputs+=(-f lavfi -i "color=c=${BG[$k]}:s=1920x1080:r=30:d=${SCENE}")
+    inputs+=(-f lavfi -i "color=c=${FG[$k]}:s=200x300:r=30:d=${SCENE}")
+    b=$((k * 2)); f=$((k * 2 + 1))
+    filters+="[${b}:v][${f}:v]overlay=x='100+1520*(1-abs(2*mod(t/${P[$k]}+${PH[$k]}\,1)-1))':y=390:shortest=1,"
+    filters+="drawtext=text='Canh $((k + 1))':x=40:y=40:fontsize=48:fontcolor=white@0.6[v${k}];"
+  done
+  filters+="[v0][v1][v2][v3][v4]concat=n=5:v=1:a=0[v]"
+  ffmpeg -hide_banner -loglevel error -y "${inputs[@]}" \
+    -f lavfi -i "aevalsrc=exprs='0.5*sin(2*PI*880*t)*lt(mod(t\,3)\,1.5)':s=48000:d=180" \
+    -filter_complex "$filters" -map "[v]" -map 10:a \
+    -c:v libx264 -preset veryfast -crf 23 -pix_fmt yuv420p -g 60 -r 30 \
+    -c:a aac -b:a 128k -ac 2 -movflags +faststart "$OUT/sample_3min.mp4"
+  echo "Đã tạo $OUT/sample_3min.mp4"
+fi
+
+if [ ! -f "$OUT/sample_hevc.mp4" ]; then
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=s=1280x720:r=30:d=3" \
+    -c:v libx265 -x265-params log-level=error -preset ultrafast -tag:v hvc1 -pix_fmt yuv420p "$OUT/sample_hevc.mp4"
+  echo "Đã tạo $OUT/sample_hevc.mp4"
+fi
+
+if [ "${1:-}" = "--long" ] && [ ! -f "$OUT/long_60min.mp4" ]; then
+  ffmpeg -hide_banner -loglevel error -y -stream_loop 19 -i "$OUT/sample_3min.mp4" -c copy -movflags +faststart "$OUT/long_60min.mp4"
+  echo "Đã tạo $OUT/long_60min.mp4"
+fi

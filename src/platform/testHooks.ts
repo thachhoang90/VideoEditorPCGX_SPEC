@@ -1,0 +1,15 @@
+// Hooks used only by automated tests (Playwright). Exposed on window.__pcgx
+// so tests can read state without poking at React internals.
+import { useEditor } from '../state/store';
+import { usePlayback } from '../state/playback';
+import { engine } from '../media/player';
+import * as actions from '../state/actions';
+
+export function installTestHooks(): void {
+  (window as unknown as Record<string, unknown>).__pcgx = {
+    editor: useEditor,
+    playback: usePlayback,
+    engine,
+    actions,
+  };
+}
