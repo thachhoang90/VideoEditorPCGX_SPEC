@@ -14,6 +14,10 @@ const fs = require('fs');
   await win.waitForLoadState('domcontentloaded');
   const out = { url: win.url(), title: await win.title() };
   out.isElectron = await win.evaluate(() => !!window.pcgx?.isElectron);
+  // a session autosaved by an earlier run may offer to be restored: skip it
+  await win.waitForTimeout(800);
+  const skip = win.getByRole('button', { name: 'Bỏ qua' });
+  if (await skip.isVisible().catch(() => false)) await skip.click();
   const fixture = path.resolve('tests/fixtures/sample_3min.mp4');
   await win.setInputFiles('[data-testid=file-input]', fixture);
   await win.waitForFunction(() => window.__pcgx?.editor.getState().sourceStatus === 'ready', null, { timeout: 60000 });
@@ -46,6 +50,14 @@ const fs = require('fs');
   await win.evaluate(() => window.__pcgx.actions.exportVideo());
   await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 120000 });
   out.export = await win.evaluate(() => window.__pcgx.actions.lastExport);
+  // 1.2.3: audio asset keeps its absolute path and can be restored through media://
+  await win.getByTestId('tab-audio').click();
+  await win.setInputFiles('[data-testid=audio-input]', path.resolve('tests/fixtures/music.mp3'));
+  await win.waitForFunction(() => window.__pcgx.editor.getState().doc.assets.length === 1, null, { timeout: 60000 });
+  out.asset = await win.evaluate(async () => {
+    const a = window.__pcgx.editor.getState().doc.assets[0];
+    return { name: a.name, hasPath: !!a.path, duration: Math.round(a.duration) };
+  });
   await win.screenshot({ path: 'test-results/electron.png' });
   console.log(JSON.stringify(out, null, 1));
   await app.close();

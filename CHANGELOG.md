@@ -51,3 +51,20 @@
 - Thêm E2E: tự lưu + khôi phục phiên, hủy xuất (xóa cả file rỗng do hộp thoại lưu tạo ra); phím Esc đóng hộp thoại; danh sách phương án AI tự cuộn vào tầm nhìn.
 - KNOWN_ISSUES.md cập nhật đầy đủ các hạn chế còn lại.
 - Kết quả cuối: typecheck đạt, 61/61 unit test, 12/12 E2E, smoke test Electron đạt.
+
+## 1.2.3 — Chọn nhiều, tốc độ, thư viện âm thanh/ảnh, phụ đề, xử lý Gemini quá tải
+
+**Sửa lỗi**
+- Gemini báo `HTTP 503: This model is currently experiencing high demand` (quá tải tạm thời phía Google): app tự thử lại tối đa 4 lần, chờ 2–30 giây theo gợi ý `RetryInfo`/`Retry-After` của Google, sau đó chuyển sang model dự phòng (Cài đặt → "Model dự phòng khi quá tải", mặc định `gemini-3.5-flash-lite`). Áp dụng cho cả 429 (giới hạn lượt gọi), 5xx và lỗi mạng; tiến trình chờ hiện trên thanh tác vụ, bấm Hủy được. ElevenLabs cũng tự thử lại khi bận (429/5xx).
+- Hoàn tác/Làm lại khi một thao tác kéo thanh trượt còn dở sẽ chốt thao tác đó trước thay vì bỏ qua phím tắt.
+
+**Tính năng mới**
+- Chọn nhiều đoạn trên mọi làn: click, Ctrl/Cmd+click (thêm/bớt), Shift+click (chọn dải), kéo trên vùng trống của làn (khung chọn), Ctrl+A. Thao tác đồng loạt: xóa, nhân bản, kéo đổi thứ tự cả nhóm, tách tại kim phát.
+- Tốc độ đoạn 0,25–4× (thanh trượt + nút nhanh 0,5×/1×/1,5×/2×/3×), giữ cao độ giọng: xem trước dùng `playbackRate` + `preservesPitch`, xuất dùng thuật toán WSOLA. Cột phải chỉnh đồng loạt tốc độ, âm lượng, chế độ khung, zoom, vị trí khung cắt (thanh trượt Ngang/Dọc hoặc kéo hộp cắt ở "Xem khung gốc" — vị trí mới áp cho cả nhóm đang chọn).
+- Chọn 1 hoặc nhiều đoạn trên dải âm thanh gốc để chỉnh âm lượng, tắt tiếng, tốc độ (tốc độ âm thanh gốc đi cùng hình để không lệch tiếng).
+- Cột trái có 3 tab **Video / Âm thanh / Ảnh**. Âm thanh: MP3, WAV, M4A/AAC, OGG/Opus, FLAC; thả vào làn Âm thanh gốc để thay âm thanh nền (tự tắt tiếng gốc), thả vào làn Âm thanh thêm để trộn chung; đoạn âm thanh thêm có âm lượng, tốc độ riêng, fade in/out, cắt mép, waveform. Ảnh: PNG, JPG, WebP, GIF, SVG; chèn lên khung, kéo/đổi cỡ ngay trên xem trước, độ đậm, nút nhanh (hiện suốt video, vừa khung, góc trên phải). File được cache trong trình duyệt; bản Electron lưu đường dẫn tuyệt đối; ảnh ≤ 400 KB nhúng vào dự án; file thiếu có nút "Chọn lại".
+- Làn **Phụ đề** + nút **Tạo phụ đề tự động AI** ở thanh trên: dùng lại bản chép lời đã có (không tốn credit) hoặc chỉ gửi âm thanh của phần đã dựng tới ElevenLabs Scribe v2, tự tách thành dòng ≤ 2 hàng (mặc định 32 ký tự/hàng), ngắt theo câu và khoảng nghỉ. Nhập/xuất `.srt`, sửa chữ (bấm đúp), kéo dòng và mép để chỉnh thời gian, thêm dòng tại kim phát, kiểu chữ (cỡ, vị trí, màu, viền, nền mờ). Phụ đề hiện trên khung xem trước và gắn vào hình khi xuất (font Be Vietnam Pro Bold, có tùy chọn tắt).
+- Xuất video trộn âm thanh gốc + âm thanh thêm (chuyển tần số mẫu, fade, chống tràn), vẽ ảnh và phụ đề lên từng khung; âm thanh được xếp xen kẽ với hình để tiết kiệm bộ nhớ.
+- Schema dự án lên version 2 (`speed`, track `music`/`image`/`subtitle`, `assets`, `exportSettings.burnSubtitles`); dự án version 1 mở được và tự nâng cấp.
+
+**Kiểm thử**: 80 unit test (thêm thử lại/model dự phòng Gemini, tốc độ, thao tác nhiều đoạn, track mới, schema v2, WSOLA, chuyển tần số mẫu), 15 E2E (thêm chọn nhiều + chỉnh đồng loạt, xuất có tốc độ 2× + thay âm thanh nền + logo + phụ đề gắn vào hình kiểm tra bằng ffprobe/ffmpeg, phụ đề SRT khứ hồi + tạo tự động bằng provider giả), smoke test Electron (thêm âm thanh tải lên).

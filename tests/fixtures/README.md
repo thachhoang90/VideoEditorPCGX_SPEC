@@ -5,3 +5,5 @@ Các file video ở đây được tạo bằng `npm run gen:fixtures` (cần ff
 - `sample_3min.mp4`: 1920×1080, 30 fps, 180 giây. 5 cảnh 36 giây (chuyển cảnh tại 36, 72, 108, 144 s), một khối màu 200×300 di chuyển ngang làm chủ thể, âm thanh beep 880 Hz 1,5 giây xen kẽ 1,5 giây im lặng. Công thức vị trí khối nằm trong `scripts/gen-fixtures.sh` và `tests/e2e/truth.ts`.
 - `sample_hevc.mp4`: clip HEVC ngắn để kiểm tra thông báo codec không hỗ trợ.
 - `long_60min.mp4`: tạo bằng `bash scripts/gen-fixtures.sh --long`, dùng để đo thời gian phân tích video 60 phút.
+- `music.mp3`: 30 giây âm thanh (hai tông 330/495 Hz, 44,1 kHz stereo) để thử thư viện âm thanh, thay âm thanh gốc, trộn và chuyển tần số mẫu.
+- `logo.png`: logo 200×100 màu đỏ để thử chèn ảnh.

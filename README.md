@@ -4,13 +4,18 @@ Công cụ chuyển video ngang dài (16:9) thành video dọc ngắn cho YouTub
 
 - **Tự động reframe:** phân tích video và đặt khung dọc (mặc định 9:16) bám theo khuôn mặt, người hoặc vùng chuyển động; nhảy thẳng tại điểm chuyển cảnh.
 - **Chọn đoạn:** cắt tay trên timeline, hoặc bấm **Chuyển Short thủ công** (offline, có seed) / **Chuyển Short bằng AI** (ElevenLabs chép lời + Gemini chọn đoạn) để app tự xếp đoạn lên timeline rồi sửa tiếp.
+- **Sửa nhanh nhiều đoạn:** chọn nhiều đoạn (Ctrl/Shift+click, kéo vùng, Ctrl+A) để chỉnh đồng loạt tốc độ (0,25–4×, giữ cao độ giọng), âm lượng, chế độ/vị trí khung cắt, zoom; xóa, nhân bản, kéo đổi thứ tự cả nhóm.
+- **Thư viện Âm thanh / Ảnh:** tải nhạc nền, giọng đọc, logo, hình minh họa; kéo xuống timeline để thay âm thanh gốc hoặc trộn chung, chèn ảnh lên khung.
+- **Phụ đề:** "Tạo phụ đề tự động AI" (ElevenLabs), nhập/xuất `.srt`, chỉnh từng dòng trên timeline, gắn phụ đề vào hình khi xuất.
 - **Xuất MP4 dọc** H.264 + AAC 720p/1080p, ghi thẳng ra ổ đĩa.
+
+Phiên bản hiện tại: **1.2.3** (xem [CHANGELOG.md](CHANGELOG.md)).
 
 Mọi chức năng chạy offline, trừ hai lời gọi API (ElevenLabs, Gemini). Video gốc không rời khỏi máy.
 
 ![Giao diện sau khi tạo phương án AI](docs/screenshots/05-danh-sach-phuong-an-ai.png)
 
-Thêm ảnh: [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
+Thêm ảnh: [chọn nhiều + thư viện + phụ đề](docs/screenshots/08-chon-nhieu-thu-vien-phu-de.png) · [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
 
 ## Yêu cầu
 
@@ -27,9 +32,13 @@ Mở link GitHub Pages: `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/` (
    - Chọn thời lượng mục tiêu (15/30/45/60/90/180 giây hoặc tự nhập).
    - **Chuyển Short thủ công:** chạy ngay, không cần mạng. Mở "Tùy chọn chọn đoạn thủ công" để chỉnh độ dài mỗi đoạn, kiểu chọn (Rải đều / Ngẫu nhiên / Ưu tiên đoạn sôi động), giữ thứ tự, bỏ qua đầu/cuối, seed. "Trộn lại" đổi seed để ra phương án khác; cùng seed luôn ra cùng kết quả.
    - **Chuyển Short bằng AI:** cần key Gemini (xem dưới). Lần đầu gửi dữ liệu, app hỏi xác nhận và ghi rõ dữ liệu nào gửi tới ai, dung lượng ước tính. Kết quả là danh sách phương án (tiêu đề, câu hook, điểm, thời lượng); phương án điểm cao nhất tự nạp lên timeline, bấm phương án khác để nạp.
-4. **Sửa trên timeline:** kéo mép đoạn để cắt, `S` tách tại kim phát, `Delete` xóa và dồn khoảng trống, kéo thả đổi thứ tự, `Ctrl+D` nhân bản. Đoạn do AI (tím) hoặc thuật toán (cam) chọn có màu riêng, rê chuột để xem lý do. Cột phải chỉnh điểm vào/ra, âm lượng, chế độ khung (Theo chủ thể / Giữa khung / Thủ công / Vừa khung + nền mờ), zoom.
-5. **Xuất video:** bấm "Xuất video", chọn 720p / 1080p / theo độ phân giải gốc của vùng cắt và mức chất lượng, chọn nơi lưu. Xuất xong app đọc lại file để kiểm tra thời lượng và kích thước khung.
-6. **Lưu dự án:** "Lưu" (`Ctrl+S`) ghi file `<tên>.timeline.json` (không chứa API key). App còn tự lưu vào trình duyệt mỗi 30 giây và khi đóng; lần mở sau sẽ hỏi khôi phục. Bản web không giữ được đường dẫn file nên khi mở lại dự án cần chọn lại video nguồn; app kiểm tra khớp bằng tên + dung lượng + hash 1 MB đầu. Schema file mô tả ở [docs/timeline-schema.md](docs/timeline-schema.md) để có thể nhờ AI tạo/sửa file rồi mở vào app.
+4. **Âm thanh, ảnh, phụ đề:**
+   - Tab **Âm thanh** (cột trái): tải MP3/WAV/M4A/OGG/FLAC. Kéo file xuống làn **Âm thanh gốc** để *thay* âm thanh nền (tiếng gốc tự tắt, bật lại ở biểu tượng loa đầu làn), hoặc xuống làn **Âm thanh thêm** để trộn chung. Nút "Thay âm thanh gốc" và nút "+" trong danh sách làm việc tương tự tại kim phát. Đoạn âm thanh thêm chỉnh được âm lượng, tốc độ, fade in/out, kéo mép để cắt.
+   - Tab **Ảnh**: tải PNG/JPG/WebP/GIF/SVG, kéo xuống làn **Ảnh** hoặc bấm "+". Kéo ảnh và góc ảnh ngay trên khung xem trước để đặt vị trí, cỡ; cột phải có nút "Hiện suốt video", "Vừa khung", "Góc trên phải", độ đậm.
+   - **Phụ đề:** bấm **Tạo phụ đề tự động AI** ở thanh trên (cần key ElevenLabs; app chỉ gửi âm thanh của phần đã dựng, hoặc dùng lại bản chép lời đã có trong dự án mà không tốn thêm credit). Có thể nhập/xuất `.srt`, sửa chữ (bấm đúp vào dòng phụ đề), kéo dòng/kéo mép để chỉnh thời gian, đổi cỡ chữ, vị trí, viền, nền mờ. Tùy chọn "Gắn phụ đề vào hình khi xuất" bật sẵn.
+5. **Sửa trên timeline:** kéo mép đoạn để cắt, `S` tách tại kim phát, `Delete` xóa và dồn khoảng trống, kéo thả đổi thứ tự, `Ctrl+D` nhân bản. Đoạn do AI (tím) hoặc thuật toán (cam) chọn có màu riêng, rê chuột để xem lý do. Cột phải chỉnh điểm vào/ra, âm lượng, chế độ khung (Theo chủ thể / Giữa khung / Thủ công / Vừa khung + nền mờ), zoom.
+6. **Xuất video:** bấm "Xuất video", chọn 720p / 1080p / theo độ phân giải gốc của vùng cắt và mức chất lượng, chọn nơi lưu. Xuất xong app đọc lại file để kiểm tra thời lượng và kích thước khung.
+7. **Lưu dự án:** "Lưu" (`Ctrl+S`) ghi file `<tên>.timeline.json` (không chứa API key). App còn tự lưu vào trình duyệt mỗi 30 giây và khi đóng; lần mở sau sẽ hỏi khôi phục. Bản web không giữ được đường dẫn file nên khi mở lại dự án cần chọn lại video nguồn; app kiểm tra khớp bằng tên + dung lượng + hash 1 MB đầu. Schema file mô tả ở [docs/timeline-schema.md](docs/timeline-schema.md) để có thể nhờ AI tạo/sửa file rồi mở vào app.
 
 ### Phím tắt
 
@@ -37,9 +46,13 @@ Mở link GitHub Pages: `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/` (
 |---|---|
 | Space | Phát / dừng |
 | ← / → | Lùi / tiến 1 khung (Shift: 10 khung) |
-| S | Tách tại kim phát |
-| Delete | Xóa đoạn đang chọn, dồn khoảng trống |
-| Ctrl+D | Nhân bản đoạn |
+| Click / Ctrl+click / Shift+click | Chọn một / thêm-bớt / chọn dải đoạn (mọi làn) |
+| Kéo trên vùng trống của làn | Chọn nhiều đoạn bằng khung chọn |
+| Ctrl+A | Chọn tất cả đoạn trong làn đang chọn |
+| S | Tách tại kim phát (đoạn video, hoặc ảnh/âm thanh/phụ đề đang chọn) |
+| Delete | Xóa các đoạn đang chọn (video tự dồn khoảng trống) |
+| Ctrl+D | Nhân bản các đoạn đang chọn |
+| Esc | Bỏ chọn / đóng hộp thoại |
 | Ctrl+Z / Ctrl+Y | Hoàn tác / Làm lại |
 | Ctrl+S | Lưu dự án (Ctrl+Shift+S: lưu thành file khác) |
 | Ctrl + lăn chuột | Phóng to / thu nhỏ timeline |
@@ -60,14 +73,15 @@ Key chỉ lưu trên máy của bạn (bản web: localStorage của trình duy�
 2. Chọn **Get API key** → **Create API key** (chọn hoặc tạo một Google Cloud project).
 3. Copy key (thường bắt đầu bằng `AIza`) và dán vào ô "API key Gemini".
 4. Bấm "Kiểm tra kết nối": app tải danh sách model vào ô gợi ý. Model mặc định là `gemini-3.8-flash` (model Flash hiện hành theo tài liệu Google lúc build); có thể đổi trong Cài đặt.
+5. Khi Google báo **503 "model is currently experiencing high demand"** (quá tải tạm thời) hoặc **429** (giới hạn lượt gọi), app tự chờ và thử lại tối đa 4 lần (2–30 giây, theo gợi ý của Google), sau đó chuyển sang **model dự phòng** (mặc định `gemini-3.5-flash-lite`, đổi trong Cài đặt). Tiến trình chờ hiện ngay trên thanh tác vụ, bấm Hủy được.
 
-### ElevenLabs (tùy chọn, để chép lời chính xác)
+### ElevenLabs (để chép lời chính xác và tạo phụ đề tự động)
 
 1. Đăng nhập `elevenlabs.io`, vào phần **Developers / API Keys** (hoặc biểu tượng tài khoản → API Keys).
 2. Tạo key mới, cấp quyền **Speech to Text** (nếu có chọn quyền).
 3. Copy key (thường bắt đầu bằng `sk_`) và dán vào ô "API key ElevenLabs".
 
-Không có key ElevenLabs thì app gửi âm thanh nén cho Gemini chép lời; độ chính xác điểm cắt sẽ thấp hơn.
+Không có key ElevenLabs thì app gửi âm thanh nén cho Gemini chép lời (cả cho nút AI và phụ đề); độ chính xác mốc thời gian sẽ thấp hơn.
 
 ### Dữ liệu gửi đi khi dùng AI
 
@@ -77,6 +91,7 @@ Không có key ElevenLabs thì app gửi âm thanh nén cho Gemini chép lời; 
 | Google | Bản chép lời theo câu + danh sách cảnh (văn bản) | vài chục KB |
 | Google (video không lời) | Ảnh 320×180 mỗi cảnh (tối đa 120 ảnh) | ~14 KB mỗi ảnh |
 | Google (Phân tích sâu, video ngắn) | Bản 360p của video | ~3,7 MB mỗi phút |
+| ElevenLabs (Tạo phụ đề tự động) | Âm thanh của phần đã dựng (AAC mono ~64 kbps) | ~0,5 MB mỗi phút đã dựng |
 
 Bản chép lời được lưu trong dự án, lần sau không gọi lại.
 
@@ -126,10 +141,10 @@ Kiến trúc và lựa chọn kỹ thuật: [PLAN.md](PLAN.md). Kết quả ki�
 
 1. Merge nhánh `claude/dazzling-brown-3ywxr6` vào `main` của repo `VideoEditorPCGX_SPEC`.
 2. Bật GitHub Pages: Settings → Pages → Build and deployment → Source: **GitHub Actions**. Sau khi push/merge vào `main`, workflow "Deploy GitHub Pages" sẽ deploy lên `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/`.
-3. Tạo bản portable: push tag, ví dụ `git tag v0.1.0` rồi `git push origin v0.1.0`; file `.exe` sẽ được gắn vào trang Releases.
+3. Bản portable: mỗi tag `v*` (ví dụ `v1.2.3`) được GitHub Actions build thành `.exe` và gắn vào trang Releases.
 4. Nhập key Gemini (và ElevenLabs nếu có) trong Cài đặt, bấm "Kiểm tra kết nối", thử "Chuyển Short bằng AI" với một video ngắn (≤ 2 phút) trước.
 5. Trên bản web, kiểm tra "Kiểm tra kết nối" ElevenLabs: nếu báo lỗi CORS thì dùng bản portable cho ElevenLabs (xem KNOWN_ISSUES.md mục 1).
 
 ## Giới hạn hiện tại
 
-Không có phụ đề, chữ, nhạc nền, hiệu ứng, chuyển cảnh, bộ lọc màu, xuất 4K (ngoài phạm vi SPEC). Xem [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Chưa có mẫu chữ/tiêu đề động, hiệu ứng, chuyển cảnh, bộ lọc màu, xuất 4K. Xem [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

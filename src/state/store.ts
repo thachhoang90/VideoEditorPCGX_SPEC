@@ -116,7 +116,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (gestureBase) set({ doc: gestureBase, gestureBase: null });
   },
   undo: () => {
-    if (get().gestureBase) return;
+    // A gesture left open (e.g. keyboard-driven slider) is committed first.
+    if (get().gestureBase) get().endGesture('Chỉnh sửa');
     const r = hUndo(get().history);
     if (r.doc) {
       set({ doc: r.doc, history: r.history, dirty: true, revision: get().revision + 1 });
@@ -124,7 +125,7 @@ export const useEditor = create<EditorState>((set, get) => ({
     }
   },
   redo: () => {
-    if (get().gestureBase) return;
+    if (get().gestureBase) get().endGesture('Chỉnh sửa');
     const r = hRedo(get().history);
     if (r.doc) {
       set({ doc: r.doc, history: r.history, dirty: true, revision: get().revision + 1 });

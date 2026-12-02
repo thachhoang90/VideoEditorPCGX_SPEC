@@ -1,11 +1,11 @@
-# Schema file dự án `.timeline.json` (version 1)
+# Schema file dự án `.timeline.json` (version 2)
 
 Tài liệu này mô tả đầy đủ file dự án của Video Editor PCGX - thsky, để có thể nhờ AI (hoặc tự viết tay) tạo/sửa file rồi mở vào app sửa tiếp.
 
 Nguyên tắc chung:
 
 - File là JSON UTF-8. Mọi thời gian tính bằng **giây** (số thực). Tọa độ khung cắt **chuẩn hóa 0..1** theo khung hình gốc.
-- Trường `version` bắt buộc nên có; app hiện đọc được `1`. File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app.
+- Trường `version` nên có; app hiện ghi `2` và đọc được cả `1` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app.
 - Trường không bắt buộc có thể bỏ; app tự điền mặc định khi mở. Trường lạ bị bỏ qua.
 - **Không bao giờ** chứa API key.
 - Khi mở trên bản web, app yêu cầu chọn lại video nguồn và kiểm tra khớp bằng `source.name` + `source.size` + `source.hash1mb`. Bản Electron dùng `source.path` để tự mở.
@@ -15,12 +15,13 @@ Nguyên tắc chung:
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `app` | `"video-editor-pcgx"` | không | Dấu nhận diện file |
-| `version` | số nguyên | nên có | Phiên bản schema, hiện là `1` |
+| `version` | số nguyên | nên có | Phiên bản schema, hiện là `2` |
 | `name` | chuỗi | không | Tên dự án (dùng cho tên file xuất) |
 | `savedAt` | chuỗi ISO 8601 | không | Thời điểm lưu |
 | `source` | object \| null | không | Thông tin video nguồn (xem dưới) |
 | `aspect` | object | không | Tỉ lệ khung đầu ra, mặc định 9:16 |
 | `tracks` | mảng | có | Danh sách track, phải có ít nhất 1 track `video` |
+| `assets` | mảng | không | Thư viện âm thanh / ảnh đã nhập (xem dưới) |
 | `exportSettings` | object | không | Cài đặt xuất |
 | `short` | object | không | Tùy chọn khối "Chuyển Short" |
 | `manualShort` | object | không | Tham số "Chuyển Short thủ công" (gồm seed) |
@@ -52,12 +53,14 @@ Nguyên tắc chung:
 | Trường | Kiểu | Mô tả |
 |---|---|---|
 | `id` | chuỗi | Mã track |
-| `kind` | `"video"` \| `"audio"` \| `"subtitle"` \| `"text"` \| `"music"` | Loại track. Hiện app dùng `video` và `audio`; các loại còn lại dành cho bản sau |
+| `kind` | `"video"` \| `"audio"` \| `"music"` \| `"image"` \| `"subtitle"` | Loại track (mỗi loại một track; thiếu thì app tự thêm track rỗng) |
 | `name` | chuỗi | Tên hiển thị |
 | `magnetic` | boolean | Track video chính: các đoạn xếp liền nhau, `start` tự tính lại |
 | `linkedTrackId` | chuỗi | Track âm thanh đi kèm trỏ tới track video (âm thanh lấy theo đoạn của track đó) |
-| `muted` | boolean | Tắt tiếng track |
-| `clips` | mảng | Danh sách đoạn (track `audio` kèm theo để rỗng) |
+| `muted` | boolean | Tắt tiếng track (`audio`, `music`) |
+| `hidden` | boolean | Ẩn track (`image`, `subtitle`) |
+| `clips` | mảng | Danh sách mục: track `video` là đoạn video, `music` là đoạn âm thanh thêm, `image` là ảnh, `subtitle` là dòng phụ đề; track `audio` để rỗng |
+| `style` | object | Chỉ track `subtitle`: kiểu phụ đề (xem dưới) |
 
 ### `clips[]` (đoạn)
 
@@ -68,6 +71,7 @@ Nguyên tắc chung:
 | `sourceEnd` | số | có | Điểm ra trong video gốc (giây), phải lớn hơn `sourceStart` |
 | `start` | số | không | Vị trí trên timeline. Track magnetic tự tính lại, có thể bỏ |
 | `volume` | số | không | 0..2 (0–200 %), mặc định 1 |
+| `speed` | số | không | Tốc độ 0,25..4 (mặc định 1), áp cho cả hình và âm thanh gốc của đoạn, giữ cao độ. Thời lượng trên timeline = (`sourceEnd` − `sourceStart`) / `speed` |
 | `crop` | object | không | Khung cắt của đoạn (xem dưới) |
 | `origin` | `"user"` \| `"ai"` \| `"auto"` | không | Ai tạo đoạn: cắt tay / AI / thuật toán thủ công |
 | `reason` | chuỗi | không | Lý do chọn đoạn (hiện khi rê chuột) |
@@ -82,9 +86,52 @@ Thứ tự phát = thứ tự trong mảng. Có thể dùng một đoạn nguồ
 | `zoom` | số 1..4 | 1 = khung lớn nhất của tỉ lệ vừa trong khung gốc |
 | `keyframes` | mảng `{t, x, y}` | Keyframe thủ công: `t` là thời gian **nguồn** (giây), `x`,`y` là tâm khung cắt chuẩn hóa 0..1. Nội suy tuyến tính, giữ nguyên ngoài hai đầu |
 
+### Track `music` — `clips[]` (âm thanh thêm)
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `assetId` | chuỗi | `id` của tài nguyên âm thanh trong `assets` |
+| `sourceStart`, `sourceEnd` | số | Điểm vào/ra trong file âm thanh (giây) |
+| `start` | số | Vị trí bắt đầu trên timeline (giây) |
+| `volume` | số | 0..2 |
+| `speed` | số | 0,25..4, giữ cao độ |
+| `fadeIn`, `fadeOut` | số | Thời gian fade (giây) |
+
+Khi "thay âm thanh gốc", app đặt `muted: true` cho track `audio` và thêm một đoạn vào track `music`.
+
+### Track `image` — `clips[]` (ảnh, logo)
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `assetId` | chuỗi | `id` của tài nguyên ảnh |
+| `start`, `duration` | số | Thời điểm hiện và thời lượng (giây, theo timeline) |
+| `x`, `y` | số | Tâm ảnh trong khung đầu ra (0..1) |
+| `w` | số | Bề ngang ảnh / bề ngang khung đầu ra; chiều cao theo tỉ lệ ảnh |
+| `opacity` | số | 0..1 |
+
+### Track `subtitle` — `clips[]` và `style`
+
+Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (giống file .srt xuất ra), `\n` là xuống dòng.
+
+`style`: `{ "size": 0.05, "posY": 0.78, "color": "#ffffff", "outline": true, "box": false, "maxCharsPerLine": 32 }` — `size` là cỡ chữ theo tỉ lệ chiều cao khung, `posY` là vị trí dọc của khối chữ (0 = trên, 1 = dưới), `maxCharsPerLine` dùng khi tạo phụ đề tự động.
+
+### `assets[]` (thư viện)
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `id` | chuỗi | Mã tài nguyên |
+| `kind` | `"audio"` \| `"image"` | Loại |
+| `name`, `size`, `hash1mb`, `mime` | | Tên, dung lượng, SHA-256 1 MB đầu (để nhận lại file), MIME |
+| `duration` | số | Âm thanh: thời lượng (giây) |
+| `width`, `height` | số | Ảnh: kích thước |
+| `path` | chuỗi | Chỉ Electron: đường dẫn tuyệt đối |
+| `embed` | chuỗi | Ảnh ≤ 400 KB: data URL nhúng sẵn (dự án mở trên máy khác vẫn có ảnh) |
+
+File âm thanh không nhúng vào dự án. Bản web tự lấy lại từ bộ nhớ đệm của trình duyệt nếu đã từng nhập trên máy đó; nếu không, thư viện hiện "Thiếu file — Chọn lại".
+
 ### `exportSettings`
 
-`{ "resolution": "720" | "1080" | "source", "quality": "light" | "balanced" | "high" }`
+`{ "resolution": "720" | "1080" | "source", "quality": "light" | "balanced" | "high", "burnSubtitles": true }` — `burnSubtitles`: gắn phụ đề vào hình khi xuất.
 
 ### `short`
 
@@ -117,7 +164,7 @@ Thứ tự phát = thứ tự trong mảng. Có thể dùng một đoạn nguồ
 
 ```json
 {
-  "version": 1,
+  "version": 2,
   "name": "Bai giang so 3",
   "aspect": { "preset": "9:16", "w": 9, "h": 16 },
   "tracks": [
@@ -127,7 +174,7 @@ Thứ tự phát = thứ tự trong mảng. Có thể dùng một đoạn nguồ
       "magnetic": true,
       "clips": [
         { "sourceStart": 12.4, "sourceEnd": 18.9, "reason": "Câu mở đầu gây tò mò" },
-        { "sourceStart": 95.0, "sourceEnd": 104.2, "crop": { "mode": "fit-blur" } },
+        { "sourceStart": 95.0, "sourceEnd": 104.2, "speed": 1.5, "crop": { "mode": "fit-blur" } },
         {
           "sourceStart": 300.5,
           "sourceEnd": 312.0,
@@ -136,9 +183,18 @@ Thứ tự phát = thứ tự trong mảng. Có thể dùng một đoạn nguồ
         }
       ]
     },
-    { "id": "a1", "kind": "audio", "linkedTrackId": "v1", "clips": [] }
+    { "id": "a1", "kind": "audio", "linkedTrackId": "v1", "clips": [] },
+    {
+      "id": "s1",
+      "kind": "subtitle",
+      "clips": [
+        { "start": 0.2, "end": 3.0, "text": "Bạn có biết\nđiều này?" },
+        { "start": 3.0, "end": 6.4, "text": "Hãy xem đến cuối nhé" }
+      ],
+      "style": { "size": 0.055, "posY": 0.75, "box": true }
+    }
   ],
-  "exportSettings": { "resolution": "1080", "quality": "balanced" }
+  "exportSettings": { "resolution": "1080", "quality": "balanced", "burnSubtitles": true }
 }
 ```
 
@@ -149,7 +205,7 @@ Mở file này trong app: bấm **Mở dự án**, chọn file, rồi chọn vid
 ```json
 {
   "app": "video-editor-pcgx",
-  "version": 1,
+  "version": 2,
   "name": "Phong van BS Lan",
   "savedAt": "2026-12-01T08:00:00.000Z",
   "source": {

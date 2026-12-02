@@ -11,6 +11,9 @@ Lỗi và hạn chế còn tồn tại. Mỗi mục ghi: mô tả, cách tái hi
 
 ## 2. Chưa chạy thử AI thật (không có API key trong môi trường build)
 
+_Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high demand") người dùng gặp ở bản portable là quá tải tạm thời phía Google; bản 1.2.3 tự thử lại có giãn cách rồi chuyển model dự phòng (kiểm thử bằng unit test giả lập phản hồi 503/429, chưa gọi thật). Nếu cả model chính và dự phòng đều quá tải lâu, app báo rõ và gợi ý thử lại sau hoặc dùng "Chuyển Short thủ công". Tạo phụ đề tự động AI cũng mới kiểm thử bằng provider giả.
+
+
 - **Mô tả:** không có `.env.local` chứa key nên luồng ElevenLabs/Gemini thật chưa được gọi. Luồng AI được kiểm thử bằng provider giả (`?mockAI=1`), gồm cả JSON lỗi (`?mockAI=bad`), hậu xử lý, thử lại, xác nhận gửi dữ liệu.
 - **Tái hiện / kiểm tra khi có key:** Cài đặt → nhập key → Kiểm tra kết nối từng key → nạp video ≤ 2 phút → Chuyển Short bằng AI.
 - **Đã thử:** đối chiếu request với typings SDK ElevenLabs (`POST /v1/speech-to-text`, `model_id=scribe_v2`, `timestamps_granularity=word`, `diarize=true`) và discovery document REST của Gemini (`generateContent`, `responseMimeType` + `responseJsonSchema`, dự phòng `responseFormat`, Files API upload multipart).
@@ -37,3 +40,11 @@ Lỗi và hạn chế còn tồn tại. Mỗi mục ghi: mô tả, cách tái hi
 ## 7. Tài liệu chính thức của thư viện được đọc qua nguồn thay thế
 
 - **Mô tả:** mạng build chặn các trang mediabunny.dev, ai.google.dev, elevenlabs.io, electronjs.org, electron.build. Tài liệu được đọc từ mã nguồn tài liệu trên GitHub, typings/OpenAPI trong gói npm chính thức và discovery document REST của Google (chi tiết ở PLAN.md mục 0). Tên model Gemini mặc định (`gemini-3.8-flash`) lấy từ README `@google/genai` và cookbook chính thức tại thời điểm build; đổi được trong Cài đặt.
+
+## 8. Giới hạn của các tính năng 1.2.3
+
+- **Tốc độ ở bản xuất dùng WSOLA**: giữ cao độ tốt ở 0,5–2×; ở mức cực đoan (0,25× hoặc 3–4×) giọng có thể nghe hơi "rè/lặp" — bản chất của thuật toán đổi tốc độ thời gian thực. Xem trước dùng bộ đổi tốc độ của trình duyệt nên âm sắc có thể hơi khác bản xuất.
+- **Âm thanh thêm khi xem trước** được giữ đồng bộ với sai lệch tối đa ~0,25 giây (phát qua thẻ `<audio>`); bản xuất luôn khớp mẫu.
+- **Ảnh GIF động** chỉ dùng khung đầu (ảnh tĩnh). SVG được vẽ theo kích thước gốc khai báo trong file.
+- **Phụ đề**: thẻ định dạng trong .srt (`<i>`, `<b>`, `<font>`) bị bỏ khi nhập; vị trí từng dòng (`{\an8}`) không hỗ trợ — mọi dòng dùng chung kiểu của làn Phụ đề. Phụ đề theo thời gian timeline: nếu dựng lại đoạn sau khi tạo phụ đề, cần bấm tạo lại (hoặc chỉnh tay).
+- **File âm thanh trong dự án**: bản web không nhúng file âm thanh vào `.timeline.json`; mở dự án trên máy/trình duyệt khác cần chọn lại file (thư viện báo "Thiếu file — Chọn lại").

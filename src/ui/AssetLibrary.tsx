@@ -8,7 +8,8 @@ import { formatBytes, formatDuration } from '../core/format';
 import type { MediaAsset } from '../core/types';
 
 export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
-  const assets = useEditor((s) => s.doc.assets.filter((a) => a.kind === kind));
+  const allAssets = useEditor((s) => s.doc.assets);
+  const assets = allAssets.filter((a) => a.kind === kind);
   const rts = useAssets((s) => s.map);
   const inputRef = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);

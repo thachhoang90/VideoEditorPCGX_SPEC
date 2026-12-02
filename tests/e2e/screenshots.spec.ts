@@ -51,4 +51,30 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.getByRole('button', { name: 'Cài đặt' }).click();
   await page.getByTestId('settings-dialog').waitFor();
   await page.screenshot({ path: `${DIR}/07-cai-dat.png` });
+
+  await page.keyboard.press('Escape');
+  await page.getByTestId('settings-dialog').waitFor({ state: 'detached' });
+
+  // 1.2.3: media library, added audio, logo, subtitles, multi-selection
+  await page.getByTestId('tab-audio').click();
+  await page.setInputFiles('[data-testid=audio-input]', 'tests/fixtures/music.mp3');
+  await page.getByTestId('asset').first().waitFor();
+  await page.evaluate(() => (window as any).__pcgx.engine.seek(0));
+  await page.getByTestId('asset-replace').click();
+  await page.getByTestId('tab-image').click();
+  await page.setInputFiles('[data-testid=image-input]', 'tests/fixtures/logo.png');
+  await page.getByTestId('asset').first().waitFor();
+  await page.getByTestId('asset-add').click();
+  await page.evaluate(() => (window as any).__pcgx.settings.getState().update({ consent: { elevenlabs: true, google: true } }));
+  await page.getByTestId('auto-subtitles').click();
+  await page.waitForFunction(() => (window as any).__pcgx.editor.getState().doc.tracks.find((t: any) => t.kind === 'subtitle').clips.length > 0);
+  const clips = page.getByTestId('clip');
+  await clips.nth(0).click();
+  await clips.nth(2).click({ modifiers: ['Control'] });
+  await page.evaluate(() => {
+    (window as any).__pcgx.editor.setState({ toasts: [] });
+    (window as any).__pcgx.engine.seek(1.5);
+  });
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${DIR}/08-chon-nhieu-thu-vien-phu-de.png` });
 });

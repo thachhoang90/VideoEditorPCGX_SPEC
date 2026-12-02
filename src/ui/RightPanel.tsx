@@ -21,6 +21,7 @@ const MODES: Array<{ id: CropMode; label: string; hint: string }> = [
 ];
 
 const SPEEDS = [0.5, 1, 1.5, 2, 3];
+const NO_INTERVALS: Array<{ start: number; end: number }> = [];
 
 export function RightPanel() {
   const selection = useEditor((s) => s.selection);
@@ -146,7 +147,7 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
   const fps = useEditor((s) => s.doc.source?.fps ?? 30);
   const all = useEditor((s) => mainClips(s.doc));
   const auto = useEditor((s) => s.analysis?.reframe?.keyframes);
-  const wideAny = useEditor((s) => s.analysis?.reframe?.wideIntervals ?? []);
+  const wideAny = useEditor((s) => s.analysis?.reframe?.wideIntervals) ?? NO_INTERVALS;
   const clips = all.filter((c) => ids.includes(c.id));
   if (!clips.length) return <div className="hint">Không còn đoạn nào được chọn.</div>;
   const c0 = clips[0];
@@ -156,8 +157,10 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
   const label = (s: string) => (multi ? `${s} (${clips.length} đoạn)` : s);
   const center = cropCenter(c0, c0.crop.mode === 'manual' ? c0.crop.keyframes[0]?.t ?? c0.sourceStart : c0.sourceStart, auto);
   const wide = clips.some((c) => wideAny.some((w) => w.start < c.sourceEnd && w.end > c.sourceStart));
-  const setPos = (x: number, y: number) =>
+  const setPos = (x: number, y: number) => {
+    if (!st().gestureBase) st().beginGesture();
     st().liveUpdate((d) => updateClips(d, ids, (c) => ({ ...c, crop: { ...c.crop, mode: c.crop.mode === 'fit-blur' ? 'fit-blur' : 'manual', keyframes: [{ t: c.sourceStart, x, y }] } })));
+  };
 
   return (
     <div data-testid="video-editor">
@@ -255,6 +258,7 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
               onPointerDown={() => st().beginGesture()}
               onPointerUp={() => st().endGesture(label('Đặt vị trí khung'))}
               onChange={(e) => setPos(Number(e.target.value), center.y)}
+              onBlur={() => st().endGesture(label('Đặt vị trí khung'))}
             />
           </div>
           <div className="row">
@@ -269,6 +273,7 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
               onPointerDown={() => st().beginGesture()}
               onPointerUp={() => st().endGesture(label('Đặt vị trí khung'))}
               onChange={(e) => setPos(center.x, Number(e.target.value))}
+              onBlur={() => st().endGesture(label('Đặt vị trí khung'))}
             />
           </div>
           <span className="hint">
@@ -314,7 +319,8 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
 
 function AudioSegEditor({ ids }: { ids: string[] }) {
   const st = useEditor.getState;
-  const clips = useEditor((s) => mainClips(s.doc).filter((c) => ids.includes(c.id)));
+  const allClips = useEditor((s) => mainClips(s.doc));
+  const clips = allClips.filter((c) => ids.includes(c.id));
   const muted = useEditor((s) => !!s.doc.tracks.find((t) => t.kind === 'audio')?.muted);
   if (!clips.length) return <div className="hint">Không còn đoạn nào được chọn.</div>;
   const c0 = clips[0];

@@ -46,6 +46,17 @@ if [ ! -f "$OUT/sample_hevc.mp4" ]; then
   echo "Đã tạo $OUT/sample_hevc.mp4"
 fi
 
+# Background music (MP3, 44.1 kHz stereo: tests resampling to the video's 48 kHz) and a logo.
+if [ ! -f "$OUT/music.mp3" ]; then
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=330:d=30:sample_rate=44100" -f lavfi -i "sine=f=495:d=30:sample_rate=44100" \
+    -filter_complex "[0:a][1:a]amix=inputs=2,volume=1.6[a]" -map "[a]" -ac 2 -c:a libmp3lame -b:a 128k "$OUT/music.mp3"
+  echo "Đã tạo $OUT/music.mp3"
+fi
+if [ ! -f "$OUT/logo.png" ]; then
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0xff2020:s=200x100:d=1" -frames:v 1 "$OUT/logo.png"
+  echo "Đã tạo $OUT/logo.png"
+fi
+
 if [ "${1:-}" = "--long" ] && [ ! -f "$OUT/long_60min.mp4" ]; then
   ffmpeg -hide_banner -loglevel error -y -stream_loop 19 -i "$OUT/sample_3min.mp4" -c copy -movflags +faststart "$OUT/long_60min.mp4"
   echo "Đã tạo $OUT/long_60min.mp4"

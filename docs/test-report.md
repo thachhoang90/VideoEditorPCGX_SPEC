@@ -1,5 +1,31 @@
 # Báo cáo kiểm thử
 
+## Bản 1.2.3 (2026-12-02)
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | **80/80 đạt** (11 file) |
+| E2E (Playwright, Chromium) | **15/15 đạt** |
+| Smoke test Electron đóng gói (Linux) | Đạt (thêm: nhập âm thanh giữ đường dẫn tuyệt đối) |
+
+Bài mới:
+
+| Test | Kết quả |
+|---|---|
+| Unit `retry.test.ts`: 503 → thử lại cùng model rồi thành công; 503 liên tục → chuyển model dự phòng; mọi model bận → lỗi quá tải rõ ràng; 400 không phải lỗi schema → không thử lại; đọc `RetryInfo`/`Retry-After` | Đạt |
+| Unit `modelV2.test.ts`: tốc độ đổi thời lượng, định vị, tách; di chuyển/nhân bản/cập nhật nhiều đoạn; track âm thanh thêm/ảnh/phụ đề; xóa tài nguyên xóa luôn mục dùng nó; nâng cấp dự án v1 → v2; đọc/ghi khứ hồi | Đạt |
+| Unit `timeStretch.test.ts`: WSOLA 0,5×/1,5×/2× đúng thời lượng (±3%), giữ tần số 440 Hz (±15 Hz), không tràn biên độ; chuyển 44,1 → 48 kHz giữ tần số | Đạt |
+| E2E chọn nhiều: Ctrl+click 2 đoạn → tốc độ 2× cho cả 2 (timeline 180 → 176 s); vị trí khung Ngang áp cho cả 2 đoạn rồi hoàn tác một bước; Shift+click chọn dải 4 đoạn; kéo khung chọn trên vùng trống làn video chọn đủ 4; Ctrl+A trên làn âm thanh gốc + "Tắt tiếng" cả 4 rồi hoàn tác; xóa 2 đoạn cùng lúc | Đạt |
+| E2E xuất tổng hợp: đoạn 8 s ở tốc độ 2× + thay âm thanh nền bằng `music.mp3` + logo góc trên phải + phụ đề nhập từ .srt gắn vào hình → ffprobe: **4,00 giây, 1080×1920, có audio**; mức âm trung bình > −25 dB (nhạc liên tục thay tiếng beep); điểm ảnh tâm logo màu đỏ; vùng phụ đề (78% chiều cao) có chữ trắng | Đạt |
+| E2E phụ đề: tạo tự động bằng provider giả (hộp xác nhận ghi ElevenLabs) → mỗi dòng ≤ 2 hàng; sửa một dòng; xuất .srt (định dạng chuẩn, đủ số dòng, có dòng đã sửa) | Đạt |
+
+Ảnh chụp mới: `docs/screenshots/08-chon-nhieu-thu-vien-phu-de.png`. Chưa kiểm thử được: gọi ElevenLabs/Gemini thật (không có key), chạy `.exe` trên Windows thật.
+
+---
+
+## Bản 0.1.0 (G1–G5)
+
 Ngày chạy: 2026-12-01. Môi trường: container Linux 4 nhân, không GPU, Node 22, Chromium headless (Playwright 1.63), ffmpeg 6.1 để tạo dữ liệu thử và ffprobe để kiểm tra file xuất.
 
 ## Tổng hợp

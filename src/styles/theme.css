@@ -1120,3 +1120,18 @@ textarea {
     display: none;
   }
 }
+.track-headers {
+  width: 128px;
+}
+/* lanes let empty space through to the background (marquee / seek) */
+.lane,
+.kf-lane {
+  pointer-events: none;
+}
+.lane > *,
+.kf-lane > * {
+  pointer-events: auto;
+}
+.kf-lane > .wide-band {
+  pointer-events: none;
+}
