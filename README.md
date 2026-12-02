@@ -141,7 +141,7 @@ Kiến trúc và lựa chọn kỹ thuật: [PLAN.md](PLAN.md). Kết quả ki�
 
 1. Merge nhánh `claude/dazzling-brown-3ywxr6` vào `main` của repo `VideoEditorPCGX_SPEC`.
 2. Bật GitHub Pages: Settings → Pages → Build and deployment → Source: **GitHub Actions**. Sau khi push/merge vào `main`, workflow "Deploy GitHub Pages" sẽ deploy lên `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/`.
-3. Bản portable: mỗi tag `v*` (ví dụ `v1.2.3`) được GitHub Actions build thành `.exe` và gắn vào trang Releases.
+3. Bản portable: mỗi tag `v*` được GitHub Actions build thành `.exe` và gắn vào trang Releases. Để phát hành 1.2.3 lên trang Releases, push tag `v1.2.3` trỏ vào commit mới nhất của nhánh (môi trường build tự động không được phép đẩy tag). Trong lúc chờ, file `.exe` 1.2.3 có sẵn ở mục Artifacts của lần chạy workflow "Release Windows portable" (chạy thủ công).
 4. Nhập key Gemini (và ElevenLabs nếu có) trong Cài đặt, bấm "Kiểm tra kết nối", thử "Chuyển Short bằng AI" với một video ngắn (≤ 2 phút) trước.
 5. Trên bản web, kiểm tra "Kiểm tra kết nối" ElevenLabs: nếu báo lỗi CORS thì dùng bản portable cho ElevenLabs (xem KNOWN_ISSUES.md mục 1).
 
