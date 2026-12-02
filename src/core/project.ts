@@ -16,7 +16,7 @@ import type {
 } from './types';
 import { PROJECT_SCHEMA_VERSION } from './types';
 import { clampSpeed, packTrack, uid } from './timeline';
-import { DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks } from './tracks';
+import { assignImageRows, DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks, MAX_IMAGE_ROWS } from './tracks';
 
 export function newProject(name = 'Dự án mới'): ProjectDoc {
   return {
@@ -149,9 +149,13 @@ export function parseProject(text: string): ProjectFile {
         case 'music':
           tracks.push({ id, kind: 'music', name: name || 'Âm thanh thêm', muted: !!t.muted, clips: list.map(parseAudioClip).filter((c): c is AudioClip => !!c) });
           break;
-        case 'image':
-          tracks.push({ id, kind: 'image', name: name || 'Ảnh', hidden: !!t.hidden, clips: list.map(parseImageClip).filter((c): c is ImageClip => !!c) });
+        case 'image': {
+          let clips = list.map(parseImageClip).filter((c): c is ImageClip => !!c);
+          // Files from ≤ 1.2.3 have no rows: stack overlapping images automatically.
+          if (list.some((c) => c && typeof c === 'object' && typeof c.row !== 'number')) clips = assignImageRows(clips);
+          tracks.push({ id, kind: 'image', name: name || 'Ảnh', hidden: !!t.hidden, clips });
           break;
+        }
         case 'subtitle':
           tracks.push({
             id,
@@ -262,6 +266,7 @@ function parseImageClip(v: any): ImageClip | null {
     y: clamp01(num(v.y, 'y', 0.5)),
     w: Math.min(3, Math.max(0.02, num(v.w, 'w', 0.4))),
     opacity: clamp01(num(v.opacity, 'opacity', 1)),
+    row: Math.min(MAX_IMAGE_ROWS - 1, Math.max(0, Math.round(num(v.row, 'row', 0)))),
   };
 }
 

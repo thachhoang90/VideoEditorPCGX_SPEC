@@ -1,10 +1,14 @@
-# Build the web app and deploy it to GitHub Pages on every push to main.
+# Build the web app and deploy it to GitHub Pages on every push to the
+# repository's DEFAULT branch (whatever its name: "main" or the working branch),
+# or by hand (Actions → Deploy GitHub Pages → Run workflow).
 # One-time setup: Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# The github-pages environment only accepts deployments from the default branch,
+# so pushes to other branches are skipped.
 name: Deploy GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -13,11 +17,13 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  # per branch: a push elsewhere (skipped run) never cancels a deployment
+  group: pages-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

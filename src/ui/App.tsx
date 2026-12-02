@@ -9,6 +9,7 @@ import { ExportDialog } from './ExportDialog';
 import { SettingsDialog } from './SettingsDialog';
 import { RestoreDialog } from './RestoreDialog';
 import { ConsentDialog } from './ConsentDialog';
+import { ChoiceDialog } from './ChoiceDialog';
 import { mockMode } from '../ai/mock';
 import { useShortcuts } from './useShortcuts';
 import { useEditor } from '../state/store';
@@ -81,6 +82,7 @@ export function App() {
       {dialogs.settings && <SettingsDialog />}
       <RestoreDialog />
       <ConsentDialog />
+      <ChoiceDialog />
       {dragOver && <div className="drag-overlay">Thả video, âm thanh hoặc ảnh vào đây</div>}
     </>
   );

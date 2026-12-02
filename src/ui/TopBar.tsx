@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Captions, Download, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
+import { Captions, Download, FilePlus2, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
 import { autoSubtitles, subtitlesAvailable } from '../state/subtitleActions';
 import { useSettings } from '../storage/settings';
 import { hideTip, showTip } from './tooltip';
 import { setDialog, useEditor } from '../state/store';
-import { openProjectDialog, saveProject } from '../state/actions';
+import { createNewProject, openProjectDialog, saveProject } from '../state/actions';
 import { mainClips } from '../core/timeline';
 import { APP_NAME } from '../config/app';
 
@@ -54,6 +54,9 @@ export function TopBar() {
       <button className="btn ghost" onClick={() => void saveProject()} title="Lưu dự án (Ctrl+S)">
         <Save size={16} /> Lưu
       </button>
+      <button className="btn ghost" onClick={() => void createNewProject()} title="Đóng dự án hiện tại và bắt đầu phiên làm việc mới (hỏi lưu nếu có thay đổi)" data-testid="new-project">
+        <FilePlus2 size={16} /> Dự án mới
+      </button>
       <div className="sep" />
       <button
         className="btn ghost"
@@ -91,7 +94,7 @@ function SubtitleButton() {
   const hint = !avail.ok ? avail.reason! : !ready ? 'Nạp video trước.' : 'Gửi âm thanh của phần đã dựng tới ElevenLabs để tạo phụ đề có mốc thời gian, đặt vào làn Phụ đề.';
   return (
     <span onMouseMove={(e) => showTip(e, hint)} onMouseLeave={hideTip} onClick={() => !avail.ok && setDialog('settings', true)}>
-      <button className="btn ghost" disabled={!ready || !avail.ok || busy} onClick={() => void autoSubtitles()} data-testid="auto-subtitles" style={!ready || !avail.ok ? { pointerEvents: 'none' } : undefined}>
+      <button className="btn ghost accent-text" disabled={!ready || !avail.ok || busy} onClick={() => void autoSubtitles()} data-testid="auto-subtitles" style={!ready || !avail.ok ? { pointerEvents: 'none' } : undefined}>
         <Captions size={16} /> Tạo phụ đề tự động AI
       </button>
     </span>

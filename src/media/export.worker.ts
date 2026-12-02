@@ -148,7 +148,8 @@ async function run(job: ExportJob): Promise<void> {
   };
 
   const vSink = new VideoSampleSink(vTrack);
-  const images = job.images.slice().sort((a, b) => a.clip.start - b.clip.start);
+  // bottom row first: images on a higher row are drawn on top
+  const images = job.images.slice().sort((a, b) => (a.clip.row ?? 0) - (b.clip.row ?? 0) || a.clip.start - b.clip.start);
   let frameIndex = 0;
   let outStart = 0;
   let lastProgress = 0;

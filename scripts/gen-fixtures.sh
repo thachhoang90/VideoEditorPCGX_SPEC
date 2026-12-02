@@ -56,6 +56,11 @@ if [ ! -f "$OUT/logo.png" ]; then
   ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0xff2020:s=200x100:d=1" -frames:v 1 "$OUT/logo.png"
   echo "Đã tạo $OUT/logo.png"
 fi
+# 2.2.5: a second (blue) picture of the same size, to test image layers
+if [ ! -f "$OUT/logo2.png" ]; then
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0x2040ff:s=200x100:d=1" -frames:v 1 "$OUT/logo2.png"
+  echo "Đã tạo $OUT/logo2.png"
+fi
 
 if [ "${1:-}" = "--long" ] && [ ! -f "$OUT/long_60min.mp4" ]; then
   ffmpeg -hide_banner -loglevel error -y -stream_loop 19 -i "$OUT/sample_3min.mp4" -c copy -movflags +faststart "$OUT/long_60min.mp4"

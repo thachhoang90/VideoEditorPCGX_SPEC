@@ -144,6 +144,14 @@ input[type='checkbox'] {
   background: #a42b2b;
   border-color: #a42b2b;
 }
+.btn.accent-text {
+  color: var(--accent);
+  font-weight: 600;
+}
+.btn.accent-text:hover:not(:disabled) {
+  color: #5eeadf;
+  background: rgba(34, 211, 197, 0.1);
+}
 
 .app {
   display: grid;
@@ -1134,4 +1142,72 @@ textarea {
 }
 .kf-lane > .wide-band {
   pointer-events: none;
+}
+
+/* ---------- 2.2.5: analysis button, info popover, image rows ---------- */
+.analysis-box {
+  margin-top: 10px;
+}
+.analysis-box .btn.big {
+  box-shadow: 0 0 0 1px rgba(34, 211, 197, 0.35), 0 4px 14px rgba(34, 211, 197, 0.18);
+}
+.analysis-box .done {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--success);
+  font-size: 12px;
+}
+.info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  margin-left: 2px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  flex: none;
+}
+.info-btn:hover {
+  background: rgba(34, 211, 197, 0.15);
+}
+.info-body p {
+  margin: 0 0 10px;
+  line-height: 1.5;
+}
+.info-body ul {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  line-height: 1.5;
+}
+.info-body li {
+  margin-bottom: 4px;
+}
+.image-row-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px dashed rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+.track-header .row-count {
+  font-size: 10px;
+  color: var(--muted);
+  margin-left: 2px;
+}
+.track-headers {
+  overflow: hidden;
+}
+.track-headers::after {
+  /* bottom space of the lanes (10 px) + the horizontal scrollbar (10 px), so
+     both columns can scroll to the same offset */
+  content: '';
+  display: block;
+  height: 20px;
 }

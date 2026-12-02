@@ -1,7 +1,7 @@
 // Captures the main UI states into docs/screenshots (run: npx playwright test screenshots).
 import { test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { loadFixture } from './helpers';
+import { loadFixture, runAnalysis } from './helpers';
 
 const DIR = 'docs/screenshots';
 
@@ -18,7 +18,7 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.waitForTimeout(800);
   await page.screenshot({ path: `${DIR}/02-sau-khi-nap.png` });
 
-  await page.waitForFunction(() => (window as any).__pcgx.editor.getState().analysis?.done?.video === true, null, { timeout: 10 * 60 * 1000 });
+  await runAnalysis(page, 10 * 60 * 1000);
   await page.evaluate(() => {
     const ed = (window as any).__pcgx.editor;
     ed.setState({ toasts: [] });
@@ -77,4 +77,21 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   });
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${DIR}/08-chon-nhieu-thu-vien-phu-de.png` });
+
+  // 2.2.5: image layers (logo + a second picture at the same time), layer controls
+  await page.evaluate(() => (window as any).__pcgx.engine.seek(0));
+  await page.setInputFiles('[data-testid=image-input]', 'tests/fixtures/logo2.png');
+  await page.getByTestId('asset').nth(1).waitFor();
+  await page.getByTestId('asset-add').nth(1).click();
+  await page.evaluate(() => {
+    const ed = (window as any).__pcgx.editor;
+    const tr = ed.getState().doc.tracks.find((t: any) => t.kind === 'image');
+    // move the blue picture a little lower so both layers are visible
+    ed.getState().commit('ảnh chụp', (d: any) => ({ ...d, tracks: d.tracks.map((t: any) => (t.kind === 'image' ? { ...t, clips: t.clips.map((c: any) => (c.id === tr.clips[tr.clips.length - 1].id ? { ...c, x: 0.7, y: 0.16 } : c)) } : t)) }));
+    ed.setState({ toasts: [] });
+    (window as any).__pcgx.engine.seek(1);
+  });
+  await page.locator('[data-testid=image-item][data-row="1"]').click();
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${DIR}/09-anh-nhieu-lop.png` });
 });

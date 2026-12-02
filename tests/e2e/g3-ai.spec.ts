@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { loadFixture, state } from './helpers';
+import { loadFixture, runAnalysis, state } from './helpers';
 
 async function waitAnalysis(page: import('@playwright/test').Page) {
-  await page.waitForFunction(() => (window as any).__pcgx.editor.getState().analysis?.done?.video === true, null, { timeout: 10 * 60 * 1000 });
+  await runAnalysis(page, 10 * 60 * 1000);
 }
 
 test.describe('G3: Chuyển Short bằng AI (provider giả)', () => {
@@ -59,6 +59,8 @@ test.describe('G3: Chuyển Short bằng AI (provider giả)', () => {
     await page.evaluate(() => (window as any).__pcgx.settings.getState().update({ consent: { elevenlabs: true, google: true } }));
     await loadFixture(page);
     await page.getByTestId('ai-short').click();
+    // not analysed: run without analysis
+    await page.getByTestId('choice-skip').click();
     await expect(page.getByTestId('toast-error')).toContainText('sau 2 lần thử');
     await expect(page.getByTestId('toast-error')).toContainText('Chuyển Short thủ công');
     expect(await state<number>(page, 's => s.doc.aiOptions.length')).toBe(0);

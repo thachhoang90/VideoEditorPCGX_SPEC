@@ -3,7 +3,7 @@ import { useRef } from 'react';
 import { usePlayback } from '../state/playback';
 import { select, useEditor } from '../state/store';
 import { useAssets } from '../media/assets';
-import { assetById, getTrack, items, updateItems } from '../core/tracks';
+import { assetById, getTrack, imagesInDrawOrder, items, updateItems } from '../core/tracks';
 import { imageRect } from '../core/overlays';
 import { engine } from '../media/player';
 import type { ImageClip } from '../core/types';
@@ -15,7 +15,8 @@ export function ImageOverlay({ boxW, boxH }: { boxW: number; boxH: number }) {
   useAssets((s) => s.map);
   const drag = useRef<{ id: string; mode: 'move' | 'size'; x0: number; y0: number; clip: ImageClip; sign: number } | null>(null);
   if (getTrack(doc, 'image')?.hidden) return null;
-  const active = items(doc, 'image').filter((c) => c.start <= time && time < c.start + c.duration);
+  // DOM order = draw order, so the image on the top row also gets the pointer first
+  const active = imagesInDrawOrder(items(doc, 'image').filter((c) => c.start <= time && time < c.start + c.duration));
   if (!active.length) return null;
 
   const begin = (e: React.PointerEvent, clip: ImageClip, mode: 'move' | 'size', sign = 1) => {

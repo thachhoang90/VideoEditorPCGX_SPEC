@@ -108,10 +108,11 @@ Khi "thay âm thanh gốc", app đặt `muted: true` cho track `audio` và thêm
 | `x`, `y` | số | Tâm ảnh trong khung đầu ra (0..1) |
 | `w` | số | Bề ngang ảnh / bề ngang khung đầu ra; chiều cao theo tỉ lệ ảnh |
 | `opacity` | số | 0..1 |
+| `row` | số nguyên | Lớp trong làn Ảnh, 0..7 (0 = dưới cùng). Ảnh lớp trên vẽ đè ảnh lớp dưới. Hai ảnh cùng lớp không trùng thời gian. Thiếu trường này (file ≤ 1.2.3) thì app tự xếp các ảnh trùng thời gian vào các lớp khác nhau. *(từ 2.2.5)* |
 
 ### Track `subtitle` — `clips[]` và `style`
 
-Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (giống file .srt xuất ra), `\n` là xuống dòng.
+Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (giống file .srt xuất ra), `\n` là xuống dòng. Từ 2.2.5, khi đoạn video bị tách, xóa, cắt mép, đổi thứ tự, nhân bản hoặc đổi tốc độ trong app, app tự tính lại `start`/`end` để dòng phụ đề đi theo lời nói (quy đổi qua thời gian video gốc); file vẫn lưu thời gian timeline.
 
 `style`: `{ "size": 0.05, "posY": 0.78, "color": "#ffffff", "outline": true, "box": false, "maxCharsPerLine": 32 }` — `size` là cỡ chữ theo tỉ lệ chiều cao khung, `posY` là vị trí dọc của khối chữ (0 = trên, 1 = dưới), `maxCharsPerLine` dùng khi tạo phụ đề tự động.
 

@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 import { createHistory, pushEntry, redo as hRedo, undo as hUndo, type History } from '../core/history';
 import { newProject } from '../core/project';
+import { syncSubtitles, syncSubtitlesInGesture } from '../core/subtitleSync';
 import type { AnalysisCache, ProjectDoc, Transcript } from '../core/types';
 import type { SourceRef } from '../media/source';
 
@@ -85,7 +86,8 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   commit: (label, fn) => {
     const { doc, history } = get();
-    const next = fn(doc);
+    // Subtitles follow the video when clips are cut, moved or re-timed.
+    const next = syncSubtitles(doc, fn(doc));
     if (next === doc) return;
     set({
       doc: next,
@@ -98,8 +100,12 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (!get().gestureBase) set({ gestureBase: get().doc });
   },
   liveUpdate: (fn) => {
-    const next = fn(get().doc);
-    if (next !== get().doc) set({ doc: next });
+    const cur = get().doc;
+    let next = fn(cur);
+    if (next === cur) return;
+    const base = get().gestureBase;
+    next = base ? syncSubtitlesInGesture(base, cur, next) : syncSubtitles(cur, next);
+    set({ doc: next });
   },
   endGesture: (label) => {
     const { gestureBase, doc, history } = get();

@@ -120,10 +120,10 @@ export function duplicateItems(doc: ProjectDoc, kind: FreeKind, ids: string[]): 
     if (kind === 'subtitle') (n as SubtitleCue).end = (c as SubtitleCue).end + shift;
     return n;
   });
-  return {
-    doc: withTrack(doc, kind, (t) => ({ ...t, clips: sortByStart([...(t.clips as FreeItem[]), ...copies]) }) as typeof t),
-    newIds: copies.map((c) => c.id),
-  };
+  const newIds = copies.map((c) => c.id);
+  let next = withTrack(doc, kind, (t) => ({ ...t, clips: sortByStart([...(t.clips as FreeItem[]), ...copies]) }) as typeof t);
+  if (kind === 'image') next = resolveImageRows(next, newIds);
+  return { doc: next, newIds };
 }
 
 export function updateItems<K extends FreeKind>(
@@ -179,11 +179,124 @@ export function setAudioSpeed(c: AudioClip, speed: number): AudioClip {
 // ---------- images ----------
 
 export function makeImageClip(asset: MediaAsset, start: number, duration: number, extra: Partial<ImageClip> = {}): ImageClip {
-  return { id: uid('i'), assetId: asset.id, start: Math.max(0, start), duration: Math.max(0.2, duration), x: 0.5, y: 0.5, w: 0.4, opacity: 1, ...extra };
+  return { id: uid('i'), assetId: asset.id, start: Math.max(0, start), duration: Math.max(0.2, duration), x: 0.5, y: 0.5, w: 0.4, opacity: 1, row: 0, ...extra };
 }
 
+/** Add an image; if its row is busy at that time it goes to the nearest free row. */
 export function addImageClip(doc: ProjectDoc, clip: ImageClip): ProjectDoc {
-  return withTrack(doc, 'image', (t) => ({ ...t, clips: sortByStart([...t.clips, clip]) }));
+  const d = withTrack(doc, 'image', (t) => ({ ...t, clips: sortByStart([...t.clips, clip]) }));
+  return resolveImageRows(d, [clip.id]);
+}
+
+// ---------- image rows (layers) ----------
+
+/** Rows of the image lane (layers). Row 0 is the bottom layer. */
+export const MAX_IMAGE_ROWS = 8;
+const ROW_EPS = 1e-3;
+
+function clampRow(r: number): number {
+  return Math.min(MAX_IMAGE_ROWS - 1, Math.max(0, Math.round(Number.isFinite(r) ? r : 0)));
+}
+
+function timeOverlap(a: { start: number; duration: number }, b: { start: number; duration: number }): boolean {
+  return a.start < b.start + b.duration - ROW_EPS && b.start < a.start + a.duration - ROW_EPS;
+}
+
+/** Number of rows in use (at least 1). */
+export function usedImageRows(clips: ImageClip[]): number {
+  return clips.reduce((m, c) => Math.max(m, (c.row ?? 0) + 1), 1);
+}
+
+/** Bottom layer first: the order in which images are drawn. */
+export function imagesInDrawOrder<T extends Pick<ImageClip, 'row' | 'start'>>(clips: T[]): T[] {
+  return clips.slice().sort((a, b) => (a.row ?? 0) - (b.row ?? 0) || a.start - b.start);
+}
+
+function rowFree(placed: ImageClip[], row: number, c: ImageClip): boolean {
+  return !placed.some((p) => p.row === row && timeOverlap(p, c));
+}
+
+/**
+ * Nearest row (from `c.row`) where `c` does not overlap `placed`. Searches in
+ * the preferred direction first, then the other way. Falls back to c.row.
+ */
+function nearestFreeRow(placed: ImageClip[], c: ImageClip, prefer: 'up' | 'down'): number {
+  const r0 = clampRow(c.row);
+  if (rowFree(placed, r0, c)) return r0;
+  const up: number[] = [];
+  const down: number[] = [];
+  for (let r = r0 + 1; r < MAX_IMAGE_ROWS; r++) up.push(r);
+  for (let r = r0 - 1; r >= 0; r--) down.push(r);
+  for (const r of prefer === 'up' ? [...up, ...down] : [...down, ...up]) if (rowFree(placed, r, c)) return r;
+  return r0;
+}
+
+/**
+ * Move the given images out of overlaps: each one that shares its row with
+ * another image at the same time goes to the nearest free row.
+ */
+export function resolveImageRows(doc: ProjectDoc, ids: string[], prefer: 'up' | 'down' = 'up'): ProjectDoc {
+  const set = new Set(ids);
+  const list = items(doc, 'image');
+  const moving = imagesInDrawOrder(list.filter((c) => set.has(c.id)));
+  if (!moving.length) return doc;
+  const placed = list.filter((c) => !set.has(c.id)).map((c) => ({ ...c, row: clampRow(c.row) }));
+  const rows = new Map<string, number>();
+  for (const c of moving) {
+    const r = nearestFreeRow(placed, { ...c, row: clampRow(c.row) }, prefer);
+    rows.set(c.id, r);
+    placed.push({ ...c, row: r });
+  }
+  if (moving.every((c) => c.row === rows.get(c.id))) return doc;
+  return withTrack(doc, 'image', (t) => ({ ...t, clips: t.clips.map((c) => (rows.has(c.id) && rows.get(c.id) !== c.row ? { ...c, row: rows.get(c.id)! } : c)) }));
+}
+
+/** Give rows to images of an older project (all on one row): overlapping ones are stacked, later ones on top. */
+export function assignImageRows(clips: ImageClip[]): ImageClip[] {
+  const placed: ImageClip[] = [];
+  for (const c of clips.slice().sort((a, b) => a.start - b.start)) {
+    let r = 0;
+    while (r < MAX_IMAGE_ROWS - 1 && !rowFree(placed, r, c)) r++;
+    placed.push({ ...c, row: r });
+  }
+  const byId = new Map(placed.map((c) => [c.id, c]));
+  return clips.map((c) => byId.get(c.id)!);
+}
+
+/** Move images in time (dt, s) and across rows (dRow); collisions go to free rows. */
+export function moveImages(doc: ProjectDoc, ids: string[], dt: number, dRow: number): ProjectDoc {
+  let d = dt ? moveItems(doc, 'image', ids, dt) : doc;
+  if (dRow) {
+    const set = new Set(ids);
+    const sel = items(d, 'image').filter((c) => set.has(c.id));
+    if (!sel.length) return d;
+    const lo = Math.min(...sel.map((c) => c.row));
+    const hi = Math.max(...sel.map((c) => c.row));
+    const dr = Math.max(-lo, Math.min(MAX_IMAGE_ROWS - 1 - hi, Math.round(dRow)));
+    if (dr) d = updateItems(d, 'image', ids, (c: ImageClip) => ({ ...c, row: c.row + dr }));
+  }
+  return resolveImageRows(d, ids, dRow < 0 ? 'down' : 'up');
+}
+
+/** "Đưa lên lớp trên" (+1) / "Đưa xuống lớp dưới" (-1). */
+export function shiftImageRows(doc: ProjectDoc, ids: string[], delta: 1 | -1): ProjectDoc {
+  return moveImages(doc, ids, 0, delta);
+}
+
+/** Free time range on the image's row around it (for edge trims that must not overlap a neighbour). */
+export function imageTrimBounds(doc: ProjectDoc, id: string): { min: number; max: number } {
+  const list = items(doc, 'image');
+  const c = list.find((x) => x.id === id);
+  if (!c) return { min: 0, max: Infinity };
+  let min = 0;
+  let max = Infinity;
+  for (const o of list) {
+    if (o.id === id || o.row !== c.row) continue;
+    const oe = o.start + o.duration;
+    if (oe <= c.start + ROW_EPS) min = Math.max(min, oe);
+    if (o.start >= c.start + c.duration - ROW_EPS) max = Math.min(max, o.start);
+  }
+  return { min, max };
 }
 
 // ---------- subtitles ----------

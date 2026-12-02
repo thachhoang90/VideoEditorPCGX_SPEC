@@ -1,14 +1,14 @@
 // Properties of the selection. One item: full editor. Several items: the
 // controls apply to all of them at once (speed, volume, crop, zoom, …).
 import { useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal, Info, Gauge, Music, Image as ImageIcon, Captions, Trash, Upload, Download, Sparkles } from 'lucide-react';
-import { useEditor, select, type Selection } from '../state/store';
+import { SlidersHorizontal, Info, Gauge, Music, Image as ImageIcon, Captions, Trash, Upload, Download, Sparkles, BringToFront, SendToBack } from 'lucide-react';
+import { useEditor, select, toast, type Selection } from '../state/store';
 import { usePlayback } from '../state/playback';
 import { clampSpeed, clipDuration, mainClips, trimClip, updateClips } from '../core/timeline';
 import { setClipCrop } from '../core/cropOps';
 import { cropCenter } from '../core/crop';
 import { formatTime } from '../core/format';
-import { assetById, items, itemEnd, setSubtitleStyle, subtitleStyle, updateItems } from '../core/tracks';
+import { assetById, items, itemEnd, MAX_IMAGE_ROWS, resolveImageRows, setSubtitleStyle, shiftImageRows, subtitleStyle, updateItems } from '../core/tracks';
 import type { AudioClip, Clip, CropMode, ImageClip, SubtitleCue } from '../core/types';
 import { deleteSelected } from './editActions';
 import { autoSubtitles, exportSrtFile, importSrtFile } from '../state/subtitleActions';
@@ -433,7 +433,17 @@ function ImageEditor({ sel }: { sel: Selection }) {
   const asset = assetById(doc, c0.assetId);
   const upd = (patch: Partial<ImageClip> | ((c: ImageClip) => ImageClip), live: boolean, l: string) =>
     live ? st().liveUpdate((d) => updateItems(d, 'image', sel.ids, patch)) : st().commit(multi ? `${l} (${list.length} ảnh)` : l, (d) => updateItems(d, 'image', sel.ids, patch));
+  /** Timing changes: images that now overlap another one on their row move to a free row. */
+  const updTime = (patch: Partial<ImageClip> | ((c: ImageClip) => ImageClip), l: string) =>
+    st().commit(multi ? `${l} (${list.length} ảnh)` : l, (d) => resolveImageRows(updateItems(d, 'image', sel.ids, patch), sel.ids));
+  const layer = (delta: 1 | -1) => {
+    const before = items(st().doc, 'image').filter((c) => sel.ids.includes(c.id)).map((c) => c.row).join();
+    st().commit(delta > 0 ? 'Đưa ảnh lên lớp trên' : 'Đưa ảnh xuống lớp dưới', (d) => shiftImageRows(d, sel.ids, delta));
+    const after = items(st().doc, 'image').filter((c) => sel.ids.includes(c.id)).map((c) => c.row).join();
+    if (before === after) toast('info', delta > 0 ? 'Không còn lớp trống phía trên ở thời điểm này.' : 'Lớp dưới đang có ảnh trùng thời gian (hoặc ảnh đã ở lớp dưới cùng).');
+  };
   const total = mainClips(doc).reduce((a, c) => a + clipDuration(c), 0);
+  const rows = items(doc, 'image').reduce((m, c) => Math.max(m, c.row + 1), 1);
   return (
     <div data-testid="image-editor">
       <div className="row small" style={{ marginBottom: 8 }}>
@@ -443,12 +453,12 @@ function ImageEditor({ sel }: { sel: Selection }) {
       </div>
       {!multi && (
         <div className="row">
-          <TimeField label="Bắt đầu" value={c0.start} fps={30} onCommit={(v) => upd({ start: Math.max(0, v) }, false, 'Đổi thời điểm ảnh')} />
-          <TimeField label="Thời lượng" value={c0.duration} fps={30} onCommit={(v) => upd({ duration: Math.max(0.2, v) }, false, 'Đổi thời lượng ảnh')} />
+          <TimeField label="Bắt đầu" value={c0.start} fps={30} onCommit={(v) => updTime({ start: Math.max(0, v) }, 'Đổi thời điểm ảnh')} />
+          <TimeField label="Thời lượng" value={c0.duration} fps={30} onCommit={(v) => updTime({ duration: Math.max(0.2, v) }, 'Đổi thời lượng ảnh')} />
         </div>
       )}
       <div className="row wrap" style={{ marginBottom: 10 }}>
-        <button className="btn small" onClick={() => upd((c) => ({ ...c, start: 0, duration: Math.max(0.5, total) }), false, 'Ảnh hiện suốt video')}>
+        <button className="btn small" onClick={() => updTime((c) => ({ ...c, start: 0, duration: Math.max(0.5, total) }), 'Ảnh hiện suốt video')}>
           Hiện suốt video
         </button>
         <button className="btn small" onClick={() => upd({ x: 0.5, y: 0.5, w: 1 }, false, 'Ảnh vừa khung')}>
@@ -458,11 +468,24 @@ function ImageEditor({ sel }: { sel: Selection }) {
           Góc trên phải
         </button>
       </div>
+      <div className="field">
+        <span className="field-label" data-testid="image-layer">
+          Lớp: {multi ? `${Math.min(...list.map((c) => c.row)) + 1}–${Math.max(...list.map((c) => c.row)) + 1}` : c0.row + 1} / {rows} (lớp trên nằm đè lớp dưới)
+        </span>
+        <div className="row wrap">
+          <button className="btn small" disabled={list.every((c) => c.row >= MAX_IMAGE_ROWS - 1)} onClick={() => layer(1)} data-testid="image-layer-up">
+            <BringToFront size={13} /> Đưa lên lớp trên
+          </button>
+          <button className="btn small" disabled={list.every((c) => c.row <= 0)} onClick={() => layer(-1)} data-testid="image-layer-down">
+            <SendToBack size={13} /> Đưa xuống lớp dưới
+          </button>
+        </div>
+      </div>
       <SliderField label={`Kích thước: ${Math.round(c0.w * 100)}% bề ngang`} min={0.05} max={1.5} step={0.01} value={c0.w} onLive={(v) => upd({ w: v }, true, '')} commitLabel="Đổi kích thước ảnh" />
       <SliderField label={`Vị trí ngang: ${Math.round(c0.x * 100)}%`} min={0} max={1} step={0.005} value={c0.x} onLive={(v) => upd({ x: v }, true, '')} commitLabel="Đổi vị trí ảnh" />
       <SliderField label={`Vị trí dọc: ${Math.round(c0.y * 100)}%`} min={0} max={1} step={0.005} value={c0.y} onLive={(v) => upd({ y: v }, true, '')} commitLabel="Đổi vị trí ảnh" />
       <SliderField label={`Độ đậm: ${Math.round(c0.opacity * 100)}%`} min={0} max={1} step={0.01} value={c0.opacity} onLive={(v) => upd({ opacity: v }, true, '')} commitLabel="Đổi độ đậm ảnh" />
-      <p className="hint">Có thể kéo ảnh và kéo góc để đổi cỡ ngay trên khung xem trước.</p>
+      <p className="hint">Có thể kéo ảnh và kéo góc để đổi cỡ ngay trên khung xem trước. Trên timeline, kéo ảnh lên/xuống để đổi lớp.</p>
       <button className="btn" onClick={deleteSelected}>
         <Trash size={14} /> Xóa
       </button>
@@ -580,6 +603,7 @@ function SubtitleTools({ compact }: { compact?: boolean }) {
         <span className="field-label">Số ký tự tối đa mỗi dòng (khi tạo tự động)</span>
         <input type="number" min={12} max={60} defaultValue={style.maxCharsPerLine} key={`mc${style.maxCharsPerLine}`} onBlur={(e) => setStyle({ maxCharsPerLine: Math.min(60, Math.max(12, Number(e.target.value) || 32)) }, false)} />
       </div>
+      <p className="hint" style={{ marginBottom: 0 }}>Phụ đề tự đi theo lời nói khi bạn tách, xóa, cắt mép, kéo đổi chỗ, nhân bản hoặc đổi tốc độ đoạn video.</p>
     </div>
   );
 }

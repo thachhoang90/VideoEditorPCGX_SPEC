@@ -3,8 +3,10 @@
 import { Sparkles, Shuffle, RefreshCw } from 'lucide-react';
 import { TARGET_DURATIONS } from '../config/app';
 import { useEditor } from '../state/store';
-import { reshuffleManualShort, runManualShort } from '../state/shortActions';
+import { reshuffleManualShort, runManualShortWithAnalysis } from '../state/shortActions';
+import { useSettings } from '../storage/settings';
 import { AiButton } from './AiButton';
+import { InfoButton } from './InfoButton';
 import type { ManualShortParams, ShortSettings } from '../core/types';
 
 export function ShortPanel() {
@@ -63,18 +65,29 @@ export function ShortPanel() {
       <AiButton />
       <details className="advanced">
         <summary>Tùy chọn AI</summary>
-        <label className="row" style={{ marginBottom: 6 }} title="Bỏ qua chép lời, chọn đoạn theo hình ảnh">
+        <label
+          className="row"
+          style={{ marginBottom: 6 }}
+          title="Tích: không gửi âm thanh tới ElevenLabs để chép lời; Gemini chọn đoạn thẳng theo hình ảnh từng cảnh (nhánh không lời)."
+        >
           <input type="checkbox" checked={short.noSpeech} onChange={(e) => setShort({ noSpeech: e.target.checked })} data-testid="ai-nospeech" /> Video không lời
         </label>
-        <label className="row" style={{ marginBottom: 6 }}>
-          <input type="checkbox" checked={short.allowReorder} onChange={(e) => setShort({ allowReorder: e.target.checked })} /> Cho phép đảo thứ tự nếu kể chuyện tốt hơn
+        <label
+          className="row"
+          style={{ marginBottom: 6 }}
+          title="Bỏ tích (mặc định): các đoạn luôn giữ đúng thứ tự thời gian của video gốc, hợp với video kể chuyện. Tích: AI được đưa đoạn hay nhất lên đầu làm hook."
+        >
+          <input type="checkbox" checked={short.allowReorder} onChange={(e) => setShort({ allowReorder: e.target.checked })} data-testid="ai-reorder" /> Cho phép đảo thứ tự nếu kể chuyện tốt hơn
         </label>
-        <label className="row" style={{ marginBottom: 6 }} title="Gửi bản 360p qua Files API của Gemini (chỉ video ngắn)">
-          <input type="checkbox" checked={short.deepAnalysis} onChange={(e) => setShort({ deepAnalysis: e.target.checked })} /> Phân tích sâu (nhánh không lời)
-        </label>
+        <div className="row" style={{ marginBottom: 6, gap: 0 }}>
+          <label className="row" title="Gửi thêm bản 360p của video cho Gemini (chỉ nhánh không lời, chỉ video ngắn)">
+            <input type="checkbox" checked={short.deepAnalysis} onChange={(e) => setShort({ deepAnalysis: e.target.checked })} data-testid="ai-deep" /> Phân tích sâu (nhánh không lời)
+          </label>
+          <DeepAnalysisInfo />
+        </div>
       </details>
       <div className="row" style={{ marginTop: 8 }}>
-        <button className="btn big" disabled={!ready} onClick={runManualShort} data-testid="manual-short" title="Chọn đoạn ngẫu nhiên có kiểm soát, chạy offline">
+        <button className="btn big" disabled={!ready} onClick={() => void runManualShortWithAnalysis()} data-testid="manual-short" title="Chọn đoạn ngẫu nhiên có kiểm soát, chạy offline">
           <Shuffle size={16} /> Chuyển Short thủ công
         </button>
       </div>
@@ -145,5 +158,36 @@ function NumberInput(props: { value: number; min: number; max: number; step?: nu
       }}
       onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
     />
+  );
+}
+
+function DeepAnalysisInfo() {
+  const wpm = useSettings((s) => s.settings.noSpeechWpm);
+  const maxMin = useSettings((s) => s.settings.deepMaxMinutes);
+  return (
+    <InfoButton title="Phân tích sâu (nhánh không lời)" testId="deep-info">
+      <p>
+        <b>Tác dụng:</b> bình thường, ở nhánh không lời Gemini chỉ thấy <b>một ảnh tĩnh cho mỗi cảnh</b>. Bật Phân tích sâu, app tạo thêm bản video 360p của toàn bộ video và tải lên Gemini (Files API), nên Gemini xem được
+        chuyển động liên tục và chọn đúng khoảnh khắc hơn: pha ghi điểm trong game, cú sút, đoạn cao trào, biểu cảm.
+      </p>
+      <p>
+        <b>Chỉ có tác dụng khi AI đi nhánh không lời</b>, tức là một trong ba trường hợp:
+      </p>
+      <ul>
+        <li>Bạn tích "Video không lời";</li>
+        <li>Video không có âm thanh;</li>
+        <li>
+          Lời nói ít hơn {wpm} từ/phút (ngưỡng "không lời" trong Cài đặt).
+        </li>
+      </ul>
+      <p>Video có lời thì AI chọn đoạn theo bản chép lời; tùy chọn này bị bỏ qua.</p>
+      <p>
+        <b>Giới hạn và chi phí:</b> chỉ dùng cho video ngắn hơn {maxMin} phút (đổi ở Cài đặt → "Phân tích sâu: video tối đa (phút)"); dài hơn thì app tự bỏ qua và báo. Tốn thêm thời gian tạo và tải bản 360p
+        (khoảng 60 KB cho mỗi giây video, video 7 phút ≈ 26 MB) và tốn token Gemini hơn. Video gốc không bị gửi đi, chỉ gửi bản 360p.
+      </p>
+      <p style={{ marginBottom: 0 }}>
+        <b>Nên bật</b> với video game, thể thao, vlog không lời, hoặc khi kết quả nhánh không lời hay lệch khoảnh khắc. <b>Không cần</b> với video nói chuyện, bài giảng, phỏng vấn.
+      </p>
+    </InfoButton>
   );
 }

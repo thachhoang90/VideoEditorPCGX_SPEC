@@ -7,3 +7,4 @@ Các file video ở đây được tạo bằng `npm run gen:fixtures` (cần ff
 - `long_60min.mp4`: tạo bằng `bash scripts/gen-fixtures.sh --long`, dùng để đo thời gian phân tích video 60 phút.
 - `music.mp3`: 30 giây âm thanh (hai tông 330/495 Hz, 44,1 kHz stereo) để thử thư viện âm thanh, thay âm thanh gốc, trộn và chuyển tần số mẫu.
 - `logo.png`: logo 200×100 màu đỏ để thử chèn ảnh.
+- `logo2.png`: ảnh 200×100 màu xanh dương, cùng cỡ với `logo.png`, để thử ảnh nhiều lớp (lớp trên đè lớp dưới).

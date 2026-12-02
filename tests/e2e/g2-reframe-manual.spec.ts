@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { ffprobe, loadFixture, mockSavePicker, pullSavedFile, state } from './helpers';
+import { ffprobe, loadFixture, mockSavePicker, pullSavedFile, runAnalysis, state } from './helpers';
 import { BLOCK_HALF_W, CROP_W_9_16, CUTS, blockCenterX, clampCenter, interpX } from './truth';
 
 // Tolerances chosen for the synthetic block (documented in docs/test-report.md).
@@ -11,7 +11,11 @@ test('G2 + nghiệm thu: reframe tự động, tách/xóa/undo/redo, Chuyển Sh
   await mockSavePicker(page);
   await page.goto('/?norestore');
   await loadFixture(page);
-  await page.waitForFunction(() => (window as any).__pcgx.editor.getState().analysis?.done?.video === true, null, { timeout: 12 * 60 * 1000 });
+  // 2.2.5: nothing is analysed until the button is pressed
+  expect(await state<unknown>(page, 's => s.analysis ?? null')).toBeNull();
+  await expect(page.getByTestId('speech-info')).toHaveText('Chưa phân tích');
+  await runAnalysis(page);
+  await expect(page.getByTestId('analysis-done')).toBeVisible();
 
   // ---- scenes ----
   const scenes = await state<Array<{ start: number; end: number }>>(page, 's => s.analysis.scenes');

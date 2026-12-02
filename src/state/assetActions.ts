@@ -41,8 +41,8 @@ export async function importAssets(files: File[]): Promise<MediaAsset[]> {
   return out;
 }
 
-/** Add an asset at timeline time t. lane: where it was dropped. */
-export function dropAssetOnTimeline(assetId: string, lane: string | null, t: number): void {
+/** Add an asset at timeline time t. lane: where it was dropped; row: image row under the pointer. */
+export function dropAssetOnTimeline(assetId: string, lane: string | null, t: number, row?: number): void {
   const st = useEditor.getState();
   const asset = assetById(st.doc, assetId);
   if (!asset) return;
@@ -61,8 +61,11 @@ export function dropAssetOnTimeline(assetId: string, lane: string | null, t: num
   }
   const total = timelineDuration(st.doc);
   const dur = Math.max(0.5, Math.min(DEFAULT_IMAGE_SECONDS, total > start ? total - start : DEFAULT_IMAGE_SECONDS));
-  const clip = makeImageClip(asset, start, dur, imageDefaults(asset));
+  // Dropped on a row: that layer (or the nearest free one); otherwise the lowest free row.
+  const clip = makeImageClip(asset, start, dur, { ...imageDefaults(asset), row: row ?? 0 });
   st.commit(`Chèn ảnh "${asset.name}"`, (d) => addImageClip(d, clip));
+  const placed = items(useEditor.getState().doc, 'image').find((c) => c.id === clip.id);
+  if (placed && row !== undefined && placed.row !== row) toast('info', `Đã đặt "${asset.name}" ở lớp ${placed.row + 1} vì lớp kia đang có ảnh trùng thời gian. Lớp trên nằm đè lớp dưới.`);
   select('image', [clip.id]);
 }
 

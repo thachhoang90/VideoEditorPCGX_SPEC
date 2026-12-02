@@ -68,3 +68,21 @@
 - Schema dự án lên version 2 (`speed`, track `music`/`image`/`subtitle`, `assets`, `exportSettings.burnSubtitles`); dự án version 1 mở được và tự nâng cấp.
 
 **Kiểm thử**: 80 unit test (thêm thử lại/model dự phòng Gemini, tốc độ, thao tác nhiều đoạn, track mới, schema v2, WSOLA, chuyển tần số mẫu), 15 E2E (thêm chọn nhiều + chỉnh đồng loạt, xuất có tốc độ 2× + thay âm thanh nền + logo + phụ đề gắn vào hình kiểm tra bằng ffprobe/ffmpeg, phụ đề SRT khứ hồi + tạo tự động bằng provider giả), smoke test Electron (thêm âm thanh tải lên).
+
+## 2.2.5 — Phụ đề đi theo đoạn, ảnh nhiều lớp, phân tích theo yêu cầu, dự án mới
+
+**Thay đổi theo yêu cầu**
+- **Phụ đề tự đi theo khi sửa đoạn video**: tách, xóa, cắt mép, kéo đổi thứ tự, nhân bản, đổi tốc độ hay "Chuyển Short" lại đều giữ từng dòng phụ đề dính với lời nói của nó (quy đổi qua thời gian của video gốc). Phần lời bị cắt bỏ thì dòng phụ đề ngắn lại hoặc biến mất; đoạn nhân bản có bản sao phụ đề. Vẫn hoàn tác được. File `.srt` xuất ra vẫn theo thời gian timeline.
+- **Làn Ảnh nhiều lớp**: ảnh trùng thời gian không còn chồng lên nhau trên một hàng. Ảnh thêm vào trùng thời gian tự sang hàng mới; kéo ảnh lên/xuống để đổi lớp (luôn có một hàng trống phía trên để kéo vào), tối đa 8 lớp; lớp trên nằm đè lớp dưới cả khi xem trước và khi xuất. Cột phải có "Đưa lên lớp trên" / "Đưa xuống lớp dưới". Kéo mép ảnh dừng ở mép ảnh bên cạnh cùng hàng. Dự án cũ có ảnh chồng nhau được tự xếp thành nhiều lớp khi mở.
+- **Phân tích video chỉ chạy khi bấm nút**: nạp video xong không tự phân tích. Nút xanh **Chạy phân tích video** nằm ngay dưới khung nhập video (có % tiến độ, nút dừng, "Phân tích tiếp" khi đã dừng giữa chừng). Bấm "Chuyển Short bằng AI" / "Chuyển Short thủ công" khi chưa phân tích thì app hỏi: *Phân tích rồi chạy* / *Chạy luôn, không phân tích* / *Hủy*.
+- Nút **Dự án mới** bên phải nút "Lưu": bắt đầu phiên mới (timeline trống, không video). Có thay đổi chưa lưu thì hỏi *Lưu rồi tạo mới* / *Không lưu* / *Hủy*; đang xuất hoặc đang chạy AI thì yêu cầu chờ hoặc hủy trước.
+- Nút **Tạo phụ đề tự động AI** chữ màu xanh (màu nhấn của app) cho nổi bật.
+- Tùy chọn AI: giữ nguyên hành vi đã có và ghi rõ trong chú thích: *Video không lời* không gửi âm thanh tới ElevenLabs, Gemini chọn đoạn theo hình ảnh; *Cho phép đảo thứ tự* bỏ tích (mặc định) thì các đoạn luôn theo thứ tự thời gian của video gốc. Thêm nút **i** cạnh *Phân tích sâu (nhánh không lời)* mở hướng dẫn: tác dụng, khi nào có hiệu lực, giới hạn thời lượng, dữ liệu gửi đi, khi nào nên bật.
+
+**Khác**
+- Hộp xác nhận gửi dữ liệu ghi đúng "Danh sách cảnh" (không ghi "bản chép lời") khi tích Video không lời.
+- Tên làn bên trái cuộn dọc cùng timeline khi làn Ảnh có nhiều lớp.
+- GitHub Pages: workflow deploy chạy khi push lên **nhánh mặc định** của repo (không cần tạo nhánh `main`) hoặc chạy tay.
+- Schema dự án vẫn là version 2; ảnh có thêm trường `row` (không có thì app tự xếp lớp).
+
+**Kiểm thử**: 98 unit test (thêm `subtitleSync.test.ts`, `imageRows.test.ts`), E2E thêm `g7-v225.spec.ts` (5 bài); các bài cũ chuyển sang bấm nút "Chạy phân tích video".

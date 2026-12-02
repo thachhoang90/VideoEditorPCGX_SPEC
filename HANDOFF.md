@@ -2,96 +2,77 @@
 
 ## 1. Mục tiêu và mốc hiện tại
 
-Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) + bản Windows portable (Electron) chuyển video ngang dài thành video dọc ngắn, theo `SPEC.md`. Mốc hiện tại **v1.2.3** (`package.json`), gồm G1–G5 của SPEC cộng 5 yêu cầu bổ sung: xử lý Gemini 503, chọn nhiều đoạn + tốc độ, chọn đoạn âm thanh, thư viện Âm thanh/Ảnh, phụ đề (AI + SRT).
+Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) + bản Windows portable (Electron) chuyển video ngang dài thành video dọc ngắn, theo `SPEC.md`. Mốc hiện tại **v2.2.5** (`package.json`; người dùng chọn số này, nhảy từ 1.2.3). Gồm G1–G5, các bổ sung 1.2.3 và 6 yêu cầu của 2.2.5 (mục 2).
 
-## 2. Đã hoàn thành trong 1.2.3 (diff `3eacf89..55ecd75`)
+Phiên trước (1.2.3) đã phát hành: tag `v1.2.3` → commit `55ecd75`, workflow "Release Windows portable" run 46793602870 thành công, Release `v1.2.3` có `VideoEditorPCGX-1.2.3-portable.exe` (kiểm lại đầu phiên 2.2.5 qua `gh api`).
 
-**Gemini 503 / thử lại**
-- `src/platform/retry.ts` (mới): thử lại với 408/429/5xx; thời gian chờ lấy từ `RetryInfo.retryDelay` → `Retry-After` → bảng 2/5/10/20/30 s có jitter, tối đa 30 s; `sleep()` hủy được.
-- `src/ai/gemini.ts`: `generateJson` trả `{ text, model }`, tối đa 4 lần/model, rồi `fallbackModels`; 404 → sang model kế; hết lượt → `GeminiOverloadError` tiếng Việt. Lý do: lỗi người dùng gặp là quá tải tạm thời phía Google, không phải lỗi request.
-- `src/ai/elevenlabs.ts`: thử lại 3 lần khi 429/5xx. `src/state/aiActions.ts`: hàm `geminiJson()` gắn retry/fallback vào thanh tác vụ. `src/storage/settings.ts` + `SettingsDialog.tsx`: ô "Model dự phòng" (`config/app.ts`: mặc định `gemini-3.5-flash-lite`).
+## 2. Đã làm trong 2.2.5
 
-**Mô hình dữ liệu v2**
-- `src/core/types.ts`: `Clip.speed`; track kiểu union `video | audio | music | image | subtitle`; `AudioClip`, `ImageClip`, `SubtitleCue`, `SubtitleStyle`, `MediaAsset`; `exportSettings.burnSubtitles`; `PROJECT_SCHEMA_VERSION = 2`.
-- `src/core/timeline.ts`: thời lượng/locate/split theo `speed`; `moveClips`, `duplicateClips`, `updateClips` cho nhiều đoạn.
-- `src/core/tracks.ts` (mới): thao tác track tự do (thêm/di chuyển/nhân bản/xóa/cập nhật, cắt mép âm thanh, cue, style, asset).
-- `src/core/project.ts`: đọc v1 và tự nâng cấp (speed = 1, thêm track rỗng), đọc/kiểm tra track mới và `assets`.
+Người dùng chốt 4 câu hỏi của 1.2.3: giữ "Gắn phụ đề vào hình khi xuất" = bật; model dự phòng `gemini-3.5-flash-lite` giữ nguyên (đã cắt được); **phụ đề phải tự đi theo khi sửa đoạn**; merge `main`/Pages giao cho Claude quyết (xem mục 6).
 
-**Chọn nhiều + chỉnh đồng loạt**
-- `src/state/store.ts`: `selectedClipId` → `selection { kind, ids, anchor }` + `clickSelect` (Ctrl toggle, Shift dải); undo/redo chốt gesture còn mở thay vì bỏ qua.
-- `src/ui/timeline/Timeline.tsx` (viết lại): 6 làn, khung chọn kéo trên vùng trống, kéo nhóm, cắt mép/di chuyển mục tự do có hút dính, nhận kéo-thả tài nguyên.
-- `src/ui/RightPanel.tsx` (viết lại): editor theo loại chọn; nhiều đoạn → tốc độ/âm lượng/chế độ khung/zoom/vị trí khung áp cho cả nhóm. `src/ui/CropOverlay.tsx`: kéo hộp cắt áp cho cả nhóm. `src/ui/editActions.ts`: tách/xóa/nhân bản/Ctrl+A theo loại chọn.
+**Phụ đề đi theo đoạn** — `src/core/subtitleSync.ts` (mới), gắn vào `store.commit` và `store.liveUpdate` (`src/state/store.ts`).
+- Cue vẫn lưu theo thời gian timeline (xem trước, xuất, .srt không đổi). Khi bố cục đoạn video đổi (so `sameLayout`: id, sourceStart/End, speed theo thứ tự), mỗi cue được quy về thời gian nguồn qua bố cục cũ rồi chiếu sang bố cục mới: vào đoạn cùng id, hoặc đoạn mới xuất hiện (nửa phải khi tách, bản nhân bản, đoạn của "Chuyển Short"). Mảnh liền nhau được nối lại; mảnh < 0,1 s bị bỏ; trùng chữ + vị trí thì chỉ giữ một.
+- Không đụng tới cue khi: chính thao tác đó sửa phụ đề; đổi sang video khác (hash khác); timeline cũ rỗng (nhập .srt trước khi có video); cue nằm hẳn sau điểm cuối video.
+- Trong lúc kéo (gesture) luôn tính từ `gestureBase` để không cộng dồn sai số.
 
-**Tốc độ + trộn âm thanh**
-- `src/core/timeStretch.ts` (mới): WSOLA dạng streaming (giữ cao độ) + resampler tuyến tính.
-- `src/media/audioMix.ts` (mới): dựng âm thanh timeline (âm gốc nối các đoạn + âm thanh thêm, fade, chống tràn) thành khối planar.
-- `src/media/export.worker.ts`: khung theo tốc độ, vẽ ảnh + phụ đề, âm thanh "pump" đi trước hình ~1 s (xen kẽ để giảm bộ nhớ muxer). `src/media/player.ts`: `playbackRate` + `preservesPitch`, mỗi đoạn âm thanh thêm một thẻ `<audio>` đồng bộ theo playhead, vẽ ảnh/phụ đề.
+**Làn Ảnh nhiều lớp** — `ImageClip.row` (0 = dưới cùng, tối đa `MAX_IMAGE_ROWS = 8`), `src/core/tracks.ts`: `resolveImageRows`, `moveImages`, `shiftImageRows`, `imageTrimBounds`, `assignImageRows`, `imagesInDrawOrder`.
+- Vẽ theo `row` rồi `start` ở `media/player.ts`, `media/export.worker.ts`, `ui/ImageOverlay.tsx` (DOM cuối = trên cùng, nhận chuột trước).
+- Timeline (`ui/timeline/Timeline.tsx`): bố cục làn động (`buildLayout`), làn Ảnh cao `số lớp × 26 px` + 1 hàng trống phía trên; số hàng tính trên `gestureBase` để làn không giãn dưới con trỏ khi kéo; kéo dọc đổi lớp; kéo mép dừng ở ảnh kề cùng hàng; thả từ thư viện vào hàng nào thì vào lớp đó (bận thì sang lớp gần nhất); khung chọn lọc theo hàng; cột tên làn cuộn dọc theo timeline.
+- `ui/RightPanel.tsx`: "Lớp: n / m", nút Đưa lên lớp trên / Đưa xuống lớp dưới; đổi thời điểm/thời lượng/"Hiện suốt video" tự gỡ chồng lớp.
+- `core/project.ts`: file không có `row` (≤ 1.2.3) → `assignImageRows` xếp ảnh chồng nhau thành nhiều lớp. Schema vẫn version 2.
 
-**Thư viện + phụ đề**
-- `src/media/assets.ts`, `src/state/assetActions.ts`, `src/ui/AssetLibrary.tsx`, `src/ui/LeftPanel.tsx`: tab Video/Âm thanh/Ảnh, nhập, cache blob trong IndexedDB (`idb.ts` lên DB_VERSION 2), gắn lại file thiếu, thả vào làn Âm thanh gốc = tắt tiếng gốc + thêm đoạn.
-- `src/ui/ImageOverlay.tsx`: kéo/đổi cỡ ảnh trên xem trước. `src/core/overlays.ts`: vẽ ảnh và phụ đề (dùng chung xem trước + xuất). `src/media/fonts.ts`: font Be Vietnam Pro 700 cho worker.
-- `src/core/subtitles.ts`, `src/state/subtitleActions.ts`, `TopBar.tsx`: SRT parse/serialize, tách từ thành dòng ≤ 2 hàng, nút "Tạo phụ đề tự động AI". `aiMedia.worker.ts`: job `timelineAudio`.
+**Phân tích theo yêu cầu** — `state/actions.ts importVideo` bỏ `startAnalysis()`; `ui/LeftPanel.tsx AnalysisBox`: nút "Chạy phân tích video" (`btn primary big`, testid `run-analysis`), % tiến độ, nút dừng (`stop-analysis`), "Phân tích tiếp video", dòng "Đã phân tích" (`analysis-done`). `state/analysisActions.ts`: `ANALYSIS_TASK_LABEL`, `isAnalysed`, `waitForAnalysis`, `analysisBeforeShort(what)` (hỏi *Phân tích rồi chạy / Chạy luôn / Hủy*, hoặc *Chờ xong / Chạy ngay / Hủy* nếu đang chạy) dùng ở `runAiShort` và `runManualShortWithAnalysis`.
 
-**Kiểm thử mới**: `tests/unit/retry.test.ts`, `modelV2.test.ts`, `timeStretch.test.ts`; `tests/e2e/g6-v123.spec.ts`; fixtures `music.mp3`, `logo.png` (`scripts/gen-fixtures.sh`); thêm ảnh 08 trong `screenshots.spec.ts`; `tests/electron-smoke.cjs` thêm nhập âm thanh + bỏ qua hộp khôi phục phiên.
+**Dự án mới** — `state/actions.ts createNewProject` (hỏi qua `state/choice.ts` + `ui/ChoiceDialog.tsx`: Lưu rồi tạo mới / Không lưu / Hủy; chặn khi đang có tác vụ khác phân tích), `saveProject` trả `boolean`. Nút ở `ui/TopBar.tsx` (testid `new-project`).
 
-## 3. E2E đã xác nhận (lần chạy cuối trong phiên trước)
+**Khác**: nút phụ đề AI class `accent-text`; `ui/InfoButton.tsx` + popup "i" cho Phân tích sâu (`ShortPanel.tsx DeepAnalysisInfo`, đọc ngưỡng từ Cài đặt); chú thích rõ hành vi "Video không lời" / "Cho phép đảo thứ tự" (đã đúng từ trước: `needTranscript = !noSpeech…`, `keepOrder: !allowReorder` → `aiPostprocess` sắp xếp lại); hộp xác nhận ghi "Danh sách cảnh" khi không lời; `.github/workflows/pages.yml` deploy khi push nhánh mặc định.
 
-- Unit 80/80, E2E 15/15, smoke Electron đạt. Bài chính 1.2.3 (`g6-v123.spec.ts`): đoạn 8 s ở 2× + thay âm thanh nền + logo + phụ đề SRT gắn vào hình → ffprobe 4,00 s, 1080×1920, có audio; mức âm > −25 dB; pixel tâm logo đỏ; vùng phụ đề có chữ trắng. Chi tiết: `docs/test-report.md`.
-- Chạy lại (cần ffmpeg/ffprobe):
+**Kiểm thử mới**: `tests/unit/subtitleSync.test.ts` (11), `tests/unit/imageRows.test.ts` (7), `tests/e2e/g7-v225.spec.ts` (5); helper `runAnalysis()`; fixture `logo2.png` (xanh dương); g2/g3/screenshots/electron-smoke bấm nút phân tích; ảnh chụp mới `09-anh-nhieu-lop.png`.
+
+## 3. Kết quả kiểm thử (phiên 2.2.5)
+
+Xem `docs/test-report.md` mục 2.2.5. Chạy lại:
 
 ```bash
 npm ci && npm run gen:fixtures && npm run build
-npx playwright test tests/e2e/g6-v123.spec.ts --trace off
-npm run test:e2e
 ```
 
-- Smoke Electron (Linux, cần xvfb): `npm run build:electron && xvfb-run -a npm run test:electron`.
+```bash
+npm run typecheck && npm run test:unit && npm run test:e2e
+```
+
+Smoke Electron (Linux, cần xvfb): `npm run build:electron && xvfb-run -a npm run test:electron`.
 
 ## 4. Chưa kiểm thử được
 
-Xem `KNOWN_ISSUES.md` mục 1 (CORS ElevenLabs trên web), 2 (chưa gọi ElevenLabs/Gemini thật, kể cả phụ đề AI và retry 503 thật), 4 (.exe chưa chạy trên Windows thật), 8 (giới hạn tính năng 1.2.3).
+`KNOWN_ISSUES.md` mục 1 (CORS ElevenLabs trên web), 2 (chưa gọi ElevenLabs/Gemini thật), 4 (.exe chưa chạy trên Windows thật), 8–9 (giới hạn 1.2.3 và 2.2.5). Thao tác chuột thật trên Windows (kéo ảnh giữa các lớp, cuộn dọc timeline) mới thử bằng Playwright.
 
 ## 5. Trạng thái release
 
-- Môi trường cloud bị chặn push tag (HTTP 403). Người dùng đã tự push tag **`v1.2.3` → commit `55ecd7524b84c2b04b20182d4af288933344ab80`** (xác minh bằng `git ls-remote`).
-- Lúc viết file này (đã kiểm qua `gh api`): workflow "Release Windows portable" cho `v1.2.3` = success (run 46793602870); Release `v1.2.3` có asset `VideoEditorPCGX-1.2.3-portable.exe`. Có thêm một lần chạy thủ công (workflow_dispatch, commit `bb6a3a6`) chỉ tạo artifact.
-- **Việc đầu tiên của phiên mới:** kiểm tra lại trang Releases + workflow build của v1.2.3, rồi nhận phản hồi chạy thử `.exe` trên Windows.
-- Không có nhánh `main` trên remote (theo `git ls-remote`) → workflow Pages (`on: push: main`) chưa từng chạy; link GitHub Pages chưa có.
+- Commit 2.2.5 nằm trên nhánh `claude/dazzling-brown-3ywxr6` (cũng là nhánh mặc định của repo). Cloud không push được tag (403) → **người dùng cần push tag `v2.2.5`** để workflow build `.exe` và tạo Release.
+- Pages: workflow giờ chạy khi push nhánh mặc định. Nếu run báo lỗi cấu hình Pages, người dùng cần đặt Settings → Pages → Source = "GitHub Actions" (phiên cloud không đọc được `/pages` qua proxy).
 
 ## 6. Quyết định đã chốt và lý do
 
-- Phụ đề lưu theo **thời gian timeline** để xuất/nhập .srt không phải quy đổi (hệ quả: xem `KNOWN_ISSUES.md` mục 8).
-- Tạo phụ đề: dùng lại transcript có sẵn trong dự án (không tốn credit), nếu không thì chỉ gửi **âm thanh phần đã dựng** (job `timelineAudio`), không gửi cả nguồn.
-- Tốc độ của âm thanh gốc gắn với đoạn hình (tránh lệch tiếng); âm thanh thêm có tốc độ riêng.
-- Âm thanh xuất lấy tần số mẫu của âm thanh nguồn (không có thì 48 kHz), stereo; tài nguyên âm thanh khác tần số được resample tuyến tính.
-- Ảnh ≤ 400 KB nhúng data URL vào dự án (`EMBED_MAX_BYTES`); âm thanh không nhúng để file dự án nhỏ, bytes cache trong IndexedDB theo `size:hash1mb`, Electron lưu đường dẫn.
-- `burnSubtitles` mặc định bật (TikTok không nhận .srt) — cần người dùng xác nhận (mục 8).
+- (1.2.3, vẫn giữ) Phụ đề lưu theo thời gian timeline; tạo phụ đề dùng lại transcript có sẵn; tốc độ âm thanh gốc gắn với đoạn hình; ảnh ≤ 400 KB nhúng data URL; `burnSubtitles` mặc định bật (người dùng đã xác nhận).
+- **Phụ đề đi theo đoạn bằng cách tính lại khi bố cục đổi**, không đổi định dạng lưu: không phải sửa xem trước/xuất/.srt/timeline, file cũ dùng ngay. Đổi lại: chữ không cắt theo từ (KNOWN_ISSUES mục 9).
+- **Lớp ảnh = trường `row`** trong cùng một track ảnh, không tạo nhiều track: giữ schema v2, các hàm `items(doc,'image')` cũ vẫn dùng được. Hàng trên = vẽ đè (giống Premiere/CapCut).
+- **Không tạo nhánh `main`**: repo public, nhánh mặc định đã là `claude/dazzling-brown-3ywxr6`, phiên cloud không tạo được nhánh khác, môi trường `github-pages` mặc định chỉ nhận deploy từ nhánh mặc định → cho workflow Pages deploy khi nhánh mặc định được push. Nếu sau này đổi nhánh mặc định sang `main`, workflow tự theo.
+- Hỏi trước khi "Chuyển Short" lúc chưa phân tích (thay vì tự chạy phân tích): tôn trọng yêu cầu "chỉ phân tích khi bấm", nhưng không để AI chạy thiếu dữ liệu mà người dùng không biết.
 
-**Đã thử nhưng thất bại / bị loại:**
-- Một `WasmFileset` cho nhiều task MediaPipe: lỗi "ModuleFactory not set" → mỗi detector một URL loader (`?task=n`).
-- Delegate GPU trong headless chậm hơn CPU nhiều → CPU trước, GPU dự phòng.
-- Histogram RGB 4 bin bỏ sót cắt cảnh giữa hai nền tối → 8 bin + độ lệch HSV.
-- Vùng chết chỉ chạy một chiều gây trễ ~5% → vùng chết hai chiều (zero-phase).
-- Selector zustand trả mảng mới (`.filter`, `?? []`) → React lỗi #185 (vòng lặp render) → lấy tham chiếu ổn định rồi lọc ngoài selector.
-- Div làn phủ toàn bề ngang chặn khung chọn → `pointer-events: none` cho làn, bật lại cho phần tử con.
-- Trong test: ffmpeg `crop=1:1` hỏng với yuv420p → crop 2×2 tọa độ chẵn; `dispatchEvent('blur')` không kích hoạt `onBlur` của React → dùng `focusout`.
-- Push tag từ cloud: 403.
+**Đã thử nhưng loại:** đếm số hàng ảnh theo `doc` hiện tại khi kéo → làn giãn dưới con trỏ, ảnh lệch một hàng so với chuột → đếm theo `gestureBase`. Thông báo "đã đặt ở lớp n" mỗi lần bấm "+" → quá nhiều toast → chỉ báo khi thả vào một hàng cụ thể mà hàng đó bận. (Các mục "đã thử" của 1.2.3 vẫn đúng: một WasmFileset cho nhiều task MediaPipe lỗi, GPU headless chậm, selector zustand trả mảng mới gây React #185, `pointer-events: none` cho làn, push tag từ cloud 403.)
 
 ## 7. Lệnh và hạn chế môi trường
 
-- `npm run dev` · `npm run typecheck` · `npm run test:unit` · `npm run build` · `npm run test:e2e` (cần build + fixtures) · `npm run build:electron` · `npm run dist:win` (build được .exe trên Linux, không cần Wine).
-- Playwright ghim `@playwright/test` 1.63.0 để khớp Chromium cài sẵn trong container.
-- Cloud: chỉ push được nhánh `claude/dazzling-brown-3ywxr6` (không push tag, không tạo nhánh khác); không có API key ElevenLabs/Gemini (AI chỉ test bằng `?mockAI=1` / `?mockAI=bad`); proxy chặn các trang tài liệu và `api.elevenlabs.io`; không có Windows. Chạy E2E dài nên ghi log ra file — một lần chạy bị kill (exit 137) khi worker phiên khởi động lại.
+- `npm run dev` · `npm run typecheck` · `npm run test:unit` · `npm run build` · `npm run test:e2e` (cần build + fixtures) · `npm run build:electron` · `npm run dist:win`.
+- Playwright ghim `@playwright/test` 1.63.0 khớp Chromium cài sẵn.
+- Cloud: không push tag, không tạo nhánh khác; không có API key ElevenLabs/Gemini (AI chỉ test bằng `?mockAI=1` / `?mockAI=bad`); proxy chặn trang tài liệu, `api.elevenlabs.io` và `GET /repos/.../pages`; không có Windows. Lưu ý `package-lock.json` có gói `@mediapipe/tasks-vision` cũng mang version `1.2.3` — đừng thay chuỗi version hàng loạt.
 
 ## 8. Bước tiếp theo (ưu tiên giảm dần)
 
-1. Xác nhận Release v1.2.3 + phản hồi chạy `.exe` trên Windows (AI với key thật, retry 503, phụ đề AI với key ElevenLabs).
-2. Nếu người dùng có key: thử thật với video ≤ 2 phút, ghi kết quả vào `docs/test-report.md`, cập nhật `KNOWN_ISSUES.md` mục 1–2.
-3. Tạo nhánh `main` (người dùng làm, hoặc cấp quyền) để workflow Pages chạy và có link web.
-4. Có thể gộp commit WIP `888368e` khi merge (chỉ là mốc lưu tạm).
+1. Người dùng push tag `v2.2.5`; kiểm tra workflow "Release Windows portable" và trang Releases; kiểm tra run "Deploy GitHub Pages" và link web.
+2. Nhận phản hồi chạy `.exe` 2.2.5 trên Windows: kéo ảnh giữa các lớp, phụ đề đi theo khi sửa đoạn, nút Chạy phân tích video, Dự án mới.
+3. Nếu có key: thử AI thật với video ≤ 2 phút (cả nhánh không lời + Phân tích sâu), ghi vào `docs/test-report.md`, cập nhật `KNOWN_ISSUES.md` mục 1–2.
+4. Có thể cải tiến: phụ đề cắt theo từ khi có transcript từng từ (dùng `transcript.words`), ghim tiêu đề thước thời gian khi cuộn dọc timeline.
 
-**Câu hỏi cần người dùng quyết định:**
-- Giữ mặc định "Gắn phụ đề vào hình khi xuất" = bật?
-- Model dự phòng `gemini-3.5-flash-lite` có hợp không, hay muốn model khác / nhiều model?
-- Phụ đề có cần tự đi theo khi sửa đoạn (lưu theo thời gian nguồn) thay vì phải tạo lại?
-- Merge vào `main` và bật GitHub Pages ngay chưa?
+**Câu hỏi cần người dùng quyết định:** không có câu hỏi chặn. Có thể hỏi: có muốn đổi nhánh mặc định sang `main` cho gọn không (workflow đã tự theo nhánh mặc định).

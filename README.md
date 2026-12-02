@@ -2,20 +2,20 @@
 
 Công cụ chuyển video ngang dài (16:9) thành video dọc ngắn cho YouTube Shorts, TikTok, Facebook Reels. Chạy hoàn toàn trong trình duyệt (không có server), có bản Windows portable một file `.exe`.
 
-- **Tự động reframe:** phân tích video và đặt khung dọc (mặc định 9:16) bám theo khuôn mặt, người hoặc vùng chuyển động; nhảy thẳng tại điểm chuyển cảnh.
+- **Tự động reframe:** bấm "Chạy phân tích video" để app phân tích và đặt khung dọc (mặc định 9:16) bám theo khuôn mặt, người hoặc vùng chuyển động; nhảy thẳng tại điểm chuyển cảnh.
 - **Chọn đoạn:** cắt tay trên timeline, hoặc bấm **Chuyển Short thủ công** (offline, có seed) / **Chuyển Short bằng AI** (ElevenLabs chép lời + Gemini chọn đoạn) để app tự xếp đoạn lên timeline rồi sửa tiếp.
 - **Sửa nhanh nhiều đoạn:** chọn nhiều đoạn (Ctrl/Shift+click, kéo vùng, Ctrl+A) để chỉnh đồng loạt tốc độ (0,25–4×, giữ cao độ giọng), âm lượng, chế độ/vị trí khung cắt, zoom; xóa, nhân bản, kéo đổi thứ tự cả nhóm.
-- **Thư viện Âm thanh / Ảnh:** tải nhạc nền, giọng đọc, logo, hình minh họa; kéo xuống timeline để thay âm thanh gốc hoặc trộn chung, chèn ảnh lên khung.
-- **Phụ đề:** "Tạo phụ đề tự động AI" (ElevenLabs), nhập/xuất `.srt`, chỉnh từng dòng trên timeline, gắn phụ đề vào hình khi xuất.
+- **Thư viện Âm thanh / Ảnh:** tải nhạc nền, giọng đọc, logo, hình minh họa; kéo xuống timeline để thay âm thanh gốc hoặc trộn chung, chèn ảnh lên khung. Làn Ảnh có nhiều lớp (logo + hình minh họa cùng lúc), lớp trên đè lớp dưới.
+- **Phụ đề:** "Tạo phụ đề tự động AI" (ElevenLabs), nhập/xuất `.srt`, chỉnh từng dòng trên timeline, gắn phụ đề vào hình khi xuất. Phụ đề tự đi theo lời nói khi cắt, xóa, đổi thứ tự, đổi tốc độ đoạn video.
 - **Xuất MP4 dọc** H.264 + AAC 720p/1080p, ghi thẳng ra ổ đĩa.
 
-Phiên bản hiện tại: **1.2.3** (xem [CHANGELOG.md](CHANGELOG.md)).
+Phiên bản hiện tại: **2.2.5** (xem [CHANGELOG.md](CHANGELOG.md)).
 
 Mọi chức năng chạy offline, trừ hai lời gọi API (ElevenLabs, Gemini). Video gốc không rời khỏi máy.
 
 ![Giao diện sau khi tạo phương án AI](docs/screenshots/05-danh-sach-phuong-an-ai.png)
 
-Thêm ảnh: [chọn nhiều + thư viện + phụ đề](docs/screenshots/08-chon-nhieu-thu-vien-phu-de.png) · [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
+Thêm ảnh: [ảnh nhiều lớp (2.2.5)](docs/screenshots/09-anh-nhieu-lop.png) · [chọn nhiều + thư viện + phụ đề](docs/screenshots/08-chon-nhieu-thu-vien-phu-de.png) · [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
 
 ## Yêu cầu
 
@@ -24,18 +24,20 @@ Thêm ảnh: [chọn nhiều + thư viện + phụ đề](docs/screenshots/08-ch
 
 ## Dùng bản web
 
-Mở link GitHub Pages: `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/` (có sau khi bật Pages và merge vào nhánh `main`, xem mục "Việc cần tự làm").
+Mở link GitHub Pages: `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/` (workflow "Deploy GitHub Pages" deploy mỗi khi nhánh mặc định của repo được cập nhật, xem mục "Phát hành").
 
-1. **Nhập video:** bấm "Nhập video" hoặc kéo thả file vào cửa sổ. App đọc thông tin file rồi phân tích nền (thanh tiến độ ở trên, có nút Hủy). Giao diện vẫn dùng được trong lúc phân tích.
+1. **Nhập video:** bấm "Nhập video" hoặc kéo thả file vào cửa sổ. App chỉ đọc thông tin file, **chưa phân tích**. Bấm nút xanh **Chạy phân tích video** ngay dưới khung nhập video khi cần: app tìm chuyển cảnh, khoảng lặng, khuôn mặt/chủ thể (có % tiến độ, dừng được, giao diện vẫn dùng được trong lúc chạy). Kết quả dùng cho khung dọc tự bám chủ thể, ảnh thu nhỏ và sóng âm trên timeline, điểm cắt của "Chuyển Short". Bấm "Chuyển Short" khi chưa phân tích thì app hỏi phân tích trước hay chạy luôn. Nút **Dự án mới** (cạnh "Lưu") đóng dự án hiện tại và bắt đầu phiên mới; có thay đổi chưa lưu thì app hỏi lưu trước.
 2. **Xem trước:** khung giữa hiện đúng khung dọc đầu ra. Bấm "Xem khung gốc" để thấy toàn bộ khung 16:9 với hộp cắt: kéo hộp để đặt khung thủ công (tạo keyframe tại kim phát), kéo góc để zoom, ở tỉ lệ "Tự do" kéo mép để đổi tỉ lệ.
 3. **Chọn đoạn:**
    - Chọn thời lượng mục tiêu (15/30/45/60/90/180 giây hoặc tự nhập).
    - **Chuyển Short thủ công:** chạy ngay, không cần mạng. Mở "Tùy chọn chọn đoạn thủ công" để chỉnh độ dài mỗi đoạn, kiểu chọn (Rải đều / Ngẫu nhiên / Ưu tiên đoạn sôi động), giữ thứ tự, bỏ qua đầu/cuối, seed. "Trộn lại" đổi seed để ra phương án khác; cùng seed luôn ra cùng kết quả.
    - **Chuyển Short bằng AI:** cần key Gemini (xem dưới). Lần đầu gửi dữ liệu, app hỏi xác nhận và ghi rõ dữ liệu nào gửi tới ai, dung lượng ước tính. Kết quả là danh sách phương án (tiêu đề, câu hook, điểm, thời lượng); phương án điểm cao nhất tự nạp lên timeline, bấm phương án khác để nạp.
+   - **Tùy chọn AI:** *Video không lời* = không gửi âm thanh tới ElevenLabs, Gemini chọn đoạn theo hình ảnh từng cảnh. *Cho phép đảo thứ tự* = AI được đưa đoạn hay nhất lên đầu; bỏ tích (mặc định) thì các đoạn luôn theo thứ tự thời gian gốc, hợp với video kể chuyện. *Phân tích sâu (nhánh không lời)* = gửi thêm bản 360p cho Gemini xem chuyển động liên tục; bấm nút **i** bên cạnh để xem giải thích đầy đủ.
 4. **Âm thanh, ảnh, phụ đề:**
    - Tab **Âm thanh** (cột trái): tải MP3/WAV/M4A/OGG/FLAC. Kéo file xuống làn **Âm thanh gốc** để *thay* âm thanh nền (tiếng gốc tự tắt, bật lại ở biểu tượng loa đầu làn), hoặc xuống làn **Âm thanh thêm** để trộn chung. Nút "Thay âm thanh gốc" và nút "+" trong danh sách làm việc tương tự tại kim phát. Đoạn âm thanh thêm chỉnh được âm lượng, tốc độ, fade in/out, kéo mép để cắt.
    - Tab **Ảnh**: tải PNG/JPG/WebP/GIF/SVG, kéo xuống làn **Ảnh** hoặc bấm "+". Kéo ảnh và góc ảnh ngay trên khung xem trước để đặt vị trí, cỡ; cột phải có nút "Hiện suốt video", "Vừa khung", "Góc trên phải", độ đậm.
-   - **Phụ đề:** bấm **Tạo phụ đề tự động AI** ở thanh trên (cần key ElevenLabs; app chỉ gửi âm thanh của phần đã dựng, hoặc dùng lại bản chép lời đã có trong dự án mà không tốn thêm credit). Có thể nhập/xuất `.srt`, sửa chữ (bấm đúp vào dòng phụ đề), kéo dòng/kéo mép để chỉnh thời gian, đổi cỡ chữ, vị trí, viền, nền mờ. Tùy chọn "Gắn phụ đề vào hình khi xuất" bật sẵn.
+   - **Nhiều ảnh cùng lúc (lớp):** làn Ảnh có nhiều hàng; ảnh ở hàng trên nằm đè ảnh ở hàng dưới. Ảnh thêm vào trùng thời gian với ảnh khác tự sang hàng mới. Kéo ảnh lên/xuống trên timeline để đổi lớp (luôn có một hàng trống phía trên), hoặc dùng "Đưa lên lớp trên" / "Đưa xuống lớp dưới" ở cột phải. Tối đa 8 lớp.
+   - **Phụ đề:** bấm **Tạo phụ đề tự động AI** ở thanh trên (cần key ElevenLabs; app chỉ gửi âm thanh của phần đã dựng, hoặc dùng lại bản chép lời đã có trong dự án mà không tốn thêm credit). Có thể nhập/xuất `.srt`, sửa chữ (bấm đúp vào dòng phụ đề), kéo dòng/kéo mép để chỉnh thời gian, đổi cỡ chữ, vị trí, viền, nền mờ. Tùy chọn "Gắn phụ đề vào hình khi xuất" bật sẵn. Sau khi có phụ đề, cứ sửa đoạn video thoải mái: tách, xóa, cắt mép, kéo đổi thứ tự, nhân bản, đổi tốc độ thì phụ đề tự đi theo lời nói.
 5. **Sửa trên timeline:** kéo mép đoạn để cắt, `S` tách tại kim phát, `Delete` xóa và dồn khoảng trống, kéo thả đổi thứ tự, `Ctrl+D` nhân bản. Đoạn do AI (tím) hoặc thuật toán (cam) chọn có màu riêng, rê chuột để xem lý do. Cột phải chỉnh điểm vào/ra, âm lượng, chế độ khung (Theo chủ thể / Giữa khung / Thủ công / Vừa khung + nền mờ), zoom.
 6. **Xuất video:** bấm "Xuất video", chọn 720p / 1080p / theo độ phân giải gốc của vùng cắt và mức chất lượng, chọn nơi lưu. Xuất xong app đọc lại file để kiểm tra thời lượng và kích thước khung.
 7. **Lưu dự án:** "Lưu" (`Ctrl+S`) ghi file `<tên>.timeline.json` (không chứa API key). App còn tự lưu vào trình duyệt mỗi 30 giây và khi đóng; lần mở sau sẽ hỏi khôi phục. Bản web không giữ được đường dẫn file nên khi mở lại dự án cần chọn lại video nguồn; app kiểm tra khớp bằng tên + dung lượng + hash 1 MB đầu. Schema file mô tả ở [docs/timeline-schema.md](docs/timeline-schema.md) để có thể nhờ AI tạo/sửa file rồi mở vào app.
@@ -134,14 +136,14 @@ Kiến trúc và lựa chọn kỹ thuật: [PLAN.md](PLAN.md). Kết quả ki�
 
 ### Phát hành
 
-- Push nhánh `main` → workflow **Deploy GitHub Pages** build và deploy (base path tự lấy theo tên repo).
-- Push tag `v*` (ví dụ `git tag v0.1.0` rồi `git push origin v0.1.0`) → workflow **Release Windows portable** build `.exe` trên `windows-latest` và gắn vào GitHub Releases.
+- Push lên **nhánh mặc định** của repo (hiện là `claude/dazzling-brown-3ywxr6`; nếu sau này đổi sang `main` thì là `main`) → workflow **Deploy GitHub Pages** build và deploy (base path tự lấy theo tên repo). Push nhánh khác không deploy. Có thể chạy tay ở Actions → Deploy GitHub Pages → Run workflow.
+- Push tag `v*` (ví dụ `git tag v2.2.5` rồi `git push origin v2.2.5`) → workflow **Release Windows portable** build `.exe` trên `windows-latest` và gắn vào GitHub Releases.
 
 ## Việc cần tự làm
 
-1. Merge nhánh `claude/dazzling-brown-3ywxr6` vào `main` của repo `VideoEditorPCGX_SPEC`.
-2. Bật GitHub Pages: Settings → Pages → Build and deployment → Source: **GitHub Actions**. Sau khi push/merge vào `main`, workflow "Deploy GitHub Pages" sẽ deploy lên `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/`.
-3. Bản portable: mỗi tag `v*` được GitHub Actions build thành `.exe` và gắn vào trang Releases. Để phát hành 1.2.3 lên trang Releases, push tag `v1.2.3` trỏ vào commit mới nhất của nhánh (môi trường build tự động không được phép đẩy tag). Trong lúc chờ, file `.exe` 1.2.3 có sẵn ở mục Artifacts của lần chạy workflow "Release Windows portable" (chạy thủ công).
+1. GitHub Pages: kiểm tra Settings → Pages → Build and deployment → Source là **GitHub Actions**. Workflow "Deploy GitHub Pages" chạy mỗi khi nhánh mặc định được cập nhật và deploy lên `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/`. Không cần tạo nhánh `main` (nếu muốn dùng `main`, đặt `main` làm nhánh mặc định; workflow tự theo).
+2. Bản portable: mỗi tag `v*` được GitHub Actions build thành `.exe` và gắn vào trang Releases. Để phát hành 2.2.5, push tag `v2.2.5` trỏ vào commit mới nhất của nhánh (môi trường build tự động không được phép đẩy tag).
+3. Chưa có chữ ký số cho `.exe`: SmartScreen sẽ cảnh báo lần đầu (xem mục "Dùng bản Windows portable").
 4. Nhập key Gemini (và ElevenLabs nếu có) trong Cài đặt, bấm "Kiểm tra kết nối", thử "Chuyển Short bằng AI" với một video ngắn (≤ 2 phút) trước.
 5. Trên bản web, kiểm tra "Kiểm tra kết nối" ElevenLabs: nếu báo lỗi CORS thì dùng bản portable cho ElevenLabs (xem KNOWN_ISSUES.md mục 1).
 

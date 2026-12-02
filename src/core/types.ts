@@ -126,6 +126,11 @@ export interface ImageClip {
   w: number;
   /** 0..1 */
   opacity: number;
+  /**
+   * Layer inside the image lane (0 = bottom). Images on a higher row are
+   * drawn on top. Two images of the same row never overlap in time.
+   */
+  row: number;
 }
 
 export interface ImageTrack extends TrackBase {

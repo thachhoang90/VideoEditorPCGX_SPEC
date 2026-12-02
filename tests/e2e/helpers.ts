@@ -24,6 +24,12 @@ export async function loadFixture(page: Page, file = FIXTURE): Promise<void> {
   await page.waitForFunction(() => (window as any).__pcgx?.editor.getState().sourceStatus === 'ready', null, { timeout: 60_000 });
 }
 
+/** 2.2.5: analysis no longer starts on import — press "Chạy phân tích video" and wait. */
+export async function runAnalysis(page: Page, timeout = 12 * 60 * 1000): Promise<void> {
+  await page.getByTestId('run-analysis').click();
+  await page.waitForFunction(() => (window as any).__pcgx.editor.getState().analysis?.done?.video === true, null, { timeout });
+}
+
 export function state<T>(page: Page, fn: string): Promise<T> {
   return page.evaluate(`(() => { const s = window.__pcgx.editor.getState(); return (${fn})(s); })()`) as Promise<T>;
 }

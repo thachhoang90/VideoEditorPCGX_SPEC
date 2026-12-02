@@ -17,6 +17,7 @@ import { engine } from '../media/player';
 import { fallbackModels, maskSecrets, useSettings } from '../storage/settings';
 import { requestConsent, type ConsentItem } from './consent';
 import { analysisInputs } from './shortActions';
+import { analysisBeforeShort } from './analysisActions';
 import { startTask, toast, useEditor } from './store';
 
 export function aiAvailable(): { ok: boolean; reason?: string } {
@@ -32,12 +33,26 @@ export class AiFlowError extends Error {}
 const MAX_SCENES_FOR_IMAGES = 120;
 
 let running: { abort: () => void } | null = null;
+let preparing = false;
 
 export function isAiRunning(): boolean {
   return !!running;
 }
 
 export async function runAiShort(): Promise<void> {
+  if (running || preparing) return;
+  if (!useEditor.getState().doc.source || !useEditor.getState().sourceRef) return;
+  const avail0 = aiAvailable();
+  if (!avail0.ok) {
+    toast('error', avail0.reason!);
+    return;
+  }
+  preparing = true;
+  try {
+    if (!(await analysisBeforeShort('Chuyển Short bằng AI'))) return;
+  } finally {
+    preparing = false;
+  }
   if (running) return;
   const st = useEditor.getState();
   const src = st.doc.source;
@@ -65,7 +80,7 @@ export async function runAiShort(): Promise<void> {
   try {
     const inp = analysisInputs()!;
     const scenes: SceneInfo[] = (useEditor.getState().analysis?.scenes ?? []) as SceneInfo[];
-    if (!useEditor.getState().analysis?.done.video) toast('warning', 'Phân tích video chưa xong: AI sẽ dùng dữ liệu hiện có.');
+    if (!useEditor.getState().analysis?.done.video) toast('warning', 'Video chưa phân tích xong: AI chọn đoạn với dữ liệu hiện có (thiếu chuyển cảnh/khoảng lặng nên điểm cắt kém chính xác hơn).');
     const duration = src.duration;
     const elKey = keys.elevenlabs;
     const deep = short.deepAnalysis && duration <= settings.deepMaxMinutes * 60;
@@ -83,7 +98,11 @@ export async function runAiShort(): Promise<void> {
           : { provider: 'google', what: 'Âm thanh của video (AAC mono ~64 kbps) để chép lời bằng Gemini', bytes: audioBytes },
       );
     }
-    items.push({ provider: 'google', what: 'Bản chép lời dạng văn bản và danh sách cảnh (mốc thời gian)', bytes: Math.round(duration * 18) });
+    items.push(
+      short.noSpeech
+        ? { provider: 'google', what: 'Danh sách cảnh (mốc thời gian, mức chuyển động và âm thanh)', bytes: Math.max(2_000, scenes.length * 80) }
+        : { provider: 'google', what: 'Bản chép lời dạng văn bản và danh sách cảnh (mốc thời gian)', bytes: Math.round(duration * 18) },
+    );
     if (short.noSpeech || !src.hasAudio || (inp.silences.length > 0 && !useEditor.getState().analysis?.audio?.speechLikely)) {
       const n = Math.min(MAX_SCENES_FOR_IMAGES, Math.max(1, scenes.length));
       items.push({ provider: 'google', what: `Ảnh thumbnail 320×180 của ${n} cảnh (nhánh video không lời)`, bytes: n * 14_000 });

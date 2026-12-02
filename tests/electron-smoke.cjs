@@ -36,7 +36,9 @@ const fs = require('fs');
     const ok = await window.__pcgx.actions.reconnectSourceAutomatically();
     return { ok, kind: window.__pcgx.editor.getState().sourceRef?.kind };
   });
-  // wait for analysis (worker + MediaPipe from app://)
+  // 2.2.5: the analysis starts from the "Chạy phân tích video" button (worker + MediaPipe from app://)
+  out.autoAnalysis = await win.evaluate(() => !!window.__pcgx.editor.getState().analysis);
+  await win.click('[data-testid=run-analysis]');
   await win.waitForFunction(() => window.__pcgx.editor.getState().analysis?.done?.video, null, { timeout: 300000, polling: 2000 });
   out.analysis = await win.evaluate(() => ({ scenes: window.__pcgx.editor.getState().analysis.scenes.length, detector: window.__pcgx.analysis.lastAnalysisStats?.detector }));
   // export through the IPC file writer (save dialog replaced by a fixed path)

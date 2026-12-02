@@ -1,7 +1,7 @@
 // App-level actions that connect the UI, the store and the media layer.
 import { findPreset, FREE_ASPECT_ID } from '../config/aspects';
 import { defaultExportName, outputFps, outputSize, videoBitrate, audioBitrate } from '../core/exportSettings';
-import { docFromFile, parseProject, ProjectParseError, serializeProject } from '../core/project';
+import { docFromFile, newProject, parseProject, ProjectParseError, serializeProject } from '../core/project';
 import { makeClip, mainClips, timelineDuration, withMainClips } from '../core/timeline';
 import type { AnalysisCache, ProjectDoc } from '../core/types';
 import { formatDuration, formatSeconds } from '../core/format';
@@ -11,14 +11,15 @@ import { pickOutputSink, SaveCancelled } from '../media/outputSink';
 import { ExportCancelled, runExport, verifyOutput } from '../media/exportClient';
 import type { ExportJob } from '../media/exportTypes';
 import { assetById, getTrack, items, subtitleStyle } from '../core/tracks';
-import { assetRuntime, restoreAssets } from '../media/assets';
+import { assetRuntime, forgetAsset, restoreAssets } from '../media/assets';
 import { SUBTITLE_FONT_FILES } from '../media/fonts';
 import { electron } from '../platform/electron';
 import { idbGet, idbSet } from '../storage/idb';
 import { markSessionClean } from '../storage/autosave';
 import { startTask, toast, useEditor } from './store';
 import { usePlayback } from './playback';
-import { startAnalysis, stopAnalysis } from './analysisActions';
+import { ANALYSIS_TASK_LABEL, stopAnalysis } from './analysisActions';
+import { askChoice } from './choice';
 
 let revokeUrl: (() => void) | null = null;
 
@@ -87,9 +88,14 @@ export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {
     }
     engine.setSource(media.url);
     usePlayback.setState({ time: 0 });
-    toast('success', `Đã nạp "${info.name}" (${formatDuration(info.duration)}, ${info.width}×${info.height}).`);
+    // 2.2.5: analysis no longer starts by itself — the user presses
+    // "Chạy phân tích video" (left panel) when it is needed.
     const analysis = useEditor.getState().analysis;
-    if (!analysis?.done.audio || !analysis?.done.video) startAnalysis();
+    const analysed = !!analysis?.done.audio && !!analysis?.done.video;
+    toast(
+      'success',
+      `Đã nạp "${info.name}" (${formatDuration(info.duration)}, ${info.width}×${info.height}).${analysed || opts.relink ? '' : ' Bấm "Chạy phân tích video" khi cần khung tự bám chủ thể, ảnh thu nhỏ và điểm chuyển cảnh.'}`,
+    );
     return true;
   } catch (err) {
     const msg = err instanceof SourceError ? err.message : `Không mở được video: ${(err as Error)?.message ?? err}`;
@@ -138,7 +144,8 @@ function projectFileName(doc: ProjectDoc): string {
   return `${base}.timeline.json`;
 }
 
-export async function saveProject(saveAs = false): Promise<void> {
+/** Returns true when the project was written. */
+export async function saveProject(saveAs = false): Promise<boolean> {
   const { doc, analysis, transcript } = useEditor.getState();
   const json = serializeProject(doc, analysis, transcript);
   const el = electron();
@@ -146,7 +153,7 @@ export async function saveProject(saveAs = false): Promise<void> {
     if (el) {
       if (!projectPath || saveAs) {
         const p = await el.showSaveDialog({ defaultPath: projectFileName(doc), filters: [{ name: 'Dự án', extensions: ['json'] }] });
-        if (!p) return;
+        if (!p) return false;
         projectPath = p;
       }
       await el.writeTextFile(projectPath, json);
@@ -173,10 +180,57 @@ export async function saveProject(saveAs = false): Promise<void> {
     }
     useEditor.getState().markSaved();
     toast('success', 'Đã lưu dự án.');
+    return true;
   } catch (e) {
-    if ((e as DOMException)?.name === 'AbortError') return;
+    if ((e as DOMException)?.name === 'AbortError') return false;
     toast('error', `Không lưu được dự án: ${(e as Error).message}`);
+    return false;
   }
+}
+
+/**
+ * "Dự án mới": start a fresh session (empty timeline, no video). Unsaved
+ * changes are confirmed first; running jobs other than the analysis must be
+ * finished or cancelled.
+ */
+export async function createNewProject(): Promise<boolean> {
+  const st = useEditor.getState();
+  const busy = st.tasks.find((t) => t.label !== ANALYSIS_TASK_LABEL);
+  if (busy) {
+    toast('warning', `Đang chạy "${busy.label}". Hãy chờ xong hoặc bấm Hủy trước khi tạo dự án mới.`);
+    return false;
+  }
+  const hasContent = !!st.doc.source || mainClips(st.doc).length > 0 || st.doc.assets.length > 0;
+  if (st.dirty && hasContent) {
+    const choice = await askChoice({
+      title: 'Tạo dự án mới',
+      message: `Dự án "${st.doc.name}" có thay đổi chưa lưu ra file.`,
+      detail: 'Tạo dự án mới sẽ đóng video và timeline hiện tại (không hoàn tác được).',
+      options: [
+        { id: 'cancel', label: 'Hủy' },
+        { id: 'discard', label: 'Không lưu', kind: 'danger' },
+        { id: 'save', label: 'Lưu rồi tạo mới', kind: 'primary' },
+      ],
+      cancelId: 'cancel',
+      testId: 'new-project-dialog',
+    });
+    if (choice === 'cancel') return false;
+    if (choice === 'save' && !(await saveProject())) return false;
+  }
+  const oldAssets = useEditor.getState().doc.assets;
+  stopAnalysis();
+  engine.setSource(null);
+  revokeUrl?.();
+  revokeUrl = null;
+  projectHandle = null;
+  projectPath = null;
+  useEditor.getState().loadDoc(newProject());
+  useEditor.setState({ sourceRef: null, sourceStatus: 'none', sourceError: undefined, viewMode: 'output' });
+  for (const a of oldAssets) forgetAsset(a.id);
+  usePlayback.setState({ time: 0, playing: false, crop: null, sourceTime: 0, clipId: null });
+  markSessionClean();
+  toast('success', 'Đã tạo dự án mới. Nhập video để bắt đầu.');
+  return true;
 }
 
 /** Open a .timeline.json. On the web the user must re-pick the video. */

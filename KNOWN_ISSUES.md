@@ -46,5 +46,13 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
 - **Tốc độ ở bản xuất dùng WSOLA**: giữ cao độ tốt ở 0,5–2×; ở mức cực đoan (0,25× hoặc 3–4×) giọng có thể nghe hơi "rè/lặp" — bản chất của thuật toán đổi tốc độ thời gian thực. Xem trước dùng bộ đổi tốc độ của trình duyệt nên âm sắc có thể hơi khác bản xuất.
 - **Âm thanh thêm khi xem trước** được giữ đồng bộ với sai lệch tối đa ~0,25 giây (phát qua thẻ `<audio>`); bản xuất luôn khớp mẫu.
 - **Ảnh GIF động** chỉ dùng khung đầu (ảnh tĩnh). SVG được vẽ theo kích thước gốc khai báo trong file.
-- **Phụ đề**: thẻ định dạng trong .srt (`<i>`, `<b>`, `<font>`) bị bỏ khi nhập; vị trí từng dòng (`{\an8}`) không hỗ trợ — mọi dòng dùng chung kiểu của làn Phụ đề. Phụ đề theo thời gian timeline: nếu dựng lại đoạn sau khi tạo phụ đề, cần bấm tạo lại (hoặc chỉnh tay).
+- **Phụ đề**: thẻ định dạng trong .srt (`<i>`, `<b>`, `<font>`) bị bỏ khi nhập; vị trí từng dòng (`{\an8}`) không hỗ trợ — mọi dòng dùng chung kiểu của làn Phụ đề. _(2.2.5: phụ đề đã tự đi theo khi sửa đoạn, xem mục 9.)_
 - **File âm thanh trong dự án**: bản web không nhúng file âm thanh vào `.timeline.json`; mở dự án trên máy/trình duyệt khác cần chọn lại file (thư viện báo "Thiếu file — Chọn lại").
+
+## 9. Giới hạn của các tính năng 2.2.5
+
+- **Phụ đề đi theo đoạn video** tính theo từng dòng, không theo từng từ. Khi cắt ngang giữa một dòng, phần còn lại vẫn hiện đủ chữ của cả dòng trong thời gian ngắn hơn; phần dưới 0,1 giây thì bị bỏ. Muốn khớp lại từng từ, bấm "Tạo phụ đề tự động AI" lần nữa: nếu dự án đã có bản chép lời ElevenLabs thì không tốn credit. Dòng phụ đề nằm hoàn toàn sau điểm kết thúc video giữ nguyên vị trí. Nạp một video khác thì phụ đề cũ giữ nguyên thời gian timeline.
+  - **Tái hiện:** tạo phụ đề → kéo mép trái một đoạn cắt vào giữa câu → dòng phụ đề đầu đoạn ngắn lại nhưng chữ không đổi.
+- **Làn Ảnh nhiều lớp**: tối đa 8 lớp. Nếu cả 8 lớp đều đã có ảnh tại cùng thời điểm, ảnh mới (hoặc ảnh vừa kéo) nằm lại lớp đang chọn và có thể chồng lên ảnh khác trên timeline. Mở dự án 2.2.5 bằng bản 1.2.3 thì mất thông tin lớp (bản cũ vẽ ảnh theo thứ tự thời gian bắt đầu).
+- **Phân tích theo yêu cầu**: khi chưa bấm "Chạy phân tích video", timeline chưa có ảnh thu nhỏ và sóng âm, chế độ khung "Theo chủ thể" tạm đặt khung ở giữa, "Chuyển Short" không biết chuyển cảnh/khoảng lặng (app hỏi trước khi chạy). Kết quả phân tích vẫn được cache theo file: nạp lại đúng video đã phân tích thì không phải chạy lại.
+- **Nút Dự án mới** không hoàn tác được (lịch sử hoàn tác bắt đầu lại). Phiên tự lưu trước đó vẫn còn trong trình duyệt cho tới khi dự án mới có video, nên nếu tải lại trang trước khi nạp video, hộp "Khôi phục phiên" có thể hiện dự án cũ.

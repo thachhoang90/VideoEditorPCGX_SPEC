@@ -1,5 +1,33 @@
 # Báo cáo kiểm thử
 
+## Bản 2.2.5 (2026-12-02)
+
+Môi trường như các bản trước: container Linux 4 nhân, không GPU, Node 22, Chromium headless (Playwright 1.63), ffmpeg/ffprobe.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | **98/98 đạt** (13 file) |
+| E2E (Playwright, Chromium) | **20/20 đạt** (3,3 phút); sau bản sửa cuối (kéo ảnh giữa các lớp) chạy lại g6 + g7: 8/8 đạt |
+| Smoke test Electron đóng gói (Linux) | Đạt: nạp video không tự phân tích (`autoAnalysis: false`), bấm nút → 5 cảnh, detector CPU; xuất qua IPC 1080×1920, 4,01 s, có audio |
+
+Bài mới:
+
+| Test | Kết quả |
+|---|---|
+| Unit `subtitleSync.test.ts` (11): phụ đề đi theo khi đổi thứ tự, xóa đoạn trước, cắt mép, đổi tốc độ 2×, tách rồi đảo hai nửa (một dòng thành hai), nhân bản, "Chuyển Short" cắt lại theo nguồn; bỏ phần dư < 0,1 s; không đụng tới phụ đề khi thao tác tự sửa phụ đề, khi đổi video, khi chỉ đổi âm lượng; giữ dòng sau điểm cuối video; khi kéo luôn tính từ trạng thái đầu thao tác | Đạt |
+| Unit `imageRows.test.ts` (7): ảnh trùng thời gian tự lên lớp trống gần nhất; giữ lớp được chọn nếu trống; kéo đổi lớp (cả nhóm, chặn trong 0..7); Đưa lên/xuống lớp; kéo mép dừng ở ảnh kề cùng lớp; nhân bản không chồng; mở dự án 1.2.3 tự xếp lớp, dự án 2.2.5 giữ nguyên lớp | Đạt |
+| E2E nạp video không tự phân tích (`analysis` rỗng, không có tác vụ, Tiếng nói "Chưa phân tích"); nút "Chạy phân tích video" màu nhấn; Chuyển Short thủ công khi chưa phân tích → hộp hỏi → "Chạy luôn" ra đoạn; chạy rồi dừng phân tích; "Phân tích rồi chạy" rồi dừng → không chạy Short | Đạt |
+| E2E Dự án mới: nằm bên phải nút Lưu; có thay đổi → hỏi; Hủy giữ nguyên; Không lưu → nguồn `none`, timeline rỗng, tên "Dự án mới", lịch sử hoàn tác trống; dự án trống thì không hỏi; nạp video tiếp bình thường | Đạt |
+| E2E phụ đề đi theo: tách 3 đoạn, nhập .srt 2 dòng → xóa đoạn đầu (dòng lùi 10 s) → đoạn đầu 2× (dòng co lại, dòng sau lùi) → kéo đoạn dài lên trước (dòng theo đoạn: 2–3 s và 161–162 s) → Ctrl+Z khôi phục; nút Tạo phụ đề tự động AI chữ `rgb(34, 211, 197)` | Đạt |
+| E2E ảnh nhiều lớp: 2 ảnh cùng thời điểm, cùng vị trí → lớp 0 và 1, làn Ảnh cao thêm; kéo ảnh đỏ lên 2 hàng → lớp 2; "Đưa xuống lớp dưới" (lớp 1 bận → lớp 0), "Đưa lên lớp trên" → lớp 2; xuất 1080×1920 3 giây → điểm ảnh tại tâm ảnh màu **đỏ** (lớp trên đè lớp xanh) | Đạt |
+| E2E Tùy chọn AI (provider giả): nút **i** mở popup Phân tích sâu (không đổi ô tích); tích Video không lời → hộp xác nhận **không có ElevenLabs**, ghi "nhánh video không lời"; không tạo bản chép lời; mọi phương án có đoạn tăng dần theo thời gian (không cho đảo thứ tự) | Đạt |
+| E2E cũ g2/g3/ảnh chụp chuyển sang bấm "Chạy phân tích video"; nghiệm thu reframe + Chuyển Short thủ công 20 s + xuất 1080×1920 vẫn đạt | Đạt |
+
+Ảnh chụp: toàn bộ `docs/screenshots/` chụp lại theo giao diện 2.2.5, thêm `09-anh-nhieu-lop.png`. Chưa kiểm thử được: gọi ElevenLabs/Gemini thật, chạy `.exe` 2.2.5 trên Windows thật.
+
+---
+
 ## Bản 1.2.3 (2026-12-02)
 
 | Hạng mục | Kết quả |
@@ -113,7 +141,7 @@ Chi tiết và giải thích ở README mục "Thời gian phân tích".
 
 ## Ảnh chụp màn hình
 
-`docs/screenshots/`: `01-man-hinh-trong.png`, `02-sau-khi-nap.png`, `03-sau-reframe-khung-goc.png`, `04-xac-nhan-gui-du-lieu.png`, `05-danh-sach-phuong-an-ai.png`, `06-hop-thoai-xuat.png`, `07-cai-dat.png`.
+`docs/screenshots/`: `01-man-hinh-trong.png`, `02-sau-khi-nap.png`, `03-sau-reframe-khung-goc.png`, `04-xac-nhan-gui-du-lieu.png`, `05-danh-sach-phuong-an-ai.png`, `06-hop-thoai-xuat.png`, `07-cai-dat.png`. (từ 1.2.3: `08-chon-nhieu-thu-vien-phu-de.png`; từ 2.2.5: `09-anh-nhieu-lop.png`).
 
 ## Chưa kiểm thử được
 

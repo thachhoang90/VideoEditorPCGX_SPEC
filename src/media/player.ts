@@ -4,7 +4,7 @@
 import { frameLayout, paintFrame, cropRect, cropCenter, type DrawFn } from '../core/crop';
 import { clipDuration, clipTimelineStart, locate, mainClips, mainTrack, timelineDuration } from '../core/timeline';
 import type { Clip, ProjectDoc } from '../core/types';
-import { cueAt, getTrack, items, subtitleStyle } from '../core/tracks';
+import { cueAt, getTrack, imagesInDrawOrder, items, subtitleStyle } from '../core/tracks';
 import { drawImageClip, drawSubtitle } from '../core/overlays';
 import { assetRuntime, useAssets } from './assets';
 import { useEditor } from '../state/store';
@@ -355,7 +355,7 @@ class PreviewEngine {
 
   private drawOverlays(ctx: CanvasRenderingContext2D, doc: ProjectDoc, t: number, W: number, H: number): void {
     if (!getTrack(doc, 'image')?.hidden) {
-      for (const im of items(doc, 'image')) {
+      for (const im of imagesInDrawOrder(items(doc, 'image'))) {
         if (im.start > t || t >= im.start + im.duration) continue;
         const img = assetRuntime(im.assetId)?.image;
         if (img && img.complete && img.naturalWidth) drawImageClip(ctx, img, img.naturalWidth, img.naturalHeight, im, W, H);

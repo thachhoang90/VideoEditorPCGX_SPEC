@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react';
-import { Film, Upload, Music, Image as ImageIcon } from 'lucide-react';
+import { Film, Upload, Music, Image as ImageIcon, ScanSearch, CircleCheck, Square } from 'lucide-react';
 import { AssetLibrary } from './AssetLibrary';
 import { useEditor } from '../state/store';
 import { importVideo } from '../state/actions';
 import { formatBytes, formatDuration } from '../core/format';
 import { codecLabel } from '../media/source';
 import { ShortPanel } from './ShortPanel';
+import { ANALYSIS_TASK_LABEL, ANALYSIS_VERSION, startAnalysis, stopAnalysis } from '../state/analysisActions';
 import { AiOptionsList } from './AiOptionsList';
 
 type Tab = 'video' | 'audio' | 'image';
@@ -47,7 +48,7 @@ function speechLabel(s: ReturnType<typeof useEditor.getState>): string {
   }
   const a = s.analysis?.audio;
   if (!s.doc.source?.hasAudio) return 'Không có âm thanh';
-  if (!a) return 'Đang phân tích…';
+  if (!a) return s.tasks.some((t) => t.label === ANALYSIS_TASK_LABEL) ? 'Đang phân tích…' : 'Chưa phân tích';
   return a.speechLikely ? 'Có (ước tính)' : 'Không rõ / ít (ước tính)';
 }
 
@@ -109,6 +110,7 @@ function ImportSection() {
         <div className="hint">Bấm để chọn hoặc kéo thả file vào đây (MP4 H.264 khuyên dùng)</div>
       </div>
       {error && status !== 'ready' && <div className="hint" style={{ color: 'var(--danger)', marginTop: 8 }}>{error}</div>}
+      {src && status === 'ready' && <AnalysisBox />}
       {src && (
         <dl className="kv" style={{ marginTop: 12 }} data-testid="source-info">
           <dt>Tên</dt>
@@ -132,6 +134,46 @@ function ImportSection() {
           <dd data-testid="speech-info">{speech}</dd>
         </dl>
       )}
+    </div>
+  );
+}
+
+/** 2.2.5: the analysis runs only when the user asks for it. */
+function AnalysisBox() {
+  const task = useEditor((s) => s.tasks.find((t) => t.label === ANALYSIS_TASK_LABEL));
+  const progress = task?.progress ?? null;
+  const analysis = useEditor((s) => (s.analysis && s.analysis.version === ANALYSIS_VERSION ? s.analysis : undefined));
+  const scenes = analysis?.scenes?.length ?? 0;
+  const done = !!analysis?.done.audio && !!analysis?.done.video;
+  const partial = !done && !!(analysis?.done.audio || analysis?.thumbs);
+  if (done && !task) {
+    return (
+      <div className="analysis-box" data-testid="analysis-done">
+        <div className="done">
+          <CircleCheck size={14} /> Đã phân tích video{scenes ? `: ${scenes} cảnh` : ''}, khung dọc bám theo chủ thể.
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="analysis-box">
+      {task ? (
+        <div className="row">
+          <button className="btn primary big grow" disabled data-testid="run-analysis">
+            <ScanSearch size={16} /> Đang phân tích…{progress !== null ? ` ${Math.round(progress * 100)}%` : ''}
+          </button>
+          <button className="btn icon" style={{ height: 42, width: 42 }} onClick={stopAnalysis} title="Dừng phân tích" data-testid="stop-analysis">
+            <Square size={14} />
+          </button>
+        </div>
+      ) : (
+        <button className="btn primary big" onClick={startAnalysis} data-testid="run-analysis">
+          <ScanSearch size={16} /> {partial ? 'Phân tích tiếp video' : 'Chạy phân tích video'}
+        </button>
+      )}
+      <p className="hint" style={{ margin: '6px 0 0' }}>
+        Tìm chuyển cảnh, khoảng lặng, khuôn mặt/chủ thể: khung dọc tự bám chủ thể, timeline có ảnh thu nhỏ và sóng âm, Chuyển Short chọn điểm cắt chính xác hơn.
+      </p>
     </div>
   );
 }

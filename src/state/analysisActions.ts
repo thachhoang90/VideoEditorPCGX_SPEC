@@ -5,16 +5,39 @@ import type { AnalysisJob, AnalysisOut, AnalysisStats } from '../media/analysisT
 import { startTask, toast, useEditor, type TaskHandle } from './store';
 import { saveAnalysisCache } from './actions';
 import { formatDuration } from '../core/format';
+import { askChoice } from './choice';
 
 export const ANALYSIS_VERSION = 1;
+/** Label of the analysis task in the task bar (also used to find it in the store). */
+export const ANALYSIS_TASK_LABEL = 'Đang phân tích video…';
 
 let worker: Worker | null = null;
 let task: TaskHandle | null = null;
 let thumbsDraft: ThumbStrip | null = null;
 export let lastAnalysisStats: (AnalysisStats & { elapsed: number }) | null = null;
 
+let waiters: Array<(ok: boolean) => void> = [];
+
 export function isAnalysing(): boolean {
   return !!worker;
+}
+
+/** Both steps (audio + picture) finished for the current source. */
+export function isAnalysed(): boolean {
+  const a = useEditor.getState().analysis;
+  return !!a && a.version === ANALYSIS_VERSION && a.done.audio && a.done.video;
+}
+
+function settle(ok: boolean): void {
+  const w = waiters;
+  waiters = [];
+  for (const r of w) r(ok);
+}
+
+/** Resolves true when the running analysis finishes, false if it stops or fails. */
+export function waitForAnalysis(): Promise<boolean> {
+  if (!worker) return Promise.resolve(isAnalysed());
+  return new Promise((resolve) => waiters.push(resolve));
 }
 
 export function stopAnalysis(): void {
@@ -22,6 +45,7 @@ export function stopAnalysis(): void {
   worker = null;
   task?.done();
   task = null;
+  settle(isAnalysed());
 }
 
 function patchAnalysis(patch: Partial<AnalysisCache>): void {
@@ -51,9 +75,9 @@ export function startAnalysis(): void {
   thumbsDraft = null;
   const w = new Worker(new URL('../media/analysis.worker.ts', import.meta.url), { type: 'module', name: 'analysis' });
   worker = w;
-  const t = startTask('Đang phân tích video…', () => {
+  const t = startTask(ANALYSIS_TASK_LABEL, () => {
     stopAnalysis();
-    toast('info', 'Đã dừng phân tích. Bấm "Chuyển Short" vẫn dùng được phần đã phân tích; nạp lại video để phân tích tiếp.');
+    toast('info', 'Đã dừng phân tích. "Chuyển Short" vẫn dùng được phần đã phân tích; bấm "Chạy phân tích video" để phân tích tiếp.');
   });
   task = t;
   w.onmessage = (e: MessageEvent<AnalysisOut>) => {
@@ -87,7 +111,7 @@ export function startAnalysis(): void {
         patchAnalysis({ elapsed: m.elapsed });
         const a = useEditor.getState().analysis;
         if (a) void saveAnalysisCache(a);
-        stopAnalysis();
+        stopAnalysis(); // resolves waitForAnalysis() with true
         const scenes = a?.scenes?.length ?? 0;
         toast('success', `Phân tích xong sau ${formatDuration(m.elapsed)}: ${scenes} cảnh, khung dọc đã bám theo chủ thể.`);
         useEditor.setState((s) => ({ revision: s.revision + 1 }));
@@ -105,4 +129,51 @@ export function startAnalysis(): void {
     toast('error', `Worker phân tích lỗi: ${e.message}`);
   };
   w.postMessage({ type: 'start', job });
+}
+
+/**
+ * Before "Chuyển Short" (AI or manual): the analysis is no longer automatic,
+ * so offer to run it first. Resolves false when the user cancels.
+ */
+export async function analysisBeforeShort(what: string): Promise<boolean> {
+  if (isAnalysed()) return true;
+  if (isAnalysing()) {
+    const c = await askChoice({
+      title: what,
+      message: 'Phân tích video đang chạy. Chờ phân tích xong rồi chạy tiếp, hay chạy ngay với phần đã phân tích?',
+      options: [
+        { id: 'cancel', label: 'Hủy' },
+        { id: 'now', label: 'Chạy ngay' },
+        { id: 'wait', label: 'Chờ phân tích xong', kind: 'primary' },
+      ],
+      cancelId: 'cancel',
+      testId: 'analysis-choice',
+    });
+    if (c === 'cancel') return false;
+    if (c === 'wait' && !(await waitForAnalysis())) {
+      toast('info', `Phân tích chưa xong nên chưa chạy "${what}".`);
+      return false;
+    }
+    return true;
+  }
+  const c = await askChoice({
+    title: what,
+    message: 'Video chưa được phân tích. Phân tích giúp chọn điểm cắt đúng chuyển cảnh và khoảng lặng, khung dọc tự bám chủ thể.',
+    detail: 'Video dài có thể mất vài phút; bấm Hủy trên thanh tiến trình để dừng bất cứ lúc nào.',
+    options: [
+      { id: 'cancel', label: 'Hủy' },
+      { id: 'skip', label: 'Chạy luôn, không phân tích' },
+      { id: 'analyse', label: 'Phân tích rồi chạy', kind: 'primary' },
+    ],
+    cancelId: 'cancel',
+    testId: 'analysis-choice',
+  });
+  if (c === 'cancel') return false;
+  if (c === 'skip') return true;
+  startAnalysis();
+  if (!(await waitForAnalysis())) {
+    toast('info', `Phân tích chưa xong nên chưa chạy "${what}".`);
+    return false;
+  }
+  return true;
 }

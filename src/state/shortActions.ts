@@ -5,7 +5,7 @@ import { randomSeed } from '../core/rng';
 import { replaceWithSegments, timelineDuration } from '../core/timeline';
 import type { ManualShortParams } from '../core/types';
 import { engine } from '../media/player';
-import { isAnalysing } from './analysisActions';
+import { analysisBeforeShort, isAnalysing } from './analysisActions';
 import { toast, useEditor } from './store';
 import { usePlayback } from './playback';
 
@@ -56,6 +56,20 @@ export function runManualShort(): void {
   usePlayback.setState({ time: 0 });
   const dur = timelineDuration(useEditor.getState().doc);
   toast('success', `Đã xếp ${segs.length} đoạn (${dur.toFixed(1).replace('.', ',')} giây, seed ${params.seed}) lên timeline. Bạn có thể sửa tiếp.`);
+}
+
+let preparing = false;
+
+/** Button "Chuyển Short thủ công": offers to analyse the video first. */
+export async function runManualShortWithAnalysis(): Promise<void> {
+  if (preparing) return;
+  preparing = true;
+  try {
+    if (!(await analysisBeforeShort('Chuyển Short thủ công'))) return;
+  } finally {
+    preparing = false;
+  }
+  runManualShort();
 }
 
 export function reshuffleManualShort(): void {
