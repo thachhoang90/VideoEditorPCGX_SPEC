@@ -39,6 +39,8 @@ export const GEMINI = {
   baseUrl: 'https://generativelanguage.googleapis.com',
   /** Default model: current Flash model per Google docs at build time (2026-12). */
   defaultModel: 'gemini-3.8-flash',
+  /** Fallback when the main model is overloaded (503) or rate-limited (429). */
+  defaultFallbackModel: 'gemini-3.5-flash-lite',
   /** Inline request payload limit we allow before switching to the Files API. */
   inlineLimitBytes: 15 * 1024 * 1024,
 };

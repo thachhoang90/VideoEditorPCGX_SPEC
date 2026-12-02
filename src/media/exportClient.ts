@@ -67,7 +67,7 @@ export function runExport(job: ExportJob, sink: OutputSink, onProgress: (p: numb
       }
     };
     worker.onerror = (e) => void fail(new Error(e.message || 'Worker xuất video bị lỗi'));
-    worker.postMessage({ type: 'start', job } satisfies ExportWorkerIn);
+    worker.postMessage({ type: 'start', job } satisfies ExportWorkerIn, job.images.map((i) => i.bitmap));
   });
   return { promise, cancel: () => cancelFn() };
 }

@@ -13,6 +13,8 @@ import { mockMode } from '../ai/mock';
 import { useShortcuts } from './useShortcuts';
 import { useEditor } from '../state/store';
 import { importVideo } from '../state/actions';
+import { importAssets } from '../state/assetActions';
+import { isAudioFile, isImageFile } from '../media/assets';
 import { startAutosave } from '../storage/autosave';
 import { useSettings } from '../storage/settings';
 import { browserSupport } from '../platform/browser';
@@ -43,11 +45,15 @@ export function App() {
     const onDrop = (e: DragEvent) => {
       e.preventDefault();
       setDragOver(false);
-      const f = e.dataTransfer?.files?.[0];
-      if (!f) return;
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (!files.length) return;
+      const media = files.filter((f) => isAudioFile(f) || isImageFile(f));
+      if (media.length) void importAssets(media);
+      const video = files.find((f) => !isAudioFile(f) && !isImageFile(f));
+      if (!video) return;
       const st = useEditor.getState();
       const relink = st.sourceStatus === 'missing' && !!st.doc.source;
-      void importVideo({ kind: 'file', file: f }, { relink });
+      void importVideo({ kind: 'file', file: video }, { relink });
     };
     window.addEventListener('dragover', onDragOver);
     window.addEventListener('dragleave', onLeave);
@@ -75,7 +81,7 @@ export function App() {
       {dialogs.settings && <SettingsDialog />}
       <RestoreDialog />
       <ConsentDialog />
-      {dragOver && <div className="drag-overlay">Thả video vào đây để nạp</div>}
+      {dragOver && <div className="drag-overlay">Thả video, âm thanh hoặc ảnh vào đây</div>}
     </>
   );
 }

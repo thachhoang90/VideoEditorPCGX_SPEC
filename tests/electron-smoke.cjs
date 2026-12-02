@@ -41,7 +41,7 @@ const fs = require('fs');
   await app.evaluate(({ dialog }, p) => { dialog.showSaveDialog = async () => ({ canceled: false, filePath: p }); }, outFile);
   await win.evaluate(() => { window.__pcgx.engine.seek(4); });
   await win.keyboard.press('s');
-  await win.evaluate(() => { const ed = window.__pcgx.editor; ed.setState({ selectedClipId: ed.getState().doc.tracks[0].clips[1].id }); });
+  await win.evaluate(() => { const ed = window.__pcgx.editor; ed.setState({ selection: { kind: 'video', ids: [ed.getState().doc.tracks[0].clips[1].id] } }); });
   await win.keyboard.press('Delete');
   await win.evaluate(() => window.__pcgx.actions.exportVideo());
   await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 120000 });

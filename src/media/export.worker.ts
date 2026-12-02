@@ -1,10 +1,10 @@
 /// <reference lib="webworker" />
 // Export worker: decodes the source with Mediabunny, paints each output frame
-// (crop / fit+blur) on an OffscreenCanvas and encodes H.264 + AAC into MP4.
-// Output bytes are streamed to the main thread, which writes them to disk.
+// (crop / fit+blur, speed-aware) plus image overlays and subtitles on an
+// OffscreenCanvas, renders the audio mix (original audio + added audio) and
+// encodes H.264 + AAC into MP4. Bytes are streamed to the main thread.
 import {
   AudioSample,
-  AudioSampleSink,
   AudioSampleSource,
   CanvasSource,
   Mp4OutputFormat,
@@ -20,7 +20,10 @@ import {
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import { frameLayout, paintFrame, type DrawFn } from '../core/crop';
 import { clipDuration } from '../core/timeline';
+import { cueAt } from '../core/tracks';
+import { drawImageClip, drawSubtitle } from '../core/overlays';
 import { openInput } from './source';
+import { packPlanar, renderMix } from './audioMix';
 import type { ExportJob, ExportWorkerIn, ExportWorkerOut } from './exportTypes';
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -38,18 +41,12 @@ self.onmessage = (e: MessageEvent<ExportWorkerIn>) => {
     acks.get(msg.id)?.();
     acks.delete(msg.id);
   } else if (msg.type === 'start') {
-    run(msg.job).catch((err) => post({ type: 'error', message: errorText(err) }));
+    run(msg.job).catch((err) => post({ type: 'error', message: err instanceof Error ? err.message : String(err) }));
   }
 };
 
-function errorText(err: unknown): string {
-  if (err instanceof Error) return err.message;
-  return String(err);
-}
-
 function sendChunk(chunk: StreamTargetChunk): Promise<void> {
   const id = ++chunkSeq;
-  // Copy: the chunk's buffer may be reused by Mediabunny after write resolves.
   const data = chunk.data.slice();
   return new Promise<void>((resolve) => {
     acks.set(id, resolve);
@@ -57,77 +54,125 @@ function sendChunk(chunk: StreamTargetChunk): Promise<void> {
   });
 }
 
+async function loadFonts(job: ExportJob): Promise<void> {
+  if (!job.subtitles || !job.fonts.length) return;
+  const fonts = (self as unknown as { fonts?: FontFaceSet }).fonts;
+  if (!fonts) return;
+  await Promise.all(
+    job.fonts.map(async (f) => {
+      try {
+        const face = new FontFace('Be Vietnam Pro', `url(${f.url})`, { weight: f.weight, unicodeRange: f.unicodeRange });
+        await face.load();
+        fonts.add(face);
+      } catch {
+        /* fall back to a system font */
+      }
+    }),
+  );
+}
+
 async function run(job: ExportJob): Promise<void> {
   const input = openInput(job.source);
   const vTrack = await input.getPrimaryVideoTrack();
   if (!vTrack) throw new Error('Không tìm thấy track video trong file nguồn');
-  const aTrack = job.includeAudio ? await input.getPrimaryAudioTrack() : null;
+  const srcAudio = await input.getPrimaryAudioTrack();
+  const hasAnyAudio = (job.includeAudio && !!srcAudio) || job.music.length > 0;
 
   const vQuality = new Quality({ bitrate: job.videoBitrate });
-  const okVideo = await canEncodeVideo('avc', { width: job.outW, height: job.outH, frameRate: job.fps, quality: vQuality });
-  if (!okVideo) {
+  if (!(await canEncodeVideo('avc', { width: job.outW, height: job.outH, frameRate: job.fps, quality: vQuality }))) {
     throw new Error(`Trình duyệt không mã hóa được H.264 ở ${job.outW}×${job.outH}. Hãy thử độ phân giải 720p.`);
   }
 
-  let sampleRate = 48000;
-  let channels = 2;
+  const outRate = srcAudio ? await srcAudio.getSampleRate() : 48000;
+  const channels = 2;
   let audioEncoder = 'native';
-  if (aTrack) {
-    sampleRate = await aTrack.getSampleRate();
-    channels = Math.min(2, await aTrack.getNumberOfChannels());
+  if (hasAnyAudio) {
     const aQuality = new Quality({ bitrate: job.audioBitrate });
-    if (!(await canEncodeAudio('aac', { numberOfChannels: channels, sampleRate, quality: aQuality }))) {
+    if (!(await canEncodeAudio('aac', { numberOfChannels: channels, sampleRate: outRate, quality: aQuality }))) {
       registerAacEncoder();
       audioEncoder = 'wasm';
     }
   }
+  await loadFonts(job);
 
   const writable = new WritableStream<StreamTargetChunk>({ write: (chunk) => sendChunk(chunk) }, { highWaterMark: 1 });
   const output = new Output({
     format: new Mp4OutputFormat({ fastStart: false }),
     target: new StreamTarget(writable, { chunked: true, chunkSize: 4 * 1024 * 1024 }),
   });
-
   const canvas = new OffscreenCanvas(job.outW, job.outH);
   const ctx = canvas.getContext('2d', { alpha: false });
   if (!ctx) throw new Error('Không tạo được OffscreenCanvas 2D');
   ctx.imageSmoothingQuality = 'high';
-
   const videoSource = new CanvasSource(canvas, { codec: 'avc', quality: vQuality, keyFrameInterval: 2 });
   output.addVideoTrack(videoSource, { frameRate: job.fps });
-
   let audioSource: AudioSampleSource | null = null;
-  if (aTrack) {
-    audioSource = new AudioSampleSource({
-      codec: 'aac',
-      quality: new Quality({ bitrate: job.audioBitrate }),
-      transform: { numberOfChannels: channels, sampleRate },
-    });
+  if (hasAnyAudio) {
+    audioSource = new AudioSampleSource({ codec: 'aac', quality: new Quality({ bitrate: job.audioBitrate }) });
     output.addAudioTrack(audioSource);
   }
-
   await output.start();
 
-  const vSink = new VideoSampleSink(vTrack);
-  const aSink = aTrack ? new AudioSampleSink(aTrack) : null;
   const fps = job.fps;
   const total = job.clips.reduce((s, c) => s + clipDuration(c), 0);
   const totalFrames = Math.max(1, Math.round(total * fps));
+
+  // ---- audio mix, pumped a little ahead of the video (keeps muxing memory low) ----
+  const mix = hasAnyAudio
+    ? renderMix({
+        main: job.includeAudio && srcAudio ? job.source : null,
+        clips: job.clips,
+        mainMuted: !job.includeAudio,
+        music: job.music,
+        musicMuted: false,
+        outRate,
+        channels,
+        duration: totalFrames / fps,
+      })
+    : null;
+  let audioTime = 0;
+  let audioDone = !mix;
+  const pumpAudio = async (until: number) => {
+    while (mix && !audioDone && audioTime < until) {
+      const r = await mix.next();
+      if (r.done) {
+        audioDone = true;
+        break;
+      }
+      const block = r.value;
+      const sample = new AudioSample({ data: packPlanar(block.planes), format: 'f32-planar', numberOfChannels: channels, sampleRate: outRate, timestamp: block.start });
+      await audioSource!.add(sample);
+      sample.close();
+      audioTime = block.start + block.planes[0].length / outRate;
+    }
+  };
+
+  const vSink = new VideoSampleSink(vTrack);
+  const images = job.images.slice().sort((a, b) => a.clip.start - b.clip.start);
   let frameIndex = 0;
   let outStart = 0;
   let lastProgress = 0;
 
+  const drawOverlays = (t: number) => {
+    for (const im of images) {
+      if (im.clip.start <= t && t < im.clip.start + im.clip.duration) drawImageClip(ctx, im.bitmap, im.bitmap.width, im.bitmap.height, im.clip, job.outW, job.outH);
+    }
+    if (job.subtitles) {
+      const cue = cueAt(job.subtitles.cues, t);
+      if (cue) drawSubtitle(ctx, cue.text, job.subtitles.style, job.outW, job.outH);
+    }
+  };
+
   for (let ci = 0; ci < job.clips.length; ci++) {
     const clip = job.clips[ci];
     const dur = clipDuration(clip);
+    const sp = clip.speed || 1;
     const outEnd = outStart + dur;
     const firstFrame = Math.round(outStart * fps);
     const endFrame = ci === job.clips.length - 1 ? totalFrames : Math.round(outEnd * fps);
-
-    // ---- video ----
     const times: number[] = [];
     for (let k = firstFrame; k < endFrame; k++) {
-      const ts = clip.sourceStart + (k / fps - outStart);
+      const ts = clip.sourceStart + (k / fps - outStart) * sp;
       times.push(Math.min(Math.max(ts, clip.sourceStart), clip.sourceEnd - 1e-4));
     }
     let k = firstFrame;
@@ -143,6 +188,8 @@ async function run(job: ExportJob): Promise<void> {
         ctx.fillStyle = '#000';
         ctx.fillRect(0, 0, job.outW, job.outH);
       }
+      drawOverlays(k / fps);
+      await pumpAudio(k / fps + 1);
       await videoSource.add(k / fps, 1 / fps);
       if (sample && sample !== lastSample) {
         lastSample?.close();
@@ -157,81 +204,19 @@ async function run(job: ExportJob): Promise<void> {
       }
     }
     lastSample?.close();
-    // Pad if the decoder yielded fewer frames than requested (should not happen).
     while (k < endFrame) {
       await videoSource.add(k / fps, 1 / fps);
       k++;
       frameIndex++;
     }
-
-    // ---- audio ----
-    if (aSink && audioSource) {
-      await addClipAudio(aSink, audioSource, clip, outStart, Math.min(outEnd, totalFrames / fps), channels);
-    }
     outStart = outEnd;
   }
-
+  await pumpAudio(Infinity);
   videoSource.close();
   audioSource?.close();
   post({ type: 'progress', value: 0.99, detail: 'Đang hoàn tất file MP4…' });
   await output.finalize();
   input.dispose();
+  for (const im of job.images) im.bitmap.close();
   post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder });
-}
-
-const FADE = 0.005; // seconds, avoids clicks at cut points
-
-async function addClipAudio(
-  sink: AudioSampleSink,
-  source: AudioSampleSource,
-  clip: ExportJob['clips'][number],
-  outStart: number,
-  outEnd: number,
-  channels: number,
-): Promise<void> {
-  const a = clip.sourceStart;
-  const b = clip.sourceStart + (outEnd - outStart);
-  const gain = clip.volume;
-  for await (const sample of sink.samples(a, b)) {
-    try {
-      const sr = sample.sampleRate;
-      const s0 = sample.timestamp;
-      const n = sample.numberOfFrames;
-      const from = Math.max(0, Math.round((a - s0) * sr));
-      const to = Math.min(n, Math.round((b - s0) * sr));
-      if (to <= from) continue;
-      const len = to - from;
-      const srcCh = sample.numberOfChannels;
-      const data = new Float32Array(len * channels);
-      for (let ch = 0; ch < channels; ch++) {
-        const plane = new Float32Array(len);
-        sample.copyTo(plane, { planeIndex: Math.min(ch, srcCh - 1), format: 'f32-planar', frameOffset: from, frameCount: len });
-        const startT = s0 + from / sr;
-        for (let i = 0; i < len; i++) {
-          const t = startT + i / sr;
-          let g = gain;
-          const dIn = t - a;
-          const dOut = b - t;
-          if (dIn < FADE) g *= Math.max(0, dIn / FADE);
-          if (dOut < FADE) g *= Math.max(0, dOut / FADE);
-          let v = plane[i] * g;
-          if (v > 1) v = 1;
-          else if (v < -1) v = -1;
-          plane[i] = v;
-        }
-        data.set(plane, ch * len);
-      }
-      const out = new AudioSample({
-        data,
-        format: 'f32-planar',
-        numberOfChannels: channels,
-        sampleRate: sr,
-        timestamp: outStart + (s0 + from / sr - a),
-      });
-      await source.add(out);
-      out.close();
-    } finally {
-      sample.close();
-    }
-  }
 }

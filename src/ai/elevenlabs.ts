@@ -1,7 +1,8 @@
 // ElevenLabs Speech to Text ("tai"): word-level timestamps + diarization.
 // API: POST /v1/speech-to-text (multipart), header xi-api-key, model scribe_v2.
 import { ELEVENLABS } from '../config/app';
-import { apiErrorText, httpRequest } from '../platform/http';
+import { apiErrorText, httpRequest, type HttpResponse } from '../platform/http';
+import { isRetryableStatus, retryDelayMs, sleep, type RetryNotice } from '../platform/retry';
 import type { Transcript, TranscriptWord } from '../core/types';
 
 export async function testElevenLabsKey(key: string, signal?: AbortSignal): Promise<{ ok: boolean; message: string }> {
@@ -36,7 +37,7 @@ interface ElWord {
 
 export async function transcribeElevenLabs(
   audio: Blob,
-  opts: { key: string; language: string; fileName: string; signal?: AbortSignal },
+  opts: { key: string; language: string; fileName: string; signal?: AbortSignal; onRetry?: (n: RetryNotice) => void },
 ): Promise<Transcript> {
   const parts: Array<{ name: string; value?: string; file?: { name: string; type: string; blob: Blob } }> = [
     { name: 'model_id', value: ELEVENLABS.modelId },
@@ -46,14 +47,22 @@ export async function transcribeElevenLabs(
     { name: 'file', file: { name: opts.fileName, type: audio.type || 'audio/aac', blob: audio } },
   ];
   if (opts.language && opts.language !== 'auto') parts.push({ name: 'language_code', value: opts.language });
-  const res = await httpRequest({
-    url: `${ELEVENLABS.baseUrl}/v1/speech-to-text`,
-    method: 'POST',
-    headers: { 'xi-api-key': opts.key },
-    body: { kind: 'form', parts },
-    signal: opts.signal,
-  });
-  if (!res.ok) throw new Error(`ElevenLabs lỗi khi chép lời: ${apiErrorText(res)}`);
+  const maxAttempts = 3;
+  let res: HttpResponse | null = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    res = await httpRequest({
+      url: `${ELEVENLABS.baseUrl}/v1/speech-to-text`,
+      method: 'POST',
+      headers: { 'xi-api-key': opts.key },
+      body: { kind: 'form', parts },
+      signal: opts.signal,
+    });
+    if (res.ok || !isRetryableStatus(res.status) || attempt === maxAttempts) break;
+    const delayMs = retryDelayMs(attempt, res.headers, res.text);
+    opts.onRetry?.({ attempt, maxAttempts, delayMs, status: res.status });
+    await sleep(delayMs, opts.signal);
+  }
+  if (!res || !res.ok) throw new Error(`ElevenLabs lỗi khi chép lời: ${res ? apiErrorText(res) : 'không có phản hồi'}`);
   const j = res.json<{ language_code?: string; words?: ElWord[] }>();
   return {
     provider: 'elevenlabs',

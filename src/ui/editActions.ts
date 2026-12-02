@@ -1,45 +1,125 @@
 // Timeline edit commands shared by toolbar buttons and keyboard shortcuts.
-import { deleteClips, duplicateClip, locate, mainClips, splitAt } from '../core/timeline';
-import { useEditor, toast } from '../state/store';
+// They act on the current selection (one or many items, any lane).
+import { deleteClips, duplicateClips, locate, mainClips, splitAt } from '../core/timeline';
+import { duplicateItems, itemEnd, items, removeItems, updateItems, withTrack, type FreeKind } from '../core/tracks';
+import { uid } from '../core/timeline';
+import type { AudioClip, ImageClip, SubtitleCue } from '../core/types';
+import { useEditor, toast, select, type SelKind } from '../state/store';
 import { usePlayback } from '../state/playback';
+
+const KIND_LABEL: Record<SelKind, string> = { video: 'đoạn', audio: 'đoạn âm thanh', music: 'đoạn âm thanh thêm', image: 'ảnh', subtitle: 'phụ đề' };
 
 export function splitAtPlayhead(): void {
   const st = useEditor.getState();
   const t = usePlayback.getState().time;
+  const sel = st.selection;
+  // Free items (music / image / subtitle) under the playhead that are selected.
+  if (sel && (sel.kind === 'music' || sel.kind === 'image' || sel.kind === 'subtitle')) {
+    const list = items(st.doc, sel.kind) as Array<AudioClip | ImageClip | SubtitleCue>;
+    const hit = list.filter((c) => sel.ids.includes(c.id) && c.start + 0.1 < t && itemEnd(c) - 0.1 > t);
+    if (hit.length) {
+      st.commit(`Tách ${KIND_LABEL[sel.kind]}`, (d) => splitFree(d, sel.kind as FreeKind, hit.map((h) => h.id), t));
+      return;
+    }
+  }
   const { doc: next, newId } = splitAt(st.doc, t);
   if (next === st.doc) {
     toast('info', 'Kim phát đang ở mép đoạn, không có gì để tách.');
     return;
   }
   st.commit('Tách đoạn', () => next);
-  if (newId) useEditor.setState({ selectedClipId: newId });
+  if (newId) select('video', [newId]);
+}
+
+function splitFree(d: ReturnType<typeof useEditor.getState>['doc'], kind: FreeKind, ids: string[], t: number) {
+  return withTrack(d, kind, (tr) => {
+    const out: Array<AudioClip | ImageClip | SubtitleCue> = [];
+    for (const c of tr.clips as Array<AudioClip | ImageClip | SubtitleCue>) {
+      if (!ids.includes(c.id)) {
+        out.push(c);
+        continue;
+      }
+      if (kind === 'music') {
+        const a = c as AudioClip;
+        const cut = a.sourceStart + (t - a.start) * a.speed;
+        out.push({ ...a, sourceEnd: cut, fadeOut: 0 }, { ...a, id: uid('m'), start: t, sourceStart: cut, fadeIn: 0 });
+      } else if (kind === 'image') {
+        const im = c as ImageClip;
+        out.push({ ...im, duration: t - im.start }, { ...im, id: uid('i'), start: t, duration: im.start + im.duration - t });
+      } else {
+        const q = c as SubtitleCue;
+        out.push({ ...q, end: t }, { ...q, id: uid('s'), start: t });
+      }
+    }
+    return { ...tr, clips: out.sort((x, y) => x.start - y.start) } as typeof tr;
+  });
 }
 
 export function deleteSelected(): void {
   const st = useEditor.getState();
-  let id = st.selectedClipId;
-  if (!id) {
+  let sel = st.selection;
+  if (!sel) {
     const loc = locate(st.doc, usePlayback.getState().time);
-    id = loc?.clip.id ?? null;
+    if (loc) sel = { kind: 'video', ids: [loc.clip.id] };
   }
-  if (!id || !mainClips(st.doc).some((c) => c.id === id)) {
+  if (!sel || !sel.ids.length) {
     toast('info', 'Chưa chọn đoạn nào để xóa.');
     return;
   }
-  st.commit('Xóa đoạn', (d) => deleteClips(d, [id!]));
-  useEditor.setState({ selectedClipId: null });
+  const n = sel.ids.length;
+  const ids = sel.ids;
+  switch (sel.kind) {
+    case 'video':
+      st.commit(n > 1 ? `Xóa ${n} đoạn` : 'Xóa đoạn', (d) => deleteClips(d, ids));
+      break;
+    case 'audio':
+      // Original audio cannot be removed separately: mute those clips instead.
+      st.commit(n > 1 ? `Tắt tiếng ${n} đoạn` : 'Tắt tiếng đoạn', (d) => ({
+        ...d,
+        tracks: d.tracks.map((t) => (t.kind === 'video' ? { ...t, clips: t.clips.map((c) => (ids.includes(c.id) ? { ...c, volume: 0 } : c)) } : t)),
+      }));
+      toast('info', 'Âm thanh gốc gắn với hình nên được tắt tiếng thay vì xóa.');
+      return;
+    default:
+      st.commit(`Xóa ${n} ${KIND_LABEL[sel.kind]}`, (d) => removeItems(d, sel!.kind as FreeKind, ids));
+  }
+  useEditor.setState({ selection: null });
 }
 
 export function duplicateSelected(): void {
   const st = useEditor.getState();
-  const id = st.selectedClipId;
-  if (!id) {
-    toast('info', 'Chọn một đoạn để nhân bản.');
+  const sel = st.selection;
+  if (!sel || !sel.ids.length || sel.kind === 'audio') {
+    toast('info', 'Chọn một hoặc nhiều đoạn để nhân bản.');
     return;
   }
-  const { doc: next, newId } = duplicateClip(st.doc, id);
-  if (next !== st.doc) {
-    st.commit('Nhân bản đoạn', () => next);
-    useEditor.setState({ selectedClipId: newId ?? null });
+  if (sel.kind === 'video') {
+    const r = duplicateClips(st.doc, sel.ids);
+    if (r.newIds.length) {
+      st.commit(r.newIds.length > 1 ? `Nhân bản ${r.newIds.length} đoạn` : 'Nhân bản đoạn', () => r.doc);
+      select('video', r.newIds);
+    }
+    return;
   }
+  const r = duplicateItems(st.doc, sel.kind, sel.ids);
+  if (r.newIds.length) {
+    st.commit(`Nhân bản ${KIND_LABEL[sel.kind]}`, () => r.doc);
+    select(sel.kind, r.newIds);
+  }
+}
+
+/** Ctrl+A: everything in the lane of the current selection (video by default). */
+export function selectAll(): void {
+  const st = useEditor.getState();
+  const kind = st.selection?.kind ?? 'video';
+  const ids = kind === 'video' || kind === 'audio' ? mainClips(st.doc).map((c) => c.id) : (items(st.doc, kind) as Array<{ id: string }>).map((c) => c.id);
+  select(kind, ids);
+}
+
+/** Shift selected free items or nudge their volume etc. — helper for panels. */
+export function updateSelectedFree<K extends FreeKind>(kind: K, label: string, patch: Parameters<typeof updateItems<K>>[3]): void {
+  const st = useEditor.getState();
+  const sel = st.selection;
+  if (!sel || sel.kind !== kind) return;
+  st.commit(label, (d) => updateItems(d, kind, sel.ids, patch));
 }

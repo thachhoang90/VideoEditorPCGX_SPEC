@@ -1,8 +1,8 @@
 // Minimal promise wrapper around IndexedDB (one key-value store per name).
 
 const DB_NAME = 'pcgx';
-const DB_VERSION = 1;
-const STORES = ['sessions', 'analysis'] as const;
+const DB_VERSION = 2;
+const STORES = ['sessions', 'analysis', 'assets'] as const;
 export type StoreName = (typeof STORES)[number];
 
 let dbPromise: Promise<IDBDatabase> | null = null;

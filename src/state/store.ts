@@ -24,6 +24,16 @@ export interface Toast {
 
 export type SourceStatus = 'none' | 'loading' | 'ready' | 'missing' | 'error';
 
+/** What can be selected on the timeline. "audio" = original audio of video clips (ids = video clip ids). */
+export type SelKind = 'video' | 'audio' | 'music' | 'image' | 'subtitle';
+
+export interface Selection {
+  kind: SelKind;
+  ids: string[];
+  /** Last clicked item (Shift+click range start). */
+  anchor?: string;
+}
+
 export interface EditorState {
   doc: ProjectDoc;
   history: History<ProjectDoc>;
@@ -39,7 +49,7 @@ export interface EditorState {
   analysis?: AnalysisCache;
   transcript?: Transcript;
 
-  selectedClipId: string | null;
+  selection: Selection | null;
   viewMode: 'output' | 'source';
   pxPerSec: number;
 
@@ -66,7 +76,7 @@ export const useEditor = create<EditorState>((set, get) => ({
   revision: 0,
   sourceRef: null,
   sourceStatus: 'none',
-  selectedClipId: null,
+  selection: null,
   viewMode: 'output',
   pxPerSec: 20,
   tasks: [],
@@ -130,7 +140,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       revision: get().revision + 1,
       analysis: extras?.analysis,
       transcript: extras?.transcript,
-      selectedClipId: null,
+      selection: null,
     });
   },
   markSaved: () => set({ dirty: false }),
@@ -181,3 +191,42 @@ export interface TaskHandle {
 export function setDialog(name: keyof EditorState['dialogs'], open: boolean): void {
   useEditor.setState((s) => ({ dialogs: { ...s.dialogs, [name]: open } }));
 }
+
+// ---- selection helpers ----
+
+export function select(kind: SelKind, ids: string[], anchor?: string): void {
+  useEditor.setState({ selection: ids.length ? { kind, ids: Array.from(new Set(ids)), anchor: anchor ?? ids[ids.length - 1] } : null });
+}
+
+export function clearSelection(): void {
+  if (useEditor.getState().selection) useEditor.setState({ selection: null });
+}
+
+export function selectedIds(kind: SelKind): string[] {
+  const sel = useEditor.getState().selection;
+  return sel && sel.kind === kind ? sel.ids : [];
+}
+
+/**
+ * Click logic shared by every lane: plain click selects one item,
+ * Ctrl/Cmd toggles, Shift selects the range from the anchor (lane order).
+ */
+export function clickSelect(kind: SelKind, id: string, order: string[], mods: { ctrl: boolean; shift: boolean }): void {
+  const sel = useEditor.getState().selection;
+  const same = sel && sel.kind === kind ? sel : null;
+  if (mods.shift && same?.anchor && order.includes(same.anchor)) {
+    const a = order.indexOf(same.anchor);
+    const b = order.indexOf(id);
+    const range = order.slice(Math.min(a, b), Math.max(a, b) + 1);
+    select(kind, mods.ctrl ? [...same.ids, ...range] : range, same.anchor);
+    return;
+  }
+  if (mods.ctrl) {
+    const ids = same ? (same.ids.includes(id) ? same.ids.filter((x) => x !== id) : [...same.ids, id]) : [id];
+    select(kind, ids, id);
+    return;
+  }
+  if (same && same.ids.includes(id) && same.ids.length > 1) return; // keep group for dragging
+  select(kind, [id], id);
+}
+

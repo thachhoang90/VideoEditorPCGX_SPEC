@@ -9,6 +9,10 @@ import { engine } from '../media/player';
 import { mediaUrl, matchesSource, probeSource, SourceError, type SourceRef } from '../media/source';
 import { pickOutputSink, SaveCancelled } from '../media/outputSink';
 import { ExportCancelled, runExport, verifyOutput } from '../media/exportClient';
+import type { ExportJob } from '../media/exportTypes';
+import { assetById, getTrack, items, subtitleStyle } from '../core/tracks';
+import { assetRuntime, restoreAssets } from '../media/assets';
+import { SUBTITLE_FONT_FILES } from '../media/fonts';
 import { electron } from '../platform/electron';
 import { idbGet, idbSet } from '../storage/idb';
 import { markSessionClean } from '../storage/autosave';
@@ -79,7 +83,7 @@ export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {
         const name = d.name === 'Dự án mới' ? info.name.replace(/\.[^.]+$/, '') : d.name;
         return withMainClips({ ...base, name }, [makeClip(0, info.duration)]);
       });
-      useEditor.setState({ sourceRef: ref, sourceStatus: 'ready', analysis: cached, transcript: undefined, selectedClipId: null });
+      useEditor.setState({ sourceRef: ref, sourceStatus: 'ready', analysis: cached, transcript: undefined, selection: null });
     }
     engine.setSource(media.url);
     usePlayback.setState({ time: 0 });
@@ -184,6 +188,7 @@ export async function openProjectFromText(text: string, handle?: FileSystemFileH
     revokeUrl?.();
     revokeUrl = null;
     useEditor.getState().loadDoc(docFromFile(file), { analysis: file.analysis, transcript: file.transcript });
+    void restoreAssets(file.assets);
     const needsVideo = !!file.source || file.tracks.some((t) => t.clips.length > 0);
     useEditor.setState({ sourceRef: null, sourceStatus: needsVideo ? 'missing' : 'none' });
     projectHandle = handle ?? null;
@@ -271,6 +276,14 @@ export async function exportVideo(): Promise<void> {
     return;
   }
   const audioTrack = doc.tracks.find((t) => t.kind === 'audio');
+  let extras: Awaited<ReturnType<typeof exportExtras>>;
+  try {
+    extras = await exportExtras(doc);
+  } catch (e) {
+    await sink.abort();
+    toast('error', (e as Error).message);
+    return;
+  }
   const running = runExport(
     {
       source: sourceRef,
@@ -285,6 +298,7 @@ export async function exportVideo(): Promise<void> {
       videoBitrate: videoBitrate(size, fps, doc.exportSettings.quality),
       audioBitrate: audioBitrate(doc.exportSettings.quality),
       includeAudio: src.hasAudio && !audioTrack?.muted,
+      ...extras,
     },
     sink,
     (p, detail) => task.update(p, detail),
@@ -312,6 +326,42 @@ export async function exportVideo(): Promise<void> {
   } finally {
     task.done();
   }
+}
+
+/** Added audio, image overlays (decoded bitmaps), subtitles and fonts for the export worker. */
+async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 'images' | 'subtitles' | 'fonts'>> {
+  const total = timelineDuration(doc);
+  const musicTrack = getTrack(doc, 'music');
+  const music: ExportJob['music'] = [];
+  const missing: string[] = [];
+  if (!musicTrack?.muted) {
+    for (const clip of items(doc, 'music')) {
+      if (clip.start >= total) continue;
+      const rt = assetRuntime(clip.assetId);
+      if (!rt?.ref || rt.status !== 'ready') {
+        missing.push(assetById(doc, clip.assetId)?.name ?? clip.assetId);
+        continue;
+      }
+      music.push({ clip, source: rt.ref });
+    }
+  }
+  const images: ExportJob['images'] = [];
+  if (!getTrack(doc, 'image')?.hidden) {
+    for (const clip of items(doc, 'image')) {
+      if (clip.start >= total) continue;
+      const rt = assetRuntime(clip.assetId);
+      if (!rt?.image) {
+        missing.push(assetById(doc, clip.assetId)?.name ?? clip.assetId);
+        continue;
+      }
+      images.push({ clip, bitmap: await createImageBitmap(rt.image) });
+    }
+  }
+  if (missing.length) toast('warning', `Bỏ qua file thiếu khi xuất: ${Array.from(new Set(missing)).join(', ')}. Gắn lại ở thư viện để dùng.`);
+  const subTrack = getTrack(doc, 'subtitle');
+  const cues = items(doc, 'subtitle').filter((c) => c.start < total);
+  const subtitles = doc.exportSettings.burnSubtitles && !subTrack?.hidden && cues.length ? { cues, style: subtitleStyle(doc) } : null;
+  return { music, images, subtitles, fonts: subtitles ? SUBTITLE_FONT_FILES : [] };
 }
 
 /** Last verified export (read by E2E tests and the export dialog). */

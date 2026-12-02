@@ -55,7 +55,7 @@ describe('.timeline.json', () => {
         tracks: [{ kind: 'video', clips: [{ sourceStart: 8, sourceEnd: 50 }] }],
       }),
     );
-    expect(f.tracks[0].clips[0].sourceEnd).toBe(10);
+    expect((f.tracks[0].clips[0] as { sourceEnd: number }).sourceEnd).toBe(10);
   });
 
   it('rejects broken files with Vietnamese messages', () => {

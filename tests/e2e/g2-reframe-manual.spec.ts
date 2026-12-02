@@ -54,7 +54,7 @@ test('G2 + nghiệm thu: reframe tự động, tách/xóa/undo/redo, Chuyển Sh
   expect(await state<number>(page, 's => s.doc.tracks[0].clips.length')).toBe(2);
   await page.evaluate(() => {
     const ed = (window as any).__pcgx.editor;
-    ed.setState({ selectedClipId: ed.getState().doc.tracks[0].clips[0].id });
+    ed.setState({ selection: { kind: 'video', ids: [ed.getState().doc.tracks[0].clips[0].id] } });
   });
   await page.keyboard.press('Delete');
   expect(await state<number[][]>(page, 's => s.doc.tracks[0].clips.map(c => [c.sourceStart, c.sourceEnd])')).toEqual([[50, 180]]);

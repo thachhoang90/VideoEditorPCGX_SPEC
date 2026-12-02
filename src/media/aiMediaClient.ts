@@ -51,3 +51,7 @@ export function makeProxy(source: AiMediaIn['source'], onProgress?: (p: number) 
 export function sceneThumbs(source: AiMediaIn['source'], times: number[], onProgress?: (p: number) => void): Job<string[]> {
   return run({ type: 'sceneThumbs', source, times }, (m) => (m.type === 'sceneThumbs' ? m.images : undefined), onProgress);
 }
+
+export function timelineAudio(source: AiMediaIn['source'], clips: import('../core/types').Clip[], onProgress?: (p: number) => void): Job<Blob> {
+  return run({ type: 'timelineAudio', source, clips }, (m) => (m.type === 'timelineAudio' ? new Blob([m.data], { type: m.mime }) : undefined), onProgress);
+}

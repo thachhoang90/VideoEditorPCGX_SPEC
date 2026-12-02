@@ -50,7 +50,7 @@ export function runManualShort(): void {
     manualShort: params,
     activeAiOptionId: undefined,
   }));
-  useEditor.setState({ selectedClipId: null });
+  useEditor.setState({ selection: null });
   engine.pause();
   engine.seek(0);
   usePlayback.setState({ time: 0 });

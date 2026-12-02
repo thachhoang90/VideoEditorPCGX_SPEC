@@ -124,6 +124,17 @@ export function SettingsDialog() {
         </datalist>
         <span className="hint">Bấm "Kiểm tra kết nối" của Gemini để tải danh sách model khả dụng vào ô gợi ý.</span>
       </div>
+      <div className="field">
+        <span className="field-label">Model dự phòng khi quá tải (cách nhau dấu phẩy, mặc định: {GEMINI.defaultFallbackModel})</span>
+        <input
+          type="text"
+          list="gemini-models"
+          value={settings.geminiFallbackModel}
+          onChange={(e) => update({ geminiFallbackModel: e.target.value })}
+          data-testid="gemini-fallback"
+        />
+        <span className="hint">Khi Gemini báo quá tải (503) hoặc giới hạn lượt gọi (429), app tự thử lại tối đa 4 lần (chờ 2–30 giây) rồi chuyển sang model này.</span>
+      </div>
       <div className="row" style={{ alignItems: 'flex-start' }}>
         <div className="field grow">
           <span className="field-label">Ngôn ngữ chép lời</span>

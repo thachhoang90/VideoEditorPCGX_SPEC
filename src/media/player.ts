@@ -4,6 +4,9 @@
 import { frameLayout, paintFrame, cropRect, cropCenter, type DrawFn } from '../core/crop';
 import { clipDuration, clipTimelineStart, locate, mainClips, mainTrack, timelineDuration } from '../core/timeline';
 import type { Clip, ProjectDoc } from '../core/types';
+import { cueAt, getTrack, items, subtitleStyle } from '../core/tracks';
+import { drawImageClip, drawSubtitle } from '../core/overlays';
+import { assetRuntime, useAssets } from './assets';
 import { useEditor } from '../state/store';
 import { usePlayback } from '../state/playback';
 
@@ -50,6 +53,7 @@ class PreviewEngine {
       }
     });
     this.lastDoc = useEditor.getState().doc;
+    useAssets.subscribe(() => this.requestDraw());
   }
 
   dispose(): void {
@@ -115,9 +119,14 @@ class PreviewEngine {
     const clip = mainClips(doc)[this.activeIdx];
     const audioTrack = doc.tracks.find((t) => t.kind === 'audio');
     const vol = clip && !audioTrack?.muted ? clip.volume : 0;
+    const rate = clip?.speed || 1;
     this.videos.forEach((v, i) => {
       const isActive = i === this.active;
       v.muted = !isActive;
+      if (isActive && Math.abs(v.playbackRate - rate) > 1e-6) {
+        v.preservesPitch = true;
+        v.playbackRate = rate;
+      }
       const g = this.gains[i];
       if (g) {
         g.gain.value = isActive ? vol : 0;
@@ -145,6 +154,7 @@ class PreviewEngine {
     this.applyVolume();
     void v.play().catch(() => {});
     usePlayback.setState({ playing: true, time: t });
+    this.syncMusic(t, true);
     this.prepareStandby();
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.tick);
@@ -153,6 +163,7 @@ class PreviewEngine {
   pause(): void {
     cancelAnimationFrame(this.raf);
     for (const v of this.videos) v.pause();
+    for (const m of this.music.values()) m.el.pause();
     if (usePlayback.getState().playing) usePlayback.setState({ playing: false });
   }
 
@@ -272,14 +283,15 @@ class PreviewEngine {
       return;
     }
     const v = this.video;
-    if (v.currentTime >= clip.sourceEnd - 0.5 / fps || v.ended) {
+    if (v.currentTime >= clip.sourceEnd - (0.5 / fps) * (clip.speed || 1) || v.ended) {
       this.advance(clips);
       clip = clips[this.activeIdx];
       if (!usePlayback.getState().playing || !clip) return;
     }
     const st = Math.min(Math.max(this.video.currentTime, clip.sourceStart), clip.sourceEnd);
-    const t = clipTimelineStart(doc, this.activeIdx) + (st - clip.sourceStart);
+    const t = clipTimelineStart(doc, this.activeIdx) + (st - clip.sourceStart) / (clip.speed || 1);
     usePlayback.setState({ time: Math.min(t, timelineDuration(doc)) });
+    this.syncMusic(t, true);
     this.draw();
     this.raf = requestAnimationFrame(this.tick);
   };
@@ -332,7 +344,91 @@ class PreviewEngine {
     } else {
       const layout = frameLayout(src.width, src.height, doc.aspect, clip, st, autoKfs, W, H);
       paintFrame(ctx, draw, layout, W, H, src.width, src.height);
+      const ci = clips.indexOf(clip);
+      const tl = clipTimelineStart(doc, Math.max(0, ci)) + (st - clip.sourceStart) / (clip.speed || 1);
+      this.drawOverlays(ctx, doc, tl, W, H);
       usePlayback.setState({ crop: layout.kind === 'crop' ? layout.src : null, sourceTime: st, clipId: clip.id });
+    }
+  }
+
+  // ---------- overlays (images, subtitles) ----------
+
+  private drawOverlays(ctx: CanvasRenderingContext2D, doc: ProjectDoc, t: number, W: number, H: number): void {
+    if (!getTrack(doc, 'image')?.hidden) {
+      for (const im of items(doc, 'image')) {
+        if (im.start > t || t >= im.start + im.duration) continue;
+        const img = assetRuntime(im.assetId)?.image;
+        if (img && img.complete && img.naturalWidth) drawImageClip(ctx, img, img.naturalWidth, img.naturalHeight, im, W, H);
+      }
+    }
+    if (!getTrack(doc, 'subtitle')?.hidden) {
+      const cue = cueAt(items(doc, 'subtitle'), t);
+      if (cue) drawSubtitle(ctx, cue.text, subtitleStyle(doc), W, H);
+    }
+  }
+
+  // ---------- added audio (music track) ----------
+
+  private music = new Map<string, { el: HTMLAudioElement; gain: GainNode | null; url: string }>();
+
+  /** Keep one <audio> per added-audio clip in step with the timeline. */
+  private syncMusic(t: number, playing: boolean): void {
+    const doc = useEditor.getState().doc;
+    const track = getTrack(doc, 'music');
+    const clips = items(doc, 'music');
+    const alive = new Set(clips.map((c) => c.id));
+    for (const [id, m] of this.music) {
+      if (!alive.has(id)) {
+        m.el.pause();
+        m.el.removeAttribute('src');
+        this.music.delete(id);
+      }
+    }
+    for (const c of clips) {
+      const end = c.start + (c.sourceEnd - c.sourceStart) / c.speed;
+      const rt = assetRuntime(c.assetId);
+      let m = this.music.get(c.id);
+      const active = playing && t >= c.start && t < end && rt?.status === 'ready' && !!rt.url;
+      if (!active) {
+        if (m && !m.el.paused) m.el.pause();
+        continue;
+      }
+      if (!m || m.url !== rt!.url) {
+        m?.el.pause();
+        const el = new Audio();
+        el.preload = 'auto';
+        el.crossOrigin = 'anonymous';
+        el.src = rt!.url!;
+        let gain: GainNode | null = null;
+        try {
+          if (this.audioCtx) {
+            const node = this.audioCtx.createMediaElementSource(el);
+            gain = this.audioCtx.createGain();
+            node.connect(gain).connect(this.audioCtx.destination);
+          }
+        } catch {
+          gain = null;
+        }
+        m = { el, gain, url: rt!.url! };
+        this.music.set(c.id, m);
+      }
+      const local = t - c.start;
+      let g = track?.muted ? 0 : c.volume;
+      if (c.fadeIn > 0 && local < c.fadeIn) g *= local / c.fadeIn;
+      if (c.fadeOut > 0 && end - t < c.fadeOut) g *= (end - t) / c.fadeOut;
+      if (m.gain) m.gain.gain.value = g;
+      else m.el.volume = Math.min(1, Math.max(0, g));
+      if (Math.abs(m.el.playbackRate - c.speed) > 1e-6) {
+        m.el.preservesPitch = true;
+        m.el.playbackRate = c.speed;
+      }
+      const want = c.sourceStart + local * c.speed;
+      if (m.el.paused) {
+        m.el.currentTime = want;
+        void m.el.play().catch(() => {});
+      } else if (Math.abs(m.el.currentTime - want) > 0.25) {
+        m.el.currentTime = want;
+      }
     }
   }
 

@@ -1,7 +1,8 @@
 // Gemini REST client ("não"): generateContent with structured output, the
 // Files API (multipart upload) and model listing for the connection test.
 import { GEMINI } from '../config/app';
-import { apiErrorText, httpRequest } from '../platform/http';
+import { apiErrorText, httpRequest, type HttpResponse } from '../platform/http';
+import { isRetryableStatus, retryDelayMs, sleep, type RetryNotice } from '../platform/retry';
 
 export type GeminiPart =
   | { text: string }
@@ -43,16 +44,36 @@ export class GeminiBlockedError extends Error {}
 interface GenerateArgs {
   key: string;
   model: string;
+  /** Tried in order after the main model keeps failing with overload errors. */
+  fallbackModels?: string[];
   system: string;
   parts: GeminiPart[];
   schema: object;
   temperature?: number;
   signal?: AbortSignal;
+  /** Called before each wait (overload / rate limit). */
+  onRetry?: (n: RetryNotice) => void;
+  /** Called when switching to a fallback model. */
+  onFallback?: (model: string, reason: string) => void;
+  /** Attempts per model (default 4). */
+  maxAttempts?: number;
 }
 
-/** generateContent with JSON output constrained by a JSON Schema. Returns the raw text. */
-export async function generateJson(a: GenerateArgs): Promise<string> {
-  const url = `${GEMINI.baseUrl}/v1beta/models/${encodeURIComponent(a.model)}:generateContent`;
+export interface GenerateResult {
+  text: string;
+  model: string;
+}
+
+export class GeminiOverloadError extends Error {}
+
+/**
+ * generateContent with JSON output constrained by a JSON Schema.
+ * Overload / rate-limit errors (408, 429, 5xx) are retried with backoff, then
+ * the fallback models are tried. Returns the raw text and the model used.
+ */
+export async function generateJson(a: GenerateArgs): Promise<GenerateResult> {
+  const models = [a.model, ...(a.fallbackModels ?? [])].map((m) => m.trim()).filter((m, i, arr) => m && arr.indexOf(m) === i);
+  const maxAttempts = a.maxAttempts ?? 4;
   const base = {
     systemInstruction: { parts: [{ text: a.system }] },
     contents: [{ role: 'user', parts: a.parts }],
@@ -63,18 +84,63 @@ export async function generateJson(a: GenerateArgs): Promise<string> {
     { responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: a.schema } }, temperature: a.temperature ?? 0.7 },
   ];
   let lastErr = '';
-  for (let i = 0; i < configs.length; i++) {
-    const res = await httpRequest({
-      url,
-      method: 'POST',
-      headers: { 'x-goog-api-key': a.key },
-      body: { kind: 'json', value: { ...base, generationConfig: configs[i] } },
-      signal: a.signal,
-    });
-    if (res.ok) return extractText(res.json());
-    lastErr = apiErrorText(res);
-    const schemaProblem = res.status === 400 && /response_?json_?schema|responseJsonSchema|Unknown name|schema/i.test(res.text);
-    if (!schemaProblem) break;
+  let lastStatus = 0;
+  for (let mi = 0; mi < models.length; mi++) {
+    const model = models[mi];
+    if (mi > 0) a.onFallback?.(model, lastErr);
+    const url = `${GEMINI.baseUrl}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    let cfg = 0;
+    let nextModel = false;
+    for (let attempt = 1; attempt <= maxAttempts && !nextModel; attempt++) {
+      let res: HttpResponse;
+      try {
+        res = await httpRequest({
+          url,
+          method: 'POST',
+          headers: { 'x-goog-api-key': a.key },
+          body: { kind: 'json', value: { ...base, generationConfig: configs[cfg] } },
+          signal: a.signal,
+        });
+      } catch (e) {
+        if ((e as DOMException)?.name === 'AbortError') throw e;
+        // network hiccup: treat like a temporary error
+        lastErr = (e as Error).message;
+        lastStatus = 0;
+        if (attempt < maxAttempts) {
+          const delayMs = retryDelayMs(attempt);
+          a.onRetry?.({ attempt, maxAttempts, delayMs, status: 0, model });
+          await sleep(delayMs, a.signal);
+        }
+        continue;
+      }
+      if (res.ok) return { text: extractText(res.json()), model };
+      lastErr = apiErrorText(res);
+      lastStatus = res.status;
+      if (res.status === 400 && cfg === 0 && /response_?json_?schema|responseJsonSchema|Unknown name|schema/i.test(res.text)) {
+        cfg = 1; // retry immediately with the other structured-output field
+        attempt--;
+        continue;
+      }
+      if (isRetryableStatus(res.status)) {
+        if (attempt < maxAttempts) {
+          const delayMs = retryDelayMs(attempt, res.headers, res.text);
+          a.onRetry?.({ attempt, maxAttempts, delayMs, status: res.status, model });
+          await sleep(delayMs, a.signal);
+        }
+        continue;
+      }
+      // Unknown / unavailable model → try the next one; other errors are final.
+      if (res.status === 404) {
+        nextModel = true;
+        continue;
+      }
+      throw new Error(`Gemini lỗi: ${lastErr}`);
+    }
+  }
+  if (lastStatus === 0 || isRetryableStatus(lastStatus)) {
+    throw new GeminiOverloadError(
+      `Gemini đang quá tải hoặc giới hạn lượt gọi (${lastStatus ? `HTTP ${lastStatus}` : 'lỗi mạng'}). Đã thử lại ${maxAttempts} lần với ${models.length > 1 ? `các model ${models.join(', ')}` : `model ${models[0]}`}. Hãy thử lại sau vài phút hoặc đổi model trong Cài đặt.`,
+    );
   }
   throw new Error(`Gemini lỗi: ${lastErr}`);
 }

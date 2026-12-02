@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { engine } from '../media/player';
 import { useEditor } from '../state/store';
 import { saveProject } from '../state/actions';
-import { deleteSelected, duplicateSelected, splitAtPlayhead } from './editActions';
+import { deleteSelected, duplicateSelected, selectAll, splitAtPlayhead } from './editActions';
 
 function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
@@ -30,6 +30,9 @@ export function useShortcuts(): void {
       } else if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) {
         e.preventDefault();
         st.redo();
+      } else if (ctrl && k === 'a') {
+        e.preventDefault();
+        selectAll();
       } else if (ctrl && k === 'd') {
         e.preventDefault();
         duplicateSelected();
@@ -54,7 +57,7 @@ export function useShortcuts(): void {
       } else if (k === 'home') {
         engine.seek(0);
       } else if (k === 'escape') {
-        useEditor.setState({ selectedClipId: null });
+        useEditor.setState({ selection: null });
       }
     };
     window.addEventListener('keydown', onKey);

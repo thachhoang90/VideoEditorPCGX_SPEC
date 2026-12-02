@@ -1,5 +1,5 @@
 // Pure timeline operations on ProjectDoc (immutable updates).
-import type { Clip, ClipCrop, ProjectDoc, Track } from './types';
+import type { Clip, ClipCrop, ProjectDoc, VideoTrack } from './types';
 
 export const MIN_CLIP = 0.1; // seconds
 const EPS = 1e-6;
@@ -22,18 +22,27 @@ export function makeClip(sourceStart: number, sourceEnd: number, extra: Partial<
     sourceEnd,
     start: 0,
     volume: 1,
+    speed: 1,
     crop: defaultCrop(),
     origin: 'user',
     ...extra,
   };
 }
 
-export function clipDuration(c: Clip): number {
-  return Math.max(0, c.sourceEnd - c.sourceStart);
+export const MIN_SPEED = 0.25;
+export const MAX_SPEED = 4;
+
+export function clampSpeed(v: number): number {
+  return Number.isFinite(v) && v > 0 ? Math.min(MAX_SPEED, Math.max(MIN_SPEED, v)) : 1;
 }
 
-export function mainTrack(doc: ProjectDoc): Track {
-  const t = doc.tracks.find((tr) => tr.kind === 'video');
+/** Timeline duration of a clip (source length divided by speed). */
+export function clipDuration(c: Clip): number {
+  return Math.max(0, c.sourceEnd - c.sourceStart) / (c.speed || 1);
+}
+
+export function mainTrack(doc: ProjectDoc): VideoTrack {
+  const t = doc.tracks.find((tr): tr is VideoTrack => tr.kind === 'video');
   if (!t) throw new Error('Dự án không có track video chính');
   return t;
 }
@@ -43,23 +52,24 @@ export function mainClips(doc: ProjectDoc): Clip[] {
 }
 
 /** Re-pack magnetic tracks so clip.start values are contiguous. */
-export function packTrack(track: Track): Track {
-  if (!track.magnetic) return track;
+export function packTrack<T extends { kind: string; magnetic?: boolean; clips: unknown[] }>(track: T): T {
+  if (track.kind !== 'video' || !track.magnetic) return track;
+  const vt = track as unknown as VideoTrack;
   let t = 0;
   let changed = false;
-  const clips = track.clips.map((c) => {
+  const clips = vt.clips.map((c) => {
     if (Math.abs(c.start - t) > EPS) changed = true;
     const nc = Math.abs(c.start - t) > EPS ? { ...c, start: t } : c;
     t += clipDuration(c);
     return nc;
   });
-  return changed ? { ...track, clips } : track;
+  return changed ? ({ ...vt, clips } as unknown as T) : track;
 }
 
 export function withMainClips(doc: ProjectDoc, clips: Clip[]): ProjectDoc {
   return {
     ...doc,
-    tracks: doc.tracks.map((tr) => (tr.kind === 'video' && tr === mainTrack(doc) ? packTrack({ ...tr, clips }) : tr)),
+    tracks: doc.tracks.map((tr) => (tr.kind === 'video' && tr === mainTrack(doc) ? packTrack({ ...tr, clips } as VideoTrack) : tr)),
   };
 }
 
@@ -86,7 +96,7 @@ export function locate(doc: ProjectDoc, t: number): Located | null {
     const d = clipDuration(c);
     if (t < acc + d - EPS || i === clips.length - 1) {
       const offset = Math.min(Math.max(0, t - acc), d);
-      return { index: i, clip: c, sourceTime: c.sourceStart + offset, offset };
+      return { index: i, clip: c, sourceTime: Math.min(c.sourceEnd, c.sourceStart + offset * (c.speed || 1)), offset };
     }
     acc += d;
   }
@@ -106,7 +116,7 @@ export function splitAt(doc: ProjectDoc, t: number): { doc: ProjectDoc; newId?: 
   if (!loc) return { doc };
   const { clip, offset, index } = loc;
   if (offset < MIN_CLIP - EPS || clipDuration(clip) - offset < MIN_CLIP - EPS) return { doc };
-  const cut = clip.sourceStart + offset;
+  const cut = clip.sourceStart + offset * (clip.speed || 1);
   const left: Clip = { ...clip, sourceEnd: cut, crop: splitCrop(clip.crop, clip.sourceStart, cut) };
   const right: Clip = {
     ...clip,
@@ -184,6 +194,41 @@ export function updateClip(doc: ProjectDoc, id: string, patch: Partial<Clip>): P
   return withMainClips(
     doc,
     mainClips(doc).map((c) => (c.id === id ? { ...c, ...patch } : c)),
+  );
+}
+
+/** Move a group of clips (kept in their current order) so the group starts at
+ * position `toIndex` among the remaining clips. */
+export function moveClips(doc: ProjectDoc, ids: string[], toIndex: number): ProjectDoc {
+  const set = new Set(ids);
+  const all = mainClips(doc);
+  const moving = all.filter((c) => set.has(c.id));
+  if (!moving.length) return doc;
+  const rest = all.filter((c) => !set.has(c.id));
+  const idx = clamp(Math.round(toIndex), 0, rest.length);
+  const next = [...rest.slice(0, idx), ...moving, ...rest.slice(idx)];
+  if (next.every((c, i) => c === all[i])) return doc;
+  return withMainClips(doc, next);
+}
+
+/** Duplicate the given clips; the copies (in order) go right after the last selected clip. */
+export function duplicateClips(doc: ProjectDoc, ids: string[]): { doc: ProjectDoc; newIds: string[] } {
+  const set = new Set(ids);
+  const all = mainClips(doc);
+  const picked = all.filter((c) => set.has(c.id));
+  if (!picked.length) return { doc, newIds: [] };
+  const lastIdx = Math.max(...picked.map((c) => all.indexOf(c)));
+  const copies = picked.map((c) => ({ ...c, id: uid(), crop: { ...c.crop, keyframes: [...c.crop.keyframes] } }));
+  const next = [...all.slice(0, lastIdx + 1), ...copies, ...all.slice(lastIdx + 1)];
+  return { doc: withMainClips(doc, next), newIds: copies.map((c) => c.id) };
+}
+
+/** Apply a patch (or an updater) to several clips at once. */
+export function updateClips(doc: ProjectDoc, ids: string[], patch: Partial<Clip> | ((c: Clip) => Clip)): ProjectDoc {
+  const set = new Set(ids);
+  return withMainClips(
+    doc,
+    mainClips(doc).map((c) => (set.has(c.id) ? (typeof patch === 'function' ? patch(c) : { ...c, ...patch }) : c)),
   );
 }
 

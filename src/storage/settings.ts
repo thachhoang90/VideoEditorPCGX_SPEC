@@ -6,6 +6,8 @@ import { electron } from '../platform/electron';
 
 export interface Settings {
   geminiModel: string;
+  /** Comma-separated models tried when the main one is overloaded. */
+  geminiFallbackModel: string;
   /** 'vi', 'en', … or 'auto' for automatic language detection. */
   transcribeLanguage: string;
   /** Words per minute under which a video is treated as "no speech". */
@@ -18,6 +20,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   geminiModel: GEMINI.defaultModel,
+  geminiFallbackModel: GEMINI.defaultFallbackModel,
   transcribeLanguage: 'vi',
   noSpeechWpm: 20,
   deepMaxMinutes: 20,
@@ -25,6 +28,13 @@ export const DEFAULT_SETTINGS: Settings = {
 };
 
 const SETTINGS_KEY = 'pcgx.settings';
+
+export function fallbackModels(s: Settings): string[] {
+  return s.geminiFallbackModel
+    .split(/[,;\s]+/)
+    .map((m) => m.trim())
+    .filter(Boolean);
+}
 const KEY_PREFIX = 'pcgx.key.';
 
 export type KeyName = 'elevenlabs' | 'gemini';

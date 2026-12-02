@@ -25,7 +25,7 @@ test.describe('G1: nạp, cắt, undo/redo, xuất, lưu/mở dự án', () => {
     expect(await state<number>(page, 's => s.doc.tracks[0].clips.length')).toBe(3);
     await page.evaluate(() => {
       const ed = (window as any).__pcgx.editor;
-      ed.setState({ selectedClipId: ed.getState().doc.tracks[0].clips[1].id });
+      ed.setState({ selection: { kind: 'video', ids: [ed.getState().doc.tracks[0].clips[1].id] } });
     });
     await page.keyboard.press('Delete');
     expect(await state<number[][]>(page, 's => s.doc.tracks[0].clips.map(c => [c.sourceStart, c.sourceEnd, c.start])')).toEqual([
@@ -39,7 +39,7 @@ test.describe('G1: nạp, cắt, undo/redo, xuất, lưu/mở dự án', () => {
     // keep only [0,5]
     await page.evaluate(() => {
       const ed = (window as any).__pcgx.editor;
-      ed.setState({ selectedClipId: ed.getState().doc.tracks[0].clips[1].id });
+      ed.setState({ selection: { kind: 'video', ids: [ed.getState().doc.tracks[0].clips[1].id] } });
     });
     await page.getByTestId('delete').click();
     await page.getByTestId('open-export').click();

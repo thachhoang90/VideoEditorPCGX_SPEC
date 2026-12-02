@@ -2,16 +2,21 @@
 import { DEFAULT_ASPECT } from '../config/aspects';
 import type {
   AnalysisCache,
+  AudioClip,
   Clip,
   ClipCrop,
   CropKeyframe,
+  ImageClip,
+  MediaAsset,
   ProjectDoc,
   ProjectFile,
+  SubtitleCue,
   Track,
   Transcript,
 } from './types';
 import { PROJECT_SCHEMA_VERSION } from './types';
-import { packTrack, uid } from './timeline';
+import { clampSpeed, packTrack, uid } from './timeline';
+import { DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks } from './tracks';
 
 export function newProject(name = 'Dự án mới'): ProjectDoc {
   return {
@@ -19,11 +24,9 @@ export function newProject(name = 'Dự án mới'): ProjectDoc {
     name,
     source: null,
     aspect: { ...DEFAULT_ASPECT },
-    tracks: [
-      { id: 'v1', kind: 'video', name: 'Video chính', magnetic: true, clips: [] },
-      { id: 'a1', kind: 'audio', name: 'Âm thanh', linkedTrackId: 'v1', clips: [] },
-    ],
-    exportSettings: { resolution: '1080', quality: 'balanced' },
+    tracks: defaultTracks(),
+    assets: [],
+    exportSettings: { resolution: '1080', quality: 'balanced', burnSubtitles: true },
     short: { targetDuration: 30, topic: '', optionCount: 3, noSpeech: false, allowReorder: false, deepAnalysis: false },
     manualShort: {
       targetDuration: 30,
@@ -102,6 +105,7 @@ function parseClip(v: any, i: number, duration: number | undefined): Clip {
     sourceEnd: e,
     start: num(v.start, 'start', 0),
     volume: Math.min(2, Math.max(0, num(v.volume, 'volume', 1))),
+    speed: clampSpeed(num(v.speed, 'speed', 1)),
     crop: parseCrop(v.crop),
     origin: origins.includes(v.origin) ? v.origin : 'user',
     reason: typeof v.reason === 'string' ? v.reason : undefined,
@@ -130,21 +134,45 @@ export function parseProject(text: string): ProjectFile {
   if (tracksIn.length === 0) {
     tracks = base.tracks;
   } else {
-    tracks = tracksIn.map((t: any, ti: number) => ({
-      id: str(t.id) || `t${ti + 1}`,
-      kind: ['video', 'audio', 'subtitle', 'text', 'music'].includes(t.kind) ? t.kind : 'video',
-      name: str(t.name, `Track ${ti + 1}`),
-      magnetic: t.kind === 'video' ? t.magnetic !== false : !!t.magnetic,
-      linkedTrackId: typeof t.linkedTrackId === 'string' ? t.linkedTrackId : undefined,
-      muted: !!t.muted,
-      clips: (Array.isArray(t.clips) ? t.clips : []).map((c: any, ci: number) => parseClip(c, ci, duration)),
-    }));
+    tracks = [];
+    tracksIn.forEach((t: any, ti: number) => {
+      const id = str(t?.id) || `t${ti + 1}`;
+      const list: any[] = Array.isArray(t?.clips) ? t.clips : [];
+      const name = str(t?.name);
+      switch (t?.kind) {
+        case 'video':
+          tracks.push({ id, kind: 'video', name: name || 'Video chính', magnetic: t.magnetic !== false, muted: !!t.muted, clips: list.map((c, ci) => parseClip(c, ci, duration)) });
+          break;
+        case 'audio':
+          tracks.push({ id, kind: 'audio', name: name || 'Âm thanh gốc', linkedTrackId: typeof t.linkedTrackId === 'string' ? t.linkedTrackId : 'v1', muted: !!t.muted, clips: [] });
+          break;
+        case 'music':
+          tracks.push({ id, kind: 'music', name: name || 'Âm thanh thêm', muted: !!t.muted, clips: list.map(parseAudioClip).filter((c): c is AudioClip => !!c) });
+          break;
+        case 'image':
+          tracks.push({ id, kind: 'image', name: name || 'Ảnh', hidden: !!t.hidden, clips: list.map(parseImageClip).filter((c): c is ImageClip => !!c) });
+          break;
+        case 'subtitle':
+          tracks.push({
+            id,
+            kind: 'subtitle',
+            name: name || 'Phụ đề',
+            hidden: !!t.hidden,
+            clips: list.map(parseCue).filter((c): c is SubtitleCue => !!c).sort((a, b) => a.start - b.start),
+            style: { ...DEFAULT_SUBTITLE_STYLE, ...(t.style && typeof t.style === 'object' ? t.style : {}) },
+          });
+          break;
+        default:
+          // unknown / legacy kinds ("text") are ignored
+          break;
+      }
+    });
     if (!tracks.some((t) => t.kind === 'video')) {
       throw new ProjectParseError('File dự án thiếu track video');
     }
-    if (!tracks.some((t) => t.kind === 'audio')) tracks.push(base.tracks[1]);
   }
-  tracks = tracks.map(packTrack);
+  tracks = ensureTracks(tracks).map(packTrack);
+  const assets: MediaAsset[] = (Array.isArray(migrated.assets) ? migrated.assets : []).map(parseAsset).filter((a: MediaAsset | null): a is MediaAsset => !!a);
 
   const src = migrated.source;
   const file: ProjectFile = {
@@ -175,6 +203,7 @@ export function parseProject(text: string): ProjectFile {
       h: Math.max(0.1, num(migrated.aspect?.h, 'aspect.h', base.aspect.h)),
     },
     tracks,
+    assets,
     exportSettings: {
       resolution: ['720', '1080', 'source'].includes(migrated.exportSettings?.resolution)
         ? migrated.exportSettings.resolution
@@ -182,6 +211,7 @@ export function parseProject(text: string): ProjectFile {
       quality: ['light', 'balanced', 'high'].includes(migrated.exportSettings?.quality)
         ? migrated.exportSettings.quality
         : base.exportSettings.quality,
+      burnSubtitles: migrated.exportSettings?.burnSubtitles !== false,
     },
     short: { ...base.short, ...(typeof migrated.short === 'object' ? migrated.short : {}) },
     manualShort: { ...base.manualShort, ...(typeof migrated.manualShort === 'object' ? migrated.manualShort : {}) },
@@ -193,9 +223,71 @@ export function parseProject(text: string): ProjectFile {
   return file;
 }
 
-/** Upgrade older schema versions in place (none yet: v1 is the first). */
-function migrate(raw: any, _version: number): any {
+/**
+ * Upgrade older schema versions. v1 → v2: clips gain `speed` (default 1, filled
+ * by parseClip), new tracks (music, image, subtitle) and `assets` are added
+ * empty by ensureTracks / parseProject.
+ */
+function migrate(raw: any, version: number): any {
+  if (version < 2) return { ...raw, assets: raw.assets ?? [] };
   return raw;
+}
+
+function parseAudioClip(v: any): AudioClip | null {
+  if (!v || typeof v !== 'object' || typeof v.assetId !== 'string') return null;
+  const s = num(v.sourceStart, 'sourceStart', 0);
+  const e = num(v.sourceEnd, 'sourceEnd', 0);
+  if (e - s < 0.05) return null;
+  return {
+    id: str(v.id) || uid('m'),
+    assetId: v.assetId,
+    sourceStart: Math.max(0, s),
+    sourceEnd: e,
+    start: Math.max(0, num(v.start, 'start', 0)),
+    volume: Math.min(2, Math.max(0, num(v.volume, 'volume', 1))),
+    speed: clampSpeed(num(v.speed, 'speed', 1)),
+    fadeIn: Math.max(0, num(v.fadeIn, 'fadeIn', 0)),
+    fadeOut: Math.max(0, num(v.fadeOut, 'fadeOut', 0)),
+  };
+}
+
+function parseImageClip(v: any): ImageClip | null {
+  if (!v || typeof v !== 'object' || typeof v.assetId !== 'string') return null;
+  return {
+    id: str(v.id) || uid('i'),
+    assetId: v.assetId,
+    start: Math.max(0, num(v.start, 'start', 0)),
+    duration: Math.max(0.1, num(v.duration, 'duration', 3)),
+    x: clamp01(num(v.x, 'x', 0.5)),
+    y: clamp01(num(v.y, 'y', 0.5)),
+    w: Math.min(3, Math.max(0.02, num(v.w, 'w', 0.4))),
+    opacity: clamp01(num(v.opacity, 'opacity', 1)),
+  };
+}
+
+function parseCue(v: any): SubtitleCue | null {
+  if (!v || typeof v !== 'object') return null;
+  const start = num(v.start, 'start', NaN);
+  const end = num(v.end, 'end', NaN);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+  return { id: str(v.id) || uid('s'), start: Math.max(0, start), end, text: str(v.text) };
+}
+
+function parseAsset(v: any): MediaAsset | null {
+  if (!v || typeof v !== 'object' || typeof v.id !== 'string' || (v.kind !== 'audio' && v.kind !== 'image')) return null;
+  return {
+    id: v.id,
+    kind: v.kind,
+    name: str(v.name, 'file'),
+    size: num(v.size, 'size', 0),
+    hash1mb: str(v.hash1mb),
+    mime: str(v.mime),
+    duration: typeof v.duration === 'number' ? v.duration : undefined,
+    width: typeof v.width === 'number' ? v.width : undefined,
+    height: typeof v.height === 'number' ? v.height : undefined,
+    path: typeof v.path === 'string' ? v.path : undefined,
+    embed: typeof v.embed === 'string' && v.embed.startsWith('data:image/') ? v.embed : undefined,
+  };
 }
 
 /** Strip caches and file metadata → plain ProjectDoc. */

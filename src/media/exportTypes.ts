@@ -1,4 +1,4 @@
-import type { AspectSetting, Clip, CropKeyframe } from '../core/types';
+import type { AspectSetting, AudioClip, Clip, CropKeyframe, ImageClip, SubtitleCue, SubtitleStyle } from '../core/types';
 import type { SourceRef } from './source';
 
 export interface ExportJob {
@@ -13,7 +13,16 @@ export interface ExportJob {
   fps: number;
   videoBitrate: number;
   audioBitrate: number;
+  /** Original audio of the video clips. */
   includeAudio: boolean;
+  /** Added audio clips with their files. */
+  music: Array<{ clip: AudioClip; source: SourceRef }>;
+  /** Image overlays with decoded bitmaps. */
+  images: Array<{ clip: ImageClip; bitmap: ImageBitmap }>;
+  /** Burned-in subtitles (null = none). */
+  subtitles: { cues: SubtitleCue[]; style: SubtitleStyle } | null;
+  /** Font files for the subtitle font inside the worker. */
+  fonts: Array<{ url: string; weight: string; unicodeRange?: string }>;
 }
 
 export type ExportWorkerIn =

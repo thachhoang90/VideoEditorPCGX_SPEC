@@ -3,6 +3,8 @@
 // for "Phân tích sâu", and one thumbnail per scene for the no-speech branch.
 import {
   AdtsOutputFormat,
+  AudioSample,
+  AudioSampleSource,
   BufferTarget,
   Conversion,
   Mp4OutputFormat,
@@ -14,19 +16,24 @@ import {
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import { u8ToBase64 } from '../core/bytes';
 import { openInput, type SourceRef } from './source';
+import { packPlanar, renderMix } from './audioMix';
+import type { Clip } from '../core/types';
+import { clipDuration } from '../core/timeline';
 
 declare const self: DedicatedWorkerGlobalScope;
 
 export type AiMediaIn =
   | { type: 'audio'; source: SourceRef }
   | { type: 'proxy'; source: SourceRef }
-  | { type: 'sceneThumbs'; source: SourceRef; times: number[] };
+  | { type: 'sceneThumbs'; source: SourceRef; times: number[] }
+  | { type: 'timelineAudio'; source: SourceRef; clips: Clip[] };
 
 export type AiMediaOut =
   | { type: 'progress'; value: number }
   | { type: 'audio'; data: ArrayBuffer; mime: string }
   | { type: 'proxy'; data: ArrayBuffer; mime: string }
   | { type: 'sceneThumbs'; images: string[] }
+  | { type: 'timelineAudio'; data: ArrayBuffer; mime: string; duration: number }
   | { type: 'error'; message: string };
 
 function post(m: AiMediaOut, transfer: Transferable[] = []): void {
@@ -78,6 +85,28 @@ async function handle(m: AiMediaIn): Promise<void> {
       await conv.execute();
       const buf = output.target.buffer!;
       post({ type: 'proxy', data: buf, mime: 'video/mp4' }, [buf]);
+    } else if (m.type === 'timelineAudio') {
+      // Speech of the edited timeline only (cheaper than sending the whole source).
+      const a = await input.getPrimaryAudioTrack();
+      if (!a) throw new Error('Video không có âm thanh');
+      const sr = await a.getSampleRate();
+      await ensureAac(1, sr);
+      const duration = m.clips.reduce((acc, c) => acc + clipDuration(c), 0);
+      const output = new Output({ format: new AdtsOutputFormat(), target: new BufferTarget() });
+      const src = new AudioSampleSource({ codec: 'aac', quality: new Quality({ bitrate: 64_000 }) });
+      output.addAudioTrack(src);
+      await output.start();
+      const clips = m.clips.map((c) => ({ ...c, volume: 1 }));
+      for await (const block of renderMix({ main: m.source, clips, mainMuted: false, music: [], musicMuted: true, outRate: sr, channels: 1, duration })) {
+        const sample = new AudioSample({ data: packPlanar(block.planes), format: 'f32-planar', numberOfChannels: 1, sampleRate: sr, timestamp: block.start });
+        await src.add(sample);
+        sample.close();
+        post({ type: 'progress', value: Math.min(1, block.start / Math.max(0.1, duration)) });
+      }
+      src.close();
+      await output.finalize();
+      const buf = output.target.buffer!;
+      post({ type: 'timelineAudio', data: buf, mime: 'audio/aac', duration }, [buf]);
     } else if (m.type === 'sceneThumbs') {
       const v = await input.getPrimaryVideoTrack();
       if (!v) throw new Error('Không có track video');

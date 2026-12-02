@@ -9,12 +9,12 @@ import { replaceWithSegments } from '../core/timeline';
 import { formatSentences, segmentsToWords, wordsPerMinute, wordsToSentences } from '../core/transcript';
 import type { AiOption, ProjectDoc, SceneInfo, Transcript } from '../core/types';
 import { transcribeElevenLabs } from '../ai/elevenlabs';
-import { blobToBase64, generateJson, uploadGeminiFile, type GeminiPart } from '../ai/gemini';
+import { blobToBase64, generateJson, GeminiOverloadError, uploadGeminiFile, type GeminiPart } from '../ai/gemini';
 import { mockMode, mockOptionsJson, mockTranscript } from '../ai/mock';
 import { OPTIONS_SCHEMA, SYSTEM_EDITOR, TRANSCRIBE_SCHEMA, sceneLine, speechPrompt, transcribePrompt, visualPrompt } from '../ai/prompts';
 import { extractAudio, makeProxy, sceneThumbs } from '../media/aiMediaClient';
 import { engine } from '../media/player';
-import { maskSecrets, useSettings } from '../storage/settings';
+import { fallbackModels, maskSecrets, useSettings } from '../storage/settings';
 import { requestConsent, type ConsentItem } from './consent';
 import { analysisInputs } from './shortActions';
 import { startTask, toast, useEditor } from './store';
@@ -108,7 +108,13 @@ export async function runAiShort(): Promise<void> {
         transcript = mockTranscript(duration, inp.silences);
       } else if (elKey) {
         step(`Đang chép lời bằng ElevenLabs (${formatBytes(audio!.size)})…`, 0.22);
-        transcript = await transcribeElevenLabs(audio!, { key: elKey, language: settings.transcribeLanguage, fileName: 'audio.aac', signal: ac.signal });
+        transcript = await transcribeElevenLabs(audio!, {
+          key: elKey,
+          language: settings.transcribeLanguage,
+          fileName: 'audio.aac',
+          signal: ac.signal,
+          onRetry: (n) => step(`ElevenLabs bận (HTTP ${n.status}): thử lại sau ${Math.round(n.delayMs / 1000)} giây (lần ${n.attempt + 1}/${n.maxAttempts})…`, 0.22),
+        });
       } else {
         step('Đang chép lời bằng Gemini…', 0.22);
         transcript = await transcribeWithGemini(audio!, keys.gemini, settings.geminiModel, settings.transcribeLanguage, ac.signal, (s) => step(s, 0.25));
@@ -173,12 +179,13 @@ export async function runAiShort(): Promise<void> {
         ? mock === 'bad'
           ? '{"options": [ {"title": "thiếu ngoặc"'
           : mockOptionsJson(duration, target, count, scenes)
-        : await generateJson({ key: keys.gemini, model: settings.geminiModel || GEMINI.defaultModel, system: SYSTEM_EDITOR, parts, schema: OPTIONS_SCHEMA, signal: ac.signal });
+        : (await geminiJson({ system: SYSTEM_EDITOR, parts, schema: OPTIONS_SCHEMA, signal: ac.signal, step: (l) => step(l, 0.7), label: 'Gemini đang chọn đoạn' })).text;
       try {
         options = postprocessAll(parseAiResponse(text), ctx);
         if (!options.length) throw new AiJsonError('Không có phương án hợp lệ sau hậu xử lý');
         break;
       } catch (e) {
+        if (e instanceof GeminiOverloadError) throw e;
         if (!(e instanceof AiJsonError) || attempt === 2) {
           throw new AiFlowError(
             `Gemini trả về dữ liệu không dùng được (${(e as Error).message}) sau 2 lần thử. Hãy thử lại sau, đổi model trong Cài đặt, hoặc dùng "Chuyển Short thủ công".`,
@@ -190,7 +197,7 @@ export async function runAiShort(): Promise<void> {
     // ---------- 4. show & load the best option ----------
     options = options.slice(0, count);
     useEditor.getState().commit('Chuyển Short bằng AI', (d) => applyOption({ ...d, aiOptions: options }, options[0]));
-    useEditor.setState({ selectedClipId: null });
+    useEditor.setState({ selection: null });
     engine.pause();
     engine.seek(0);
     const secs = Math.round((performance.now() - t0) / 1000);
@@ -223,12 +230,52 @@ export function loadAiOption(id: string): void {
   const opt = st.doc.aiOptions.find((o) => o.id === id);
   if (!opt) return;
   st.commit(`Nạp phương án AI "${opt.title}"`, (d) => applyOption(d, opt));
-  useEditor.setState({ selectedClipId: null });
+  useEditor.setState({ selection: null });
   engine.pause();
   engine.seek(0);
 }
 
-async function transcribeWithGemini(
+/**
+ * Gemini call with the app's retry policy: overload / rate-limit errors are
+ * retried with backoff (progress shown in the task), then the fallback model
+ * from Settings is used.
+ */
+export async function geminiJson(o: {
+  system: string;
+  parts: GeminiPart[];
+  schema: object;
+  signal: AbortSignal;
+  step: (label: string) => void;
+  label: string;
+  temperature?: number;
+  key?: string;
+  model?: string;
+}): Promise<{ text: string; model: string }> {
+  const { settings, keys } = useSettings.getState();
+  const model = o.model || settings.geminiModel || GEMINI.defaultModel;
+  const r = await generateJson({
+    key: o.key || keys.gemini,
+    model,
+    fallbackModels: fallbackModels(settings),
+    system: o.system,
+    parts: o.parts,
+    schema: o.schema,
+    temperature: o.temperature,
+    signal: o.signal,
+    onRetry: (n) =>
+      o.step(
+        `${n.model ?? 'Gemini'} ${n.status === 429 ? 'đang giới hạn lượt gọi' : n.status ? `đang quá tải (HTTP ${n.status})` : 'lỗi mạng'}: thử lại sau ${Math.round(n.delayMs / 1000)} giây (lần ${n.attempt + 1}/${n.maxAttempts})…`,
+      ),
+    onFallback: (m) => {
+      o.step(`Chuyển sang model dự phòng ${m}…`);
+      toast('warning', `Model ${model} đang quá tải, chuyển sang model dự phòng ${m}.`);
+    },
+  });
+  o.step(`${o.label} (${r.model})…`);
+  return r;
+}
+
+export async function transcribeWithGemini(
   audio: Blob,
   key: string,
   model: string,
@@ -246,7 +293,7 @@ async function transcribeWithGemini(
   }
   onStep('Gemini đang chép lời…');
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const text = await generateJson({ key, model, system: 'Bạn là công cụ chép lời chính xác.', parts: [audioPart, { text: transcribePrompt(language) }], schema: TRANSCRIBE_SCHEMA, temperature: 0, signal });
+    const { text } = await geminiJson({ system: 'Bạn là công cụ chép lời chính xác.', parts: [audioPart, { text: transcribePrompt(language) }], schema: TRANSCRIBE_SCHEMA, temperature: 0, signal, step: onStep, label: 'Gemini đang chép lời', key, model });
     try {
       const j = JSON.parse(text.replace(/^```(?:json)?|```$/g, ''));
       const segs = (Array.isArray(j?.segments) ? j.segments : [])

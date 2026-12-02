@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Film, Upload } from 'lucide-react';
+import { Film, Upload, Music, Image as ImageIcon } from 'lucide-react';
+import { AssetLibrary } from './AssetLibrary';
 import { useEditor } from '../state/store';
 import { importVideo } from '../state/actions';
 import { formatBytes, formatDuration } from '../core/format';
@@ -7,10 +8,30 @@ import { codecLabel } from '../media/source';
 import { ShortPanel } from './ShortPanel';
 import { AiOptionsList } from './AiOptionsList';
 
+type Tab = 'video' | 'audio' | 'image';
+
 export function LeftPanel() {
+  const [tab, setTab] = useState<Tab>('video');
+  const nAudio = useEditor((s) => s.doc.assets.filter((a) => a.kind === 'audio').length);
+  const nImage = useEditor((s) => s.doc.assets.filter((a) => a.kind === 'image').length);
   return (
     <aside className="panel left">
-      <ImportSection />
+      <div className="section">
+        <div className="tabs" role="tablist">
+          <button className={tab === 'video' ? 'on' : ''} onClick={() => setTab('video')} role="tab" data-testid="tab-video">
+            <Film size={14} /> Video
+          </button>
+          <button className={tab === 'audio' ? 'on' : ''} onClick={() => setTab('audio')} role="tab" data-testid="tab-audio">
+            <Music size={14} /> Âm thanh{nAudio ? ` (${nAudio})` : ''}
+          </button>
+          <button className={tab === 'image' ? 'on' : ''} onClick={() => setTab('image')} role="tab" data-testid="tab-image">
+            <ImageIcon size={14} /> Ảnh{nImage ? ` (${nImage})` : ''}
+          </button>
+        </div>
+        {tab === 'video' && <ImportSection />}
+        {tab === 'audio' && <AssetLibrary kind="audio" />}
+        {tab === 'image' && <AssetLibrary kind="image" />}
+      </div>
       <ShortPanel />
       <AiOptionsList />
     </aside>
@@ -46,10 +67,7 @@ function ImportSection() {
   };
 
   return (
-    <div className="section">
-      <h3>
-        <Film size={14} /> Video nguồn
-      </h3>
+    <div>
       <input
         ref={inputRef}
         type="file"

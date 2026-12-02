@@ -1,0 +1,210 @@
+// Runtime side of the media library (audio / image files). The project only
+// keeps metadata (MediaAsset); the bytes come from: the picked File, the
+// IndexedDB cache (same browser), the embedded data URL (small images) or the
+// absolute path (Electron). Missing files can be relinked.
+import { create } from 'zustand';
+import { ALL_FORMATS, AudioSampleSink, BlobSource, Input, UrlSource } from 'mediabunny';
+import { sha256Hex } from '../core/bytes';
+import type { MediaAsset } from '../core/types';
+import { uid } from '../core/timeline';
+import { idbGet, idbSet } from '../storage/idb';
+import { electron } from '../platform/electron';
+import type { SourceRef } from './source';
+
+export interface AssetRuntime {
+  status: 'loading' | 'ready' | 'missing' | 'error';
+  ref?: SourceRef;
+  /** URL usable by <audio>/<img>. */
+  url?: string;
+  /** Waveform peaks 0..255 at PEAK_RATE values per second (audio). */
+  peaks?: Uint8Array;
+  image?: HTMLImageElement;
+  error?: string;
+}
+
+export const PEAK_RATE = 50;
+export const EMBED_MAX_BYTES = 400 * 1024;
+
+export const AUDIO_ACCEPT = 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.weba';
+export const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,image/bmp,image/svg+xml,.png,.jpg,.jpeg,.webp,.gif,.bmp,.svg';
+
+export const useAssets = create<{ map: Record<string, AssetRuntime> }>(() => ({ map: {} }));
+
+function setRuntime(id: string, patch: Partial<AssetRuntime>): void {
+  useAssets.setState((s) => ({ map: { ...s.map, [id]: { ...(s.map[id] ?? { status: 'loading' }), ...patch } } }));
+}
+
+export function assetRuntime(id: string): AssetRuntime | undefined {
+  return useAssets.getState().map[id];
+}
+
+export function isAudioFile(f: File): boolean {
+  return f.type.startsWith('audio/') || /\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|weba)$/i.test(f.name);
+}
+
+export function isImageFile(f: File): boolean {
+  return f.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(f.name);
+}
+
+function cacheKey(a: { size: number; hash1mb: string }): string {
+  return `${a.size}:${a.hash1mb}`;
+}
+
+async function hashFile(f: Blob): Promise<string> {
+  return sha256Hex(new Uint8Array(await f.slice(0, 1024 * 1024).arrayBuffer()));
+}
+
+function inputFor(ref: SourceRef): Input {
+  const source = ref.kind === 'file' ? new BlobSource(ref.file) : new UrlSource(ref.url);
+  return new Input({ formats: ALL_FORMATS, source });
+}
+
+/** Decode the whole audio once: duration + waveform peaks. */
+async function analyseAudio(ref: SourceRef): Promise<{ duration: number; peaks: Uint8Array }> {
+  const input = inputFor(ref);
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track) throw new Error('File không có âm thanh');
+    if (!(await track.canDecode())) throw new Error('Trình duyệt không giải mã được định dạng âm thanh này');
+    const duration = await input.computeDuration();
+    const peaks = new Uint8Array(Math.ceil(duration * PEAK_RATE) + 1);
+    const sink = new AudioSampleSink(track);
+    for await (const s of sink.samples()) {
+      try {
+        const n = s.numberOfFrames;
+        const plane = new Float32Array(n);
+        s.copyTo(plane, { planeIndex: 0, format: 'f32-planar' });
+        const sr = s.sampleRate;
+        for (let i = 0; i < n; i += 4) {
+          const idx = Math.floor((s.timestamp + i / sr) * PEAK_RATE);
+          const v = Math.min(255, Math.round(Math.abs(plane[i]) * 255));
+          if (idx >= 0 && idx < peaks.length && v > peaks[idx]) peaks[idx] = v;
+        }
+      } finally {
+        s.close();
+      }
+    }
+    return { duration, peaks };
+  } finally {
+    input.dispose();
+  }
+}
+
+function loadImage(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Không đọc được ảnh'));
+    img.src = url;
+  });
+}
+
+function blobToDataUrl(b: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(b);
+  });
+}
+
+/** Read a file into a new MediaAsset (and cache its bytes in IndexedDB). */
+export async function importAssetFile(file: File): Promise<MediaAsset> {
+  const kind = isAudioFile(file) ? 'audio' : isImageFile(file) ? 'image' : null;
+  if (!kind) throw new Error(`"${file.name}" không phải file âm thanh hoặc ảnh được hỗ trợ.`);
+  const hash1mb = await hashFile(file);
+  const asset: MediaAsset = { id: uid('a'), kind, name: file.name, size: file.size, hash1mb, mime: file.type || (kind === 'audio' ? 'audio/*' : 'image/*') };
+  const el = electron();
+  if (el) {
+    const p = el.getPathForFile(file);
+    if (p) asset.path = p;
+  }
+  const ref: SourceRef = { kind: 'file', file };
+  const url = URL.createObjectURL(file);
+  setRuntime(asset.id, { status: 'loading', ref, url });
+  try {
+    if (kind === 'audio') {
+      const { duration, peaks } = await analyseAudio(ref);
+      asset.duration = duration;
+      setRuntime(asset.id, { status: 'ready', peaks });
+    } else {
+      const img = await loadImage(url);
+      asset.width = img.naturalWidth || 512;
+      asset.height = img.naturalHeight || 512;
+      if (file.size <= EMBED_MAX_BYTES) asset.embed = await blobToDataUrl(file);
+      setRuntime(asset.id, { status: 'ready', image: img });
+    }
+  } catch (e) {
+    setRuntime(asset.id, { status: 'error', error: (e as Error).message });
+    URL.revokeObjectURL(url);
+    throw e;
+  }
+  await idbSet('assets', cacheKey(asset), { name: file.name, type: file.type, blob: file }).catch(() => {});
+  return asset;
+}
+
+/** Bring back the bytes of assets listed in a (re)opened project. */
+export async function restoreAssets(assets: MediaAsset[]): Promise<void> {
+  for (const a of assets) {
+    const cur = assetRuntime(a.id);
+    if (cur && (cur.status === 'ready' || cur.status === 'loading')) continue;
+    setRuntime(a.id, { status: 'loading' });
+    try {
+      let ref: SourceRef | null = null;
+      let url: string | null = null;
+      const el = electron();
+      if (el && a.path && (await el.statFile(a.path))) {
+        url = await el.registerMedia(a.path);
+        ref = { kind: 'url', url, name: a.name, size: a.size };
+      }
+      if (!ref) {
+        const cached = await idbGet<{ name: string; type: string; blob: Blob }>('assets', cacheKey(a)).catch(() => undefined);
+        if (cached?.blob) {
+          const file = new File([cached.blob], cached.name || a.name, { type: cached.type || a.mime });
+          ref = { kind: 'file', file };
+          url = URL.createObjectURL(file);
+        }
+      }
+      if (!ref && a.embed) {
+        const blob = await (await fetch(a.embed)).blob();
+        const file = new File([blob], a.name, { type: blob.type });
+        ref = { kind: 'file', file };
+        url = URL.createObjectURL(file);
+      }
+      if (!ref || !url) {
+        setRuntime(a.id, { status: 'missing' });
+        continue;
+      }
+      if (a.kind === 'audio') {
+        const { peaks } = await analyseAudio(ref);
+        setRuntime(a.id, { status: 'ready', ref, url, peaks });
+      } else {
+        setRuntime(a.id, { status: 'ready', ref, url, image: await loadImage(url) });
+      }
+    } catch (e) {
+      setRuntime(a.id, { status: 'error', error: (e as Error).message });
+    }
+  }
+}
+
+/** Attach a picked file to a missing asset (checked by size + hash). */
+export async function relinkAsset(a: MediaAsset, file: File): Promise<{ ok: boolean; reason?: string }> {
+  if (file.size !== a.size) return { ok: false, reason: 'dung lượng khác' };
+  if ((await hashFile(file)) !== a.hash1mb) return { ok: false, reason: 'nội dung khác' };
+  const url = URL.createObjectURL(file);
+  const ref: SourceRef = { kind: 'file', file };
+  if (a.kind === 'audio') setRuntime(a.id, { status: 'ready', ref, url, peaks: (await analyseAudio(ref)).peaks });
+  else setRuntime(a.id, { status: 'ready', ref, url, image: await loadImage(url) });
+  await idbSet('assets', cacheKey(a), { name: file.name, type: file.type, blob: file }).catch(() => {});
+  return { ok: true };
+}
+
+export function forgetAsset(id: string): void {
+  const r = assetRuntime(id);
+  if (r?.url?.startsWith('blob:')) URL.revokeObjectURL(r.url);
+  useAssets.setState((s) => {
+    const map = { ...s.map };
+    delete map[id];
+    return { map };
+  });
+}

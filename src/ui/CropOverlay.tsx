@@ -5,7 +5,7 @@ import { useEditor } from '../state/store';
 import { engine } from '../media/player';
 import { setManualKeyframe, setClipCrop } from '../core/cropOps';
 import { baseCropSize } from '../core/crop';
-import { mainClips } from '../core/timeline';
+import { mainClips, updateClips } from '../core/timeline';
 import { FREE_ASPECT_ID } from '../config/aspects';
 
 type DragKind = 'move' | 'corner' | 'w' | 'h';
@@ -40,15 +40,19 @@ export function CropOverlay({ boxW }: { boxW: number; boxH?: number }) {
     const dx = (e.clientX - d.x0) / k;
     const dy = (e.clientY - d.y0) / k;
     const st = useEditor.getState();
+    // Several clips selected (including this one): the change applies to the whole group.
+    const group = st.selection?.kind === 'video' && st.selection.ids.length > 1 && st.selection.ids.includes(d.clipId) ? st.selection.ids : null;
     if (d.kind === 'move') {
-      const cx = (d.rect.x + d.rect.w / 2 + dx) / src.width;
-      const cy = (d.rect.y + d.rect.h / 2 + dy) / src.height;
-      st.liveUpdate((doc) => setManualKeyframe(doc, d.clipId, d.t, cx, cy));
+      const cx = Math.min(1, Math.max(0, (d.rect.x + d.rect.w / 2 + dx) / src.width));
+      const cy = Math.min(1, Math.max(0, (d.rect.y + d.rect.h / 2 + dy) / src.height));
+      if (group) st.liveUpdate((doc) => updateClips(doc, group, (c) => ({ ...c, crop: { ...c.crop, mode: 'manual', keyframes: [{ t: c.sourceStart, x: cx, y: cy }] } })));
+      else st.liveUpdate((doc) => setManualKeyframe(doc, d.clipId, d.t, cx, cy));
     } else if (d.kind === 'corner') {
       const base = baseCropSize(src.width, src.height, aspect.w, aspect.h);
       const newW = Math.max(40, d.rect.w + 2 * dx * d.sign);
       const zoom = Math.min(4, Math.max(1, base.w / newW));
-      st.liveUpdate((doc) => setClipCrop(doc, d.clipId, { zoom }));
+      if (group) st.liveUpdate((doc) => updateClips(doc, group, (c) => ({ ...c, crop: { ...c.crop, zoom } })));
+      else st.liveUpdate((doc) => setClipCrop(doc, d.clipId, { zoom }));
     } else if (d.kind === 'w') {
       const newW = Math.min(src.width, Math.max(40, d.rect.w + 2 * dx * d.sign));
       const ratio = newW / d.rect.h;
@@ -64,7 +68,9 @@ export function CropOverlay({ boxW }: { boxW: number; boxH?: number }) {
     const d = drag.current;
     if (!d) return;
     drag.current = null;
-    const label = d.kind === 'move' ? 'Kéo khung cắt (keyframe thủ công)' : d.kind === 'corner' ? 'Đổi mức zoom' : 'Đổi tỉ lệ tự do';
+    const sel = useEditor.getState().selection;
+    const n = sel?.kind === 'video' && sel.ids.includes(d.clipId) ? sel.ids.length : 1;
+    const label = (d.kind === 'move' ? 'Kéo khung cắt' : d.kind === 'corner' ? 'Đổi mức zoom' : 'Đổi tỉ lệ tự do') + (n > 1 && d.kind !== 'w' && d.kind !== 'h' ? ` (${n} đoạn)` : '');
     useEditor.getState().endGesture(label);
   };
 

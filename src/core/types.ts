@@ -1,7 +1,7 @@
 // Core data model. Everything here is plain JSON-serialisable data.
 // See docs/timeline-schema.md for the on-disk (.timeline.json) description.
 
-export const PROJECT_SCHEMA_VERSION = 1;
+export const PROJECT_SCHEMA_VERSION = 2;
 
 export type AspectPresetId = '9:16' | '3:4' | 'free' | (string & {});
 
@@ -63,24 +63,123 @@ export interface Clip {
   start: number;
   /** Linear gain 0..2 (0–200 %). */
   volume: number;
+  /** Playback speed 0.25..4 (video and its own audio; pitch preserved). */
+  speed: number;
   crop: ClipCrop;
   origin: ClipOrigin;
   /** Why the AI / algorithm picked this clip (shown on hover). */
   reason?: string;
 }
 
-export type TrackKind = 'video' | 'audio' | 'subtitle' | 'text' | 'music';
-
-export interface Track {
+interface TrackBase {
   id: string;
-  kind: TrackKind;
   name: string;
-  /** Main video track: clips are packed back to back (no gaps). */
-  magnetic?: boolean;
-  /** Audio track that mirrors the clips of a video track. */
-  linkedTrackId?: string;
   muted?: boolean;
+  hidden?: boolean;
+}
+
+/** Main video track: clips are packed back to back (no gaps). */
+export interface VideoTrack extends TrackBase {
+  kind: 'video';
+  magnetic?: boolean;
   clips: Clip[];
+}
+
+/** Original audio of the video clips (mirrors the video track; no own clips). */
+export interface LinkedAudioTrack extends TrackBase {
+  kind: 'audio';
+  linkedTrackId?: string;
+  clips: Clip[];
+}
+
+/** Added audio (music, voice-over) from the media library. Free positions. */
+export interface AudioClip {
+  id: string;
+  assetId: string;
+  /** In/out inside the audio file (s). */
+  sourceStart: number;
+  sourceEnd: number;
+  /** Timeline position (s). */
+  start: number;
+  volume: number;
+  speed: number;
+  /** Fade lengths (s). */
+  fadeIn: number;
+  fadeOut: number;
+}
+
+export interface MusicTrack extends TrackBase {
+  kind: 'music';
+  clips: AudioClip[];
+}
+
+/** Image / logo overlay drawn on top of the output frame. */
+export interface ImageClip {
+  id: string;
+  assetId: string;
+  start: number;
+  duration: number;
+  /** Centre in the output frame (0..1). */
+  x: number;
+  y: number;
+  /** Width as a fraction of the output width; height follows the image aspect. */
+  w: number;
+  /** 0..1 */
+  opacity: number;
+}
+
+export interface ImageTrack extends TrackBase {
+  kind: 'image';
+  clips: ImageClip[];
+}
+
+/** Subtitle cue in timeline time. "\n" = line break. */
+export interface SubtitleCue {
+  id: string;
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface SubtitleStyle {
+  /** Font size as a fraction of the output height. */
+  size: number;
+  /** Vertical centre of the text block (0 = top, 1 = bottom). */
+  posY: number;
+  color: string;
+  outline: boolean;
+  /** Semi-transparent box behind the text. */
+  box: boolean;
+  /** Line length used when auto-splitting cues. */
+  maxCharsPerLine: number;
+}
+
+export interface SubtitleTrack extends TrackBase {
+  kind: 'subtitle';
+  clips: SubtitleCue[];
+  style: SubtitleStyle;
+}
+
+export type Track = VideoTrack | LinkedAudioTrack | MusicTrack | ImageTrack | SubtitleTrack;
+export type TrackKind = Track['kind'];
+export type TrackOf<K extends TrackKind> = Extract<Track, { kind: K }>;
+
+/** Imported audio / image file. The bytes stay on the user's machine. */
+export interface MediaAsset {
+  id: string;
+  kind: 'audio' | 'image';
+  name: string;
+  size: number;
+  /** SHA-256 (hex) of the first 1 MiB. */
+  hash1mb: string;
+  mime: string;
+  duration?: number;
+  width?: number;
+  height?: number;
+  /** Absolute path (Electron only). */
+  path?: string;
+  /** Small images are embedded as a data URL so the project is portable. */
+  embed?: string;
 }
 
 export interface Interval {
@@ -199,6 +298,8 @@ export type ExportQuality = 'light' | 'balanced' | 'high';
 export interface ExportSettings {
   resolution: ExportResolution;
   quality: ExportQuality;
+  /** Draw the subtitle track into the picture. */
+  burnSubtitles: boolean;
 }
 
 export interface ShortSettings {
@@ -217,6 +318,7 @@ export interface ProjectDoc {
   source: SourceInfo | null;
   aspect: AspectSetting;
   tracks: Track[];
+  assets: MediaAsset[];
   exportSettings: ExportSettings;
   short: ShortSettings;
   manualShort: ManualShortParams;

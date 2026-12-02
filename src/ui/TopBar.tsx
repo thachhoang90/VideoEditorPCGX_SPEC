@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Download, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
+import { Captions, Download, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
+import { autoSubtitles, subtitlesAvailable } from '../state/subtitleActions';
+import { useSettings } from '../storage/settings';
+import { hideTip, showTip } from './tooltip';
 import { setDialog, useEditor } from '../state/store';
 import { openProjectDialog, saveProject } from '../state/actions';
 import { mainClips } from '../core/timeline';
@@ -26,7 +29,7 @@ export function TopBar() {
     <header className="topbar">
       <div className="brand">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} width={24} height={24} alt="" />
-        <span>{APP_NAME}</span>
+        <span title={`Phiên bản ${__APP_VERSION__}`}>{APP_NAME}</span>
       </div>
       <input
         className="name"
@@ -69,6 +72,7 @@ export function TopBar() {
         <Redo2 size={16} /> Làm lại
       </button>
       <div className="spacer" />
+      <SubtitleButton />
       <button className="btn ghost" onClick={() => setDialog('settings', true)} title="Cài đặt API và tùy chọn">
         <Settings size={16} /> Cài đặt
       </button>
@@ -76,5 +80,20 @@ export function TopBar() {
         <Download size={16} /> Xuất video
       </button>
     </header>
+  );
+}
+
+function SubtitleButton() {
+  const ready = useEditor((s) => s.sourceStatus === 'ready' && mainClips(s.doc).length > 0);
+  const busy = useEditor((s) => s.tasks.some((t) => t.label === 'Tạo phụ đề tự động AI'));
+  useSettings((s) => s.keys);
+  const avail = subtitlesAvailable();
+  const hint = !avail.ok ? avail.reason! : !ready ? 'Nạp video trước.' : 'Gửi âm thanh của phần đã dựng tới ElevenLabs để tạo phụ đề có mốc thời gian, đặt vào làn Phụ đề.';
+  return (
+    <span onMouseMove={(e) => showTip(e, hint)} onMouseLeave={hideTip} onClick={() => !avail.ok && setDialog('settings', true)}>
+      <button className="btn ghost" disabled={!ready || !avail.ok || busy} onClick={() => void autoSubtitles()} data-testid="auto-subtitles" style={!ready || !avail.ok ? { pointerEvents: 'none' } : undefined}>
+        <Captions size={16} /> Tạo phụ đề tự động AI
+      </button>
+    </span>
   );
 }
