@@ -106,3 +106,62 @@
 - Xem trước phát liền qua khoảng trống và đoạn ảnh (chạy theo đồng hồ khi không có video).
 
 **Kiểm thử**: 115 unit test (thêm làn tự do, chèn ảnh, âm thanh lệch + phụ đề, tối ưu lời thoại, đo phong cách), E2E thêm `g8-v236.spec.ts` (7 bài, có kiểm tra file xuất bằng ffprobe/ffmpeg), smoke test Electron thêm luồng AI học phong cách với yt-dlp giả lập.
+
+## 2.3.8 — Cột kéo được, tab AI short video / AI edit Video, cắt chuẩn hơn và morph cut, kịch bản cắt sửa được, áp dụng phong cách đầy đủ
+
+**Thay đổi theo yêu cầu**
+- **Kéo đổi độ rộng hai cột quanh khung xem trước**: kéo đường ranh giữa cột trái / khung xem trước / cột phải; kéo cả ranh giữa khung xem trước và timeline. Bấm đúp vào ranh để về cỡ mặc định. Khung xem trước luôn rộng ít nhất 320 px. App nhớ cỡ cho lần mở sau (lưu trong trình duyệt, không ghi vào dự án).
+- **Tách tab "AI short video" và "AI edit Video"**: tab cũ "Chuyển Short" bị cắt chữ trên cột hẹp. Giờ cột trái có 5 tab (Video, Âm thanh, Ảnh, AI short video, AI edit Video), các tab tự xuống hàng khi cột hẹp, không cắt chữ. "AI short video" chứa Chuyển Short bằng AI / thủ công; "AI edit Video" chứa Tối ưu video có thoại.
+- **AI edit Video — cắt chuẩn hơn**:
+  - Điểm cắt được dời vào **chỗ âm thanh lặng nhất** gần đó (app đo mức âm 100 lần/giây ngay trên máy). Mốc từ của bản chép lời không bao giờ chính xác tuyệt đối: trước đây cắt có thể lẹm đầu/cuối từ hoặc để sót hơi thở.
+  - Khoảng lặng cắt bỏ không còn "ăn" vào phần đầu từ khi bản chép lời ghi mốc từ trễ hơn thực tế.
+  - Không cắt khoảng lặng ngắn hơn 0,3 giây (đổi được): cắt 0,2 giây chỉ thêm một chỗ giật mà không gọn hơn bao nhiêu. Mảnh không có lời ngắn hơn 0,35 giây kẹp giữa hai chỗ cắt thì bỏ luôn (trước đây những mảnh này nhấp nháy trên màn hình).
+  - Gemini tìm thêm **lời hậu trường**: trao đổi kịch bản với người quay, đọc câu hỏi, "cắt", "làm lại", đếm "3-2-1". Gemini cũng ghi **chủ đề** và **tiêu đề từng phần** cho bản tóm tắt.
+  - **Phụ đề được tạo lại** từ lời còn lại sau cắt, không còn mảnh phụ đề vụn hay chữ "à, ừ". Có tùy chọn tắt.
+- **AI edit Video — làm mượt điểm cắt (jump cut)**: ô chọn "Làm mượt điểm cắt", mặc định **Morph cut**:
+  - **Morph cut – nội suy chuyển động**: app đo luồng chuyển động (optical flow, so khớp khối nhiều tầng có tinh chỉnh dưới điểm ảnh) giữa khung cuối của đoạn trước và khung đầu của đoạn sau. Trong ~0,24 giây đầu đoạn sau, hai khung được uốn (warp) về phía nhau bằng WebGL rồi hòa trộn, nên đầu và vai người nói trượt về vị trí mới thay vì nhảy. Nếu hai khung khác cảnh hẳn thì tự chuyển sang hòa trộn.
+  - **Hòa trộn nhanh** (cross-dissolve).
+  - **Đổi cỡ khung xen kẽ**: các đoạn xen kẽ được phóng to 112 % rồi về 100 %, kiểu "zoom cut".
+  - Nút "Áp dụng cho N điểm cắt" đổi kiểu làm mượt cho mọi điểm cắt đang có. Chuyển cảnh nằm trong đầu đoạn sau nên không đổi thời lượng hay làm lệch tiếng. Xem trước và file xuất vẽ giống nhau.
+- **Nút "Tóm tắt kịch bản cắt"**: mở cửa sổ kịch bản dạng văn bản, giống file mẫu tomtat1.txt. Có chủ đề, các đoạn giữ lại kèm mốc nguồn `[ĐOẠN n – tiêu đề | Nguồn: mm:ss.ss - mm:ss.ss]`, các chỗ cắt nhỏ `- Cắt …`, khối cắt bỏ `[CẮT BỎ | Nguồn: … | lý do]` kèm lời bị bỏ, và lời nói theo từng câu. Bấm **Sửa nội dung** để sửa, rồi **Cập nhật**. App hỏi "Bạn có muốn áp dụng cập nhật vào video đang dựng không?"; chọn đồng ý thì app cắt lại cảnh và tạo lại phụ đề. Các cách sửa:
+  - xóa dòng lời (hoặc vài từ) để cắt câu hoặc từ đó;
+  - sửa mốc "Nguồn" để nới hoặc thu một đoạn;
+  - xóa dòng "- Cắt" để giữ lại chỗ đó;
+  - đổi `[CẮT BỎ` thành `[GIỮ` để lấy lại cả khối;
+  - sửa chữ mà không xóa thì chỉ sửa phụ đề (bản chép lời cũng được sửa theo).
+  - Cửa sổ còn có nút Sao chép và Tải `.txt`.
+- **Nút "Phụ đề sau cắt"**: toàn bộ phụ đề của bản cắt dạng SRT, giống file mẫu phu_de_C0487.srt. Sửa rồi Cập nhật, app hỏi như trên:
+  - xóa cả khối thì câu đó bị cắt khỏi video;
+  - xóa vài từ trong khối thì các từ đó bị cắt (khi có bản chép lời);
+  - sửa chữ hoặc thời gian chỉ đổi phụ đề.
+  - Có Tải `.srt`.
+- **AI học phong cách — tải YouTube**: sửa các nguyên nhân làm tải lỗi trên Windows:
+  - yt-dlp được yêu cầu ghi UTF-8, và app tìm file bằng cách đọc thư mục tạm. Trước đây tên người dùng hoặc tiêu đề tiếng Việt làm hỏng đường dẫn mà yt-dlp in ra.
+  - YouTube nay cần trình chạy JavaScript: chính Electron của app chạy ở chế độ Node.js để làm trình chạy cho yt-dlp (`--js-runtimes node:…`).
+  - Khi YouTube không còn bản một file có cả hình và tiếng, app tải hình và tiếng thành hai file rồi phân tích riêng, không cần ffmpeg.
+  - yt-dlp cũ được tự cập nhật một lần rồi tải lại.
+  - Lỗi hiện lý do bằng tiếng Việt (ví dụ YouTube yêu cầu xác minh "không phải robot", video riêng tư, giới hạn tuổi, HTTP 403, mất mạng, phần mềm diệt virus chặn), kèm "Chi tiết lỗi" (nhật ký yt-dlp, có nút sao chép) và nút **Cập nhật yt-dlp rồi thử lại**.
+  - Trước khi lưu, file yt-dlp tải về được kiểm tra để chắc là chương trình, không phải trang web do mạng trả về.
+- **AI học phong cách — áp dụng đầy đủ vào video đang dựng**: khối mới "Áp dụng phong cách vào video đang dựng" có ô chọn từng mục, mỗi mục ghi rõ sẽ làm gì hoặc vì sao không làm được:
+  - **Nhịp cắt**: đoạn dài được chia ở chỗ ngắt lời gần độ dài cảnh của video mẫu, các phần xen kẽ đổi khung 100 % ↔ 112 %, không cắt mất lời.
+  - **Zoom vào/ra** theo số lần mỗi phút của video mẫu (zoom giật hoặc zoom chậm).
+  - **Chuyển cảnh**: kiểu chính của video mẫu, đặt ở cùng tỷ lệ điểm cắt.
+  - **Rung nhẹ**.
+  - **Kiểu phụ đề**.
+  - **B-roll**: chèn ảnh trong thư viện thành ảnh phủ toàn khung theo nhịp B-roll của video mẫu.
+  - **Nhạc nền**: file nhạc trong thư viện ở mức âm lượng của video mẫu, mờ dần ở đầu và cuối.
+  - Áp dụng lại sẽ thay phần đã thêm lần trước; cả lần áp dụng Hoàn tác được bằng một lần Ctrl+Z.
+- **AI học phong cách — sửa "Áp dụng kiểu phụ đề"**:
+  - Cỡ chữ đo trên khung ngang của video mẫu nay được quy đổi theo cạnh ngắn. Bản 2.3.6 đem 8 % chiều cao khung ngang áp nguyên cho chiều cao khung dọc nên chữ to gấp đôi và chiếm 6 dòng.
+  - Dùng màu nền sau chữ đọc từ video mẫu (ví dụ nền vàng) và kiểm tra độ tương phản: không còn chữ đen trên nền xám tối.
+  - Chữ tối không có nền thì tự thêm viền sáng.
+  - Số chữ mỗi dòng và số dòng mỗi lần hiện được áp dụng: các dòng phụ đề hiện có được chia lại theo đúng mốc từ khi có bản chép lời.
+- **AI học phong cách — đo thêm kiểu chuyển cảnh**: quanh mỗi điểm cắt, app lấy 15 khung mỗi giây để nhận ra cắt thẳng, hòa trộn, mờ qua đen, lóe sáng, làm mờ, zoom, lướt nhanh; zoom tách phóng vào / thu ra. Bảng tóm tắt có thêm hàng "Chuyển cảnh". Công thức `.style.json` lên version 2; công thức cũ vẫn mở được.
+
+**Khác**
+- Cột Thuộc tính → tab Video có thêm nhóm **Chuyển cảnh & hiệu ứng**: kiểu chuyển cảnh vào đoạn (morph, hòa trộn, mờ qua đen, lóe sáng, làm mờ, zoom, lướt) và độ dài; zoom đầu → cuối đoạn (nút Zoom chậm vào / ra, Zoom giật 112 %); rung nhẹ. Timeline đánh dấu đoạn có chuyển cảnh (dải màu ở mép trái) và có hiệu ứng (⤢).
+- Phụ đề có thêm màu nền, độ đậm nền, màu viền, viết hoa, số chữ mỗi dòng, số dòng mỗi lần hiện (dùng khi áp dụng phong cách).
+- Schema dự án lên **version 4** (`transitionIn`, `fx`, các trường kiểu phụ đề mới, lý do cắt `offscript` / `manual`, chủ đề và tiêu đề phần trong nhật ký tối ưu). Bản ≤ 2.3.6 sẽ báo cần cập nhật khi mở file 2.3.8.
+- Hướng dẫn sử dụng (nút "i") có trang mới "AI edit Video" và "AI short video"; trang AI học phong cách cập nhật.
+
+**Kiểm thử**: unit test thêm optical flow / morph, tinh chỉnh điểm cắt theo âm thanh, kịch bản cắt (tạo, đọc lại, sửa), SRT sửa tay, làm mượt điểm cắt, nhận diện chuyển cảnh, quy đổi kiểu phụ đề, áp dụng phong cách, đọc lỗi yt-dlp, schema v4. E2E thêm `g9-v238.spec.ts`: kéo cột và tab xuống hàng, morph WebGL trong Chromium, làm mượt ở xem trước và file xuất, sửa kịch bản cắt / phụ đề rồi áp dụng, áp dụng phong cách đầy đủ. Smoke test Electron thêm: yt-dlp nhận trình chạy Node của app, UTF-8, tải hình và tiếng riêng, lỗi "không phải robot" có giải thích.

@@ -1,11 +1,11 @@
-# Schema file dự án `.timeline.json` (version 3)
+# Schema file dự án `.timeline.json` (version 4)
 
 Tài liệu này mô tả đầy đủ file dự án của Video Editor PCGX - thsky, để có thể nhờ AI (hoặc tự viết tay) tạo/sửa file rồi mở vào app sửa tiếp.
 
 Nguyên tắc chung:
 
 - File là JSON UTF-8. Mọi thời gian tính bằng **giây** (số thực). Tọa độ khung cắt **chuẩn hóa 0..1** theo khung hình gốc.
-- Trường `version` nên có; app hiện ghi `3` và đọc được `1`, `2` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản ≤ 2.2.5 không mở được file 2.3.6).
+- Trường `version` nên có; app hiện ghi `4` và đọc được `1`, `2`, `3` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4 chỉ thêm trường không bắt buộc). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản ≤ 2.3.6 không mở được file 2.3.8).
 - Trường không bắt buộc có thể bỏ; app tự điền mặc định khi mở. Trường lạ bị bỏ qua.
 - **Không bao giờ** chứa API key.
 - Khi mở trên bản web, app yêu cầu chọn lại video nguồn và kiểm tra khớp bằng `source.name` + `source.size` + `source.hash1mb`. Bản Electron dùng `source.path` để tự mở.
@@ -15,7 +15,7 @@ Nguyên tắc chung:
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `app` | `"video-editor-pcgx"` | không | Dấu nhận diện file |
-| `version` | số nguyên | nên có | Phiên bản schema, hiện là `3` |
+| `version` | số nguyên | nên có | Phiên bản schema, hiện là `4` |
 | `name` | chuỗi | không | Tên dự án (dùng cho tên file xuất) |
 | `savedAt` | chuỗi ISO 8601 | không | Thời điểm lưu |
 | `source` | object \| null | không | Thông tin video nguồn (xem dưới) |
@@ -81,6 +81,8 @@ Nguyên tắc chung:
 | `flipH` | boolean | không | *(2.3.6)* Lật ngang hình |
 | `adjust` | object | không | *(2.3.6)* `{ "brightness": 1, "contrast": 1, "saturation": 1 }` (0..2, 1 = giữ nguyên) |
 | `groupId` | chuỗi | không | *(2.3.6)* Mục cùng `groupId` (ở mọi track) là một nhóm: chọn, kéo, xóa cùng nhau. Đoạn âm thanh thêm, ảnh, dòng phụ đề cũng có trường này |
+| `transitionIn` | object | không | *(2.3.8)* Chuyển cảnh từ đoạn trước vào đoạn này (chỉ khi hai đoạn liền nhau trên timeline): `{ "kind": "morph" \| "dissolve" \| "fade" \| "flash" \| "blur" \| "zoom" \| "whip", "dur": 0.24, "auto": "cut" \| "style" }`. Vẽ trong `dur` giây đầu của đoạn (không đổi thời lượng). `morph` = morph cut (đo chuyển động giữa hai khung, uốn và hòa trộn); `fade` / `flash` = qua đen / qua trắng; `zoom` = phóng từ 115 % về 100 %; `whip` = lướt ngang. `auto` đánh dấu chuyển cảnh do "Làm mượt điểm cắt" (`cut`) hoặc "Áp dụng phong cách" (`style`) đặt, sẽ bị thay khi chạy lại |
+| `fx` | object | không | *(2.3.8)* Zoom / rung của đoạn: `{ "zoomFrom": 1, "zoomTo": 1.15, "shake": 0.6, "auto": "cut" \| "style" }`. `zoomFrom` / `zoomTo` 1..2 là độ phóng thêm ở đầu / cuối đoạn (bằng nhau = zoom đứng yên, ví dụ zoom giật 1.12); `shake` là biên độ rung theo % bề ngang khung (0..5) |
 
 Thứ tự phát = thứ tự thời gian (`start`). Có thể dùng một đoạn nguồn nhiều lần hoặc đảo thứ tự. Chỗ trống giữa các đoạn (khi `magnetic: false`) xuất ra màn đen; ảnh, phụ đề, âm thanh thêm vẫn hiện.
 
@@ -120,7 +122,7 @@ Khi "thay âm thanh gốc", app đặt `muted: true` cho track `audio` và thêm
 
 Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (giống file .srt xuất ra), `\n` là xuống dòng. Từ 2.2.5, khi đoạn video bị tách, xóa, cắt mép, đổi thứ tự, nhân bản hoặc đổi tốc độ trong app, app tự tính lại `start`/`end` để dòng phụ đề đi theo lời nói (quy đổi qua thời gian video gốc); file vẫn lưu thời gian timeline.
 
-`style`: `{ "size": 0.05, "posY": 0.78, "color": "#ffffff", "outline": true, "box": false, "maxCharsPerLine": 32 }` — `size` là cỡ chữ theo tỉ lệ chiều cao khung, `posY` là vị trí dọc của khối chữ (0 = trên, 1 = dưới), `maxCharsPerLine` dùng khi tạo phụ đề tự động.
+`style`: `{ "size": 0.05, "posY": 0.78, "color": "#ffffff", "outline": true, "box": false, "maxCharsPerLine": 32 }` — `size` là cỡ chữ theo tỉ lệ chiều cao khung, `posY` là vị trí dọc của khối chữ (0 = trên, 1 = dưới), `maxCharsPerLine` dùng khi tạo phụ đề tự động. *(2.3.8, không bắt buộc)* `boxColor` (`#RRGGBB`, màu nền sau chữ, mặc định đen), `boxOpacity` (0..1, mặc định 0.55), `outlineColor` (`#RRGGBB`, mặc định đen), `uppercase` (viết hoa), `wordsPerLine` (số chữ mỗi dòng khi chia phụ đề, thay cho `maxCharsPerLine`), `maxLines` (số dòng mỗi lần hiện, mặc định 2).
 
 ### `assets[]` (thư viện)
 
@@ -142,11 +144,11 @@ File âm thanh không nhúng vào dự án. Bản web tự lấy lại từ bộ
 
 ### `short`
 
-`{ "targetDuration": 30, "topic": "", "optionCount": 3, "noSpeech": false, "allowReorder": false, "deepAnalysis": false, "cleanup": { "silence": true, "fillers": true, "repeats": true, "retakes": true, "maxPause": 0.6, "pad": 0.15 } }` — `cleanup` *(2.3.6, không bắt buộc)*: tùy chọn "Tối ưu video có thoại".
+`{ "targetDuration": 30, "topic": "", "optionCount": 3, "noSpeech": false, "allowReorder": false, "deepAnalysis": false, "cleanup": { "silence": true, "fillers": true, "repeats": true, "retakes": true, "maxPause": 0.6, "pad": 0.15 } }` — `cleanup` *(2.3.6, không bắt buộc)*: tùy chọn "Tối ưu video có thoại". *(2.3.8)* thêm `offscript` (cắt lời hậu trường), `minCut` (không cắt khoảng lặng ngắn hơn, giây, mặc định 0.3), `minKeep` (mảnh không lời ngắn hơn giữa hai chỗ cắt thì cắt luôn, mặc định 0.35), `smooth` (`"morph"` \| `"dissolve"` \| `"zoom-alt"` \| `"none"`), `smoothDur` (giây, mặc định 0.24), `regenSubs` (tạo lại phụ đề theo lời sau cắt, mặc định true).
 
 ### `cleanupLog` *(2.3.6, không bắt buộc)*
 
-Nhật ký lần "Tối ưu video có thoại" gần nhất: `{ "at": "ISO time", "source": "ElevenLabs Scribe v2 + Gemini", "removed": 41.2, "cuts": [{ "start", "end", "reason": "silence" | "filler" | "repeat" | "retake" | "stumble", "text", "by": "local" | "gemini" }] }` — mốc theo thời gian video gốc.
+Nhật ký lần "Tối ưu video có thoại" gần nhất: `{ "at": "ISO time", "source": "ElevenLabs Scribe v2 + Gemini", "removed": 41.2, "cuts": [{ "start", "end", "reason": "silence" | "filler" | "repeat" | "retake" | "stumble", "text", "by": "local" | "gemini" }] }` — mốc theo thời gian video gốc. *(2.3.8)* `reason` thêm `"offscript"` (lời hậu trường) và `"manual"` (cắt theo kịch bản / phụ đề sửa tay, `by: "user"`); thêm `topic` (chủ đề), `sections` (`[{ "start", "title" }]`, tiêu đề từng phần do Gemini đặt, dùng cho "Tóm tắt kịch bản cắt") và `smooth` (`{ "kind", "dur" }`, cách làm mượt đã dùng).
 
 ### `manualShort`
 

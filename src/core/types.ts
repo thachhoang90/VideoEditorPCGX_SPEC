@@ -1,7 +1,7 @@
 // Core data model. Everything here is plain JSON-serialisable data.
 // See docs/timeline-schema.md for the on-disk (.timeline.json) description.
 
-export const PROJECT_SCHEMA_VERSION = 3;
+export const PROJECT_SCHEMA_VERSION = 4;
 
 export type AspectPresetId = '9:16' | '3:4' | 'free' | (string & {});
 
@@ -58,6 +58,39 @@ export interface ClipAdjust {
   saturation: number;
 }
 
+/**
+ * Transition into a main-track clip from the clip before it (2.3.8). Drawn
+ * over the first `dur` seconds of the clip, from the last frame of the
+ * previous clip, so the timeline length never changes.
+ * - morph: "morph cut" — motion between the two frames is estimated (optical
+ *   flow) and both are warped towards each other while blending; hides jump
+ *   cuts of a talking head.
+ * - dissolve: plain cross-fade. fade / flash: dip to black / white.
+ * - blur: the old frame blurs out, the new one comes into focus.
+ * - zoom: the new clip punches in from 115 % to 100 %.
+ * - whip: fast slide with motion blur.
+ */
+export type TransitionKind = 'morph' | 'dissolve' | 'fade' | 'flash' | 'blur' | 'zoom' | 'whip';
+
+export interface ClipTransition {
+  kind: TransitionKind;
+  /** Seconds (0.05..2). */
+  dur: number;
+  /** Set by "Làm mượt điểm cắt" ('cut') or "Áp dụng phong cách" ('style'); replaced when those run again. */
+  auto?: 'cut' | 'style';
+}
+
+/** Picture motion of a main-track clip (2.3.8): extra zoom over its length and a light shake. */
+export interface ClipMotionFx {
+  /** Extra magnification at the clip start / end (1 = none, 1.15 = 115 %). Equal values = static zoom. */
+  zoomFrom: number;
+  zoomTo: number;
+  /** Shake amplitude in % of the output width (0 = none). */
+  shake?: number;
+  /** Set by "Làm mượt điểm cắt" ('cut') or "Áp dụng phong cách" ('style'). */
+  auto?: 'cut' | 'style';
+}
+
 export interface Clip {
   id: string;
   /**
@@ -91,6 +124,10 @@ export interface Clip {
   adjust?: ClipAdjust;
   /** Items with the same group id are selected, moved and deleted together (Ctrl+G). */
   groupId?: string;
+  /** Transition from the previous clip (2.3.8). */
+  transitionIn?: ClipTransition;
+  /** Zoom / shake over the clip (2.3.8). */
+  fx?: ClipMotionFx;
 }
 
 interface TrackBase {
@@ -182,6 +219,18 @@ export interface SubtitleStyle {
   box: boolean;
   /** Line length used when auto-splitting cues. */
   maxCharsPerLine: number;
+  /** 2.3.8: colour of the box behind the text (default semi-transparent black). */
+  boxColor?: string;
+  /** 2.3.8: box opacity 0..1 (default 0.55). */
+  boxOpacity?: number;
+  /** 2.3.8: outline colour (default black). */
+  outlineColor?: string;
+  /** 2.3.8: show the text in capitals. */
+  uppercase?: boolean;
+  /** 2.3.8: lines per cue when cues are (re)built from words (default 2). */
+  maxLines?: number;
+  /** 2.3.8: words per line when cues are (re)built (overrides maxCharsPerLine when set). */
+  wordsPerLine?: number;
 }
 
 export interface SubtitleTrack extends TrackBase {
@@ -341,8 +390,31 @@ export interface ShortSettings {
   allowReorder: boolean;
   deepAnalysis: boolean;
   /** "Tối ưu video có thoại" options (2.3.6); missing fields use the defaults. */
-  cleanup?: Partial<{ silence: boolean; fillers: boolean; repeats: boolean; retakes: boolean; maxPause: number; pad: number }>;
+  cleanup?: Partial<{
+    silence: boolean;
+    fillers: boolean;
+    repeats: boolean;
+    retakes: boolean;
+    /** 2.3.8: off-script talk (behind the scenes, script discussion, "cắt", counting in). */
+    offscript: boolean;
+    maxPause: number;
+    pad: number;
+    /** 2.3.8: silences shorter than this are not cut (s). */
+    minCut: number;
+    /** 2.3.8: speech-free slivers shorter than this between two cuts are cut too (s). */
+    minKeep: number;
+    /** 2.3.8: how jump cuts are smoothed. */
+    smooth: SmoothKind;
+    smoothDur: number;
+    /** 2.3.8: rebuild the subtitles from the words that remain. */
+    regenSubs: boolean;
+  }>;
 }
+
+/** How "AI edit Video" hides jump cuts (2.3.8). zoom-alt = alternate 100 % / 112 % framing. */
+export type SmoothKind = 'morph' | 'dissolve' | 'zoom-alt' | 'none';
+
+export type CleanupReason = 'silence' | 'filler' | 'repeat' | 'retake' | 'stumble' | 'offscript' | 'manual';
 
 /** Result of "Tối ưu video có thoại" (shown under the button, saved with the project). */
 export interface CleanupLog {
@@ -350,7 +422,13 @@ export interface CleanupLog {
   /** Where the transcript / suggestions came from. */
   source: string;
   removed: number;
-  cuts: Array<{ start: number; end: number; reason: 'silence' | 'filler' | 'repeat' | 'retake' | 'stumble'; text?: string; by?: 'local' | 'gemini' }>;
+  /** Source time. */
+  cuts: Array<{ start: number; end: number; reason: CleanupReason; text?: string; by?: 'local' | 'gemini' | 'user' }>;
+  /** 2.3.8: topic of the talk and section titles (Gemini), source time. */
+  topic?: string;
+  sections?: Array<{ start: number; title: string }>;
+  /** 2.3.8: smoothing used at the cuts. */
+  smooth?: { kind: SmoothKind; dur: number };
 }
 
 export interface ProjectDoc {

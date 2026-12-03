@@ -1,18 +1,37 @@
-// "Tối ưu video có thoại bằng AI" (2.3.6): ElevenLabs transcribes the audio
-// (word timings), Gemini reads the transcript and points out retakes / stumbles
-// / fillers, local rules add long silences, fillers and word repeats, then the
-// ranges are cut from the main track and a log is kept for the editor.
+// "Tối ưu video có thoại bằng AI" (2.3.6) / tab "AI edit Video" (2.3.8):
+// ElevenLabs transcribes the audio (word timings), Gemini reads the transcript
+// and points out retakes / stumbles / fillers / off-script talk, local rules
+// add long silences, fillers and word repeats; 2.3.8 then moves every cut edge
+// to the quietest point of the audio, drops useless tiny cuts, smooths the
+// jump cuts (morph cut by default) and rebuilds the subtitles from the words
+// that remain. The cut script / subtitles windows (cutEditActions.ts) read the
+// edit back from the timeline itself.
 import { CLEANUP_SCHEMA, SYSTEM_CLEANUP, cleanupPrompt } from '../ai/prompts';
 import { transcribeElevenLabs } from '../ai/elevenlabs';
 import { mockMode, mockSpeechTranscript } from '../ai/mock';
-import { applyCuts, DEFAULT_CLEANUP, detectCuts, mergeCuts, REASON_LABEL, snapToWords, type CleanupCut, type CleanupOptions, type CutReason } from '../core/speechCleanup';
+import {
+  applyCuts,
+  DEFAULT_CLEANUP,
+  detectCuts,
+  jumpCutCount,
+  mergeCuts,
+  REASON_LABEL,
+  refineCuts,
+  smoothJumpCuts,
+  snapToWords,
+  type CleanupCut,
+  type CleanupOptions,
+  type CutReason,
+  type EnergyEnvelope,
+} from '../core/speechCleanup';
 import { formatBytes } from '../core/format';
-import { mapWordsToTimeline, wordsToCues } from '../core/subtitles';
-import { isImageClip, mainClips } from '../core/timeline';
+import { mapWordsToTimeline, segmentOptionsFor, wordsToCues } from '../core/subtitles';
+import { isImageClip, mainClips, withMainClips } from '../core/timeline';
 import { items, setCues, subtitleStyle } from '../core/tracks';
 import { formatSentences, wordsToSentences } from '../core/transcript';
-import type { ProjectDoc, Transcript } from '../core/types';
+import type { CleanupLog, Clip, ProjectDoc, SmoothKind, Transcript, TranscriptWord } from '../core/types';
 import { extractAudio } from '../media/aiMediaClient';
+import { computeEnergy, energyFromAnalysis } from '../media/energyClient';
 import { engine } from '../media/player';
 import { maskSecrets, useSettings } from '../storage/settings';
 import { geminiJson, transcribeWithGemini } from './aiActions';
@@ -26,6 +45,33 @@ let running = false;
 
 export function cleanupOptions(doc: ProjectDoc): CleanupOptions {
   return { ...DEFAULT_CLEANUP, ...(doc.short.cleanup ?? {}) };
+}
+
+interface BuildOptions {
+  smooth: SmoothKind;
+  smoothDur: number;
+  regenSubs: boolean;
+  log: Omit<CleanupLog, 'removed' | 'cuts' | 'smooth'>;
+}
+
+/**
+ * The edited project for a cut list: start from `base` (the main-track clips
+ * before any cut), remove the cuts, smooth the jump cuts, rebuild the
+ * subtitles from the words that remain (or let the old ones follow).
+ */
+export function buildCleanup(d: ProjectDoc, base: Clip[], cuts: CleanupCut[], words: TranscriptWord[], o: BuildOptions): { doc: ProjectDoc; removed: number; madeSubs: number } {
+  const start = withMainClips(d, base.map((c) => ({ ...c })));
+  const r = applyCuts(start, cuts);
+  let nd = withMainClips(r.doc, smoothJumpCuts(mainClips(r.doc), o.smooth, o.smoothDur));
+  let madeSubs = 0;
+  if (o.regenSubs || !items(d, 'subtitle').length) {
+    const style = subtitleStyle(d);
+    const cues = wordsToCues(mapWordsToTimeline(words, mainClips(nd)), segmentOptionsFor(style));
+    madeSubs = cues.length;
+    nd = setCues(nd, cues);
+  }
+  nd = { ...nd, cleanupLog: { ...o.log, removed: r.removed, cuts, smooth: { kind: o.smooth, dur: o.smoothDur } } };
+  return { doc: nd, removed: r.removed, madeSubs };
 }
 
 export async function runSpeechCleanup(): Promise<void> {
@@ -55,7 +101,7 @@ export async function runSpeechCleanup(): Promise<void> {
   const choice = await askChoice({
     title: 'Tối ưu video có thoại bằng AI',
     message:
-      'App sẽ chép lời bằng ElevenLabs, nhờ Gemini đọc bản chép lời, rồi tự cắt: khoảng lặng dài, tiếng đệm (à, ừ, ừm, ờ), lặp từ, nói vấp, và các câu nói lại (giữ lần nói sau cùng).',
+      'App sẽ chép lời bằng ElevenLabs, nhờ Gemini đọc bản chép lời, rồi tự cắt: khoảng lặng dài, tiếng đệm (à, ừ, ừm, ờ), lặp từ, nói vấp, câu nói lại (giữ lần nói sau cùng) và lời hậu trường. Điểm cắt được đặt vào chỗ lặng nhất của âm thanh, các điểm cắt được làm mượt theo tùy chọn.',
     detail: 'Danh sách các đoạn đã cắt hiện trong bảng nhật ký ngay dưới nút. Có thể Hoàn tác (Ctrl+Z).',
     options: [
       { id: 'cancel', label: 'Hủy, quay lại' },
@@ -73,7 +119,7 @@ export async function runSpeechCleanup(): Promise<void> {
   const duration = src.duration;
   const consent: ConsentItem[] = [];
   if (!reuse) consent.push({ provider: useEl ? 'elevenlabs' : 'google', what: 'Âm thanh của video (AAC mono ~64 kbps) để chép lời', bytes: Math.round((duration * 64_000) / 8) });
-  if (useGemini) consent.push({ provider: 'google', what: 'Bản chép lời dạng văn bản (mốc thời gian) để tìm đoạn nói lại, nói vấp', bytes: Math.round(duration * 18) });
+  if (useGemini) consent.push({ provider: 'google', what: 'Bản chép lời dạng văn bản (mốc thời gian) để tìm đoạn nói lại, nói vấp, hậu trường', bytes: Math.round(duration * 18) });
   if (!(await requestConsent(consent))) return;
 
   running = true;
@@ -94,6 +140,8 @@ export async function runSpeechCleanup(): Promise<void> {
     } else if (mock) {
       transcript = mockSpeechTranscript();
       source = 'provider giả lập';
+      // kept like a real one: the cut script and "Phụ đề sau cắt" read the words from the project
+      useEditor.setState((s) => ({ transcript, revision: s.revision + 1 }));
     } else {
       step('Đang tách âm thanh…', 0);
       const job = extractAudio(ref, (p) => step('Đang tách âm thanh…', p * 0.25));
@@ -124,13 +172,33 @@ export async function runSpeechCleanup(): Promise<void> {
       return;
     }
 
-    // 2. local rules
+    // 2. audio level (cut edges go to the quietest point). The fake transcript
+    //    of the test mode does not match the real audio: skip it there.
+    let env: EnergyEnvelope | null = null;
+    let envNote = '';
+    if (!mock || new URLSearchParams(window.location.search).has('mockEnergy')) {
+      try {
+        step('Đang đo mức âm thanh để đặt điểm cắt…', 0.5);
+        const job = computeEnergy(ref, duration, (p) => step('Đang đo mức âm thanh để đặt điểm cắt…', 0.5 + p * 0.1));
+        cancelJob = job.cancel;
+        env = await job.promise;
+        cancelJob = null;
+      } catch (e) {
+        if ((e as DOMException)?.name === 'AbortError') throw e;
+        env = energyFromAnalysis(useEditor.getState().analysis?.audio);
+        envNote = env ? '' : ' (không đo được mức âm thanh: điểm cắt theo mốc chép lời)';
+      }
+    }
+
+    // 3. local rules
     const opts = cleanupOptions(useEditor.getState().doc);
-    step('Đang tìm khoảng lặng, tiếng đệm, lặp từ…', 0.6);
+    step('Đang tìm khoảng lặng, tiếng đệm, lặp từ…', 0.62);
     const local = detectCuts(words, duration, opts);
 
-    // 3. Gemini reads the transcript (retakes, stumbles…)
+    // 4. Gemini reads the transcript (retakes, stumbles, off-script talk…)
     let gem: CleanupCut[] = [];
+    let topic: string | undefined;
+    let sections: Array<{ start: number; title: string }> | undefined;
     if (useGemini && !mock) {
       try {
         const lines = formatSentences(wordsToSentences(words, { maxWords: 18, pause: 0.45 }));
@@ -143,42 +211,51 @@ export async function runSpeechCleanup(): Promise<void> {
           step: (l) => step(l, 0.75),
           label: 'Gemini đang đọc bản chép lời',
         });
-        gem = parseGeminiCuts(text, duration, opts);
-        gem = snapToWords(gem, words);
+        const g = parseGeminiCleanup(text, duration, opts);
+        gem = snapToWords(g.cuts, words);
+        topic = g.topic;
+        sections = g.sections;
       } catch (e) {
         if ((e as DOMException)?.name === 'AbortError') throw e;
         toast('warning', `Gemini không trả lời được (${maskSecrets((e as Error).message)}). Chỉ dùng quy tắc tự động.`);
       }
+    } else if (mock) {
+      topic = 'Bài học giữ ấm cho trẻ (giả lập)';
+      sections = words.length ? [{ start: words[0].start, title: 'Mở đầu' }, ...(words.length > 12 ? [{ start: words[12].start, title: 'Bài học đầu tiên' }] : [])] : [];
     }
-    const cuts = mergeCuts([...local, ...gem], duration);
+    step('Đang đặt điểm cắt vào chỗ lặng…', 0.85);
+    const cuts = refineCuts(mergeCuts([...local, ...gem], duration), words, duration, opts, env);
     if (!cuts.length) {
       toast('info', 'Không tìm thấy khoảng lặng, tiếng đệm hay câu nói lại nào cần cắt.');
       return;
     }
 
-    // 4. cut, log, subtitles (only if the project has none yet)
-    const style = subtitleStyle(useEditor.getState().doc);
+    // 5. cut, smooth, subtitles, log
     let removed = 0;
     let madeSubs = 0;
+    let smoothed = 0;
     useEditor.getState().commit('Tối ưu video có thoại', (d) => {
-      const r = applyCuts(d, cuts);
+      const r = buildCleanup(d, mainClips(d), cuts, words, {
+        smooth: opts.smooth,
+        smoothDur: opts.smoothDur,
+        regenSubs: opts.regenSubs,
+        log: { at: new Date().toISOString(), source: `${source}${gem.length ? ' + Gemini' : ''}${envNote}`, topic, sections },
+      });
       removed = r.removed;
-      let nd: ProjectDoc = {
-        ...r.doc,
-        cleanupLog: { at: new Date().toISOString(), source: `${source}${gem.length ? ' + Gemini' : ''}`, removed: r.removed, cuts },
-      };
-      if (!items(d, 'subtitle').length) {
-        const cues = wordsToCues(mapWordsToTimeline(words, mainClips(nd)), { maxCharsPerLine: style.maxCharsPerLine });
-        madeSubs = cues.length;
-        nd = setCues(nd, cues);
-      }
-      return nd;
+      madeSubs = r.madeSubs;
+      smoothed = opts.smooth === 'none' ? 0 : jumpCutCount(mainClips(r.doc));
+      return r.doc;
     });
     useEditor.setState({ selection: null });
     engine.pause();
     engine.seek(0);
     const counts = summarize(cuts);
-    toast('success', `Đã cắt ${cuts.length} đoạn, bớt ${removed.toFixed(1).replace('.', ',')} giây (${counts}).${madeSubs ? ` Đã tạo ${madeSubs} dòng phụ đề.` : ''} Xem nhật ký dưới nút.`, undefined, 9000);
+    toast(
+      'success',
+      `Đã cắt ${cuts.length} đoạn, bớt ${removed.toFixed(1).replace('.', ',')} giây (${counts}).${smoothed ? ` Làm mượt ${smoothed} điểm cắt.` : ''}${madeSubs ? ` Đã tạo ${madeSubs} dòng phụ đề.` : ''} Xem nhật ký dưới nút.`,
+      undefined,
+      9000,
+    );
   } catch (e) {
     if ((e as DOMException)?.name === 'AbortError') toast('info', 'Đã hủy tối ưu video.');
     else toast('error', `Tối ưu video thất bại: ${maskSecrets((e as Error).message ?? String(e))}`);
@@ -188,31 +265,56 @@ export async function runSpeechCleanup(): Promise<void> {
   }
 }
 
+/** Put (or change) the smoothing on every jump cut of the main track. */
+export function applySmoothing(kind: SmoothKind, dur: number): void {
+  const st = useEditor.getState();
+  const n = jumpCutCount(mainClips(st.doc));
+  st.commit('Làm mượt điểm cắt', (d) => {
+    const nd = withMainClips(d, smoothJumpCuts(mainClips(d), kind, dur));
+    return {
+      ...nd,
+      short: { ...nd.short, cleanup: { ...(nd.short.cleanup ?? {}), smooth: kind, smoothDur: dur } },
+      cleanupLog: nd.cleanupLog ? { ...nd.cleanupLog, smooth: { kind, dur } } : nd.cleanupLog,
+    };
+  });
+  if (!n) toast('info', 'Timeline chưa có điểm cắt nào giữa hai đoạn video liền nhau.');
+  else toast('success', kind === 'none' ? `Đã bỏ làm mượt ở ${n} điểm cắt.` : `Đã làm mượt ${n} điểm cắt (Hoàn tác được).`);
+}
+
 /** "12 khoảng lặng, 3 à / ừ / ừm, …" */
 export function summarize(cuts: Array<{ reason: CutReason }>): string {
   const n = new Map<CutReason, number>();
   for (const c of cuts) n.set(c.reason, (n.get(c.reason) ?? 0) + 1);
-  return (['silence', 'filler', 'repeat', 'stumble', 'retake'] as CutReason[])
+  return (['silence', 'filler', 'repeat', 'stumble', 'retake', 'offscript', 'manual'] as CutReason[])
     .filter((r) => n.get(r))
     .map((r) => `${n.get(r)} ${REASON_LABEL[r].toLowerCase()}`)
     .join(', ');
 }
 
-function parseGeminiCuts(text: string, duration: number, o: CleanupOptions): CleanupCut[] {
+export function parseGeminiCleanup(text: string, duration: number, o: CleanupOptions): { cuts: CleanupCut[]; topic?: string; sections?: Array<{ start: number; title: string }> } {
   const j = JSON.parse(text.replace(/^```(?:json)?|```$/g, ''));
   const list: unknown[] = Array.isArray(j?.cuts) ? j.cuts : [];
-  const allowed: Record<string, boolean> = { retake: o.retakes, stumble: o.retakes || o.repeats, filler: o.fillers, repeat: o.repeats };
-  const out: CleanupCut[] = [];
+  const allowed: Record<string, boolean> = { retake: o.retakes, stumble: o.retakes || o.repeats, filler: o.fillers, repeat: o.repeats, offscript: o.offscript };
+  const cuts: CleanupCut[] = [];
   for (const c of list as Array<{ start?: unknown; end?: unknown; reason?: unknown; text?: unknown }>) {
     const s = Number(c.start);
     const e = Number(c.end);
     const r = String(c.reason) as CutReason;
     if (!Number.isFinite(s) || !Number.isFinite(e) || e <= s || s < 0 || e > duration + 1 || !allowed[r]) continue;
-    // a single "cut" longer than 20 s is more likely a misunderstanding than a retake
-    if (e - s > 20) continue;
-    out.push({ start: s, end: Math.min(e, duration), reason: r, text: typeof c.text === 'string' ? c.text : undefined, by: 'gemini' });
+    // a single retake / off-script block may be long (behind the scenes); other reasons are short
+    const max = r === 'offscript' || r === 'retake' ? 120 : 20;
+    if (e - s > max) continue;
+    cuts.push({ start: s, end: Math.min(e, duration), reason: r, text: typeof c.text === 'string' ? c.text.slice(0, 400) : undefined, by: 'gemini' });
   }
-  return out;
+  const topic = typeof j?.topic === 'string' && j.topic.trim() ? j.topic.trim().slice(0, 200) : undefined;
+  const sections = Array.isArray(j?.sections)
+    ? (j.sections as Array<{ start?: unknown; title?: unknown }>)
+        .map((x) => ({ start: Number(x.start), title: typeof x.title === 'string' ? x.title.trim().slice(0, 160) : '' }))
+        .filter((x) => Number.isFinite(x.start) && x.start >= 0 && x.start <= duration && x.title)
+        .sort((a, b) => a.start - b.start)
+        .slice(0, 40)
+    : undefined;
+  return { cuts, topic, sections };
 }
 
 /** Timeline time where a source time is now (for jumping from the log). */

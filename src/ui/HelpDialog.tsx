@@ -167,17 +167,13 @@ export const HELP_PAGES: Page[] = [
     ),
   },
   {
-    title: 'Chuyển Short và Tối ưu video có thoại',
+    title: 'AI short video (Chuyển Short)',
     body: (
       <>
         <p>
-          Tab <b>Chuyển Short</b> ở cột trái:
+          Tab <b>AI short video</b> ở cột trái (các tab tự xuống hàng khi cột hẹp):
         </p>
         <ul>
-          <li>
-            <b>Tối ưu video có thoại bằng AI</b>: chép lời (ElevenLabs), Gemini đọc bản chép lời, rồi tự cắt khoảng lặng dài, tiếng đệm à/ừ/ừm, lặp từ, nói vấp và các câu nói lại (giữ lần nói sau cùng). Bảng{' '}
-            <b>Nhật ký tối ưu</b> ngay dưới nút liệt kê từng đoạn đã cắt; bấm một dòng để nhảy tới chỗ đó. Hoàn tác được.
-          </li>
           <li>
             <b>Chuyển Short bằng AI</b>: chọn thời lượng mục tiêu, số phương án; AI chọn đoạn hay nhất, bấm phương án khác để nạp. <b>Tùy chọn AI</b>: Video không lời (không gửi ElevenLabs), Cho phép đảo thứ
             tự, Phân tích sâu (bấm nút "i" cạnh tùy chọn để xem giải thích).
@@ -186,6 +182,39 @@ export const HELP_PAGES: Page[] = [
             <b>Chuyển Short thủ công</b>: chạy offline, có seed để lặp lại kết quả.
           </li>
         </ul>
+        <p>
+          <b>Đổi độ rộng cột</b>: kéo đường ranh giữa cột trái / khung xem trước / cột phải (và giữa khung xem trước với timeline). Bấm đúp vào đường ranh để về cỡ mặc định. App nhớ cỡ cho lần sau.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'AI edit Video (tối ưu video có thoại)',
+    body: (
+      <>
+        <p>
+          Tab <b>AI edit Video</b> ở cột trái:
+        </p>
+        <ul>
+          <li>
+            <b>Tối ưu video có thoại bằng AI</b>: chép lời (ElevenLabs), Gemini đọc bản chép lời, rồi tự cắt khoảng lặng dài, tiếng đệm à/ừ/ừm, lặp từ, nói vấp, câu nói lại (giữ lần nói sau cùng) và lời hậu trường
+            (trao đổi kịch bản, "cắt", đếm "3-2-1"). Điểm cắt được dời vào chỗ âm thanh lặng nhất gần đó; khoảng lặng quá ngắn không cắt; mảnh lặng nhỏ kẹp giữa hai chỗ cắt được bỏ luôn. Phụ đề được tạo lại theo lời
+            còn lại. Bảng <b>Nhật ký tối ưu</b> liệt kê từng chỗ đã cắt; bấm một dòng để nhảy tới.
+          </li>
+          <li>
+            <b>Làm mượt điểm cắt</b>: <b>Morph cut</b> đo chuyển động giữa hai khung hai bên điểm cắt rồi uốn và hòa trộn trong ~0,24 giây để người nói trượt mượt về vị trí mới (không giật); <b>Hòa trộn nhanh</b>;{' '}
+            <b>Đổi cỡ khung xen kẽ</b> 100 % ↔ 112 %. Bấm "Áp dụng cho … điểm cắt" để đổi cho mọi điểm cắt đang có.
+          </li>
+          <li>
+            <b>Tóm tắt kịch bản cắt</b>: kịch bản dạng văn bản của bản dựng (đoạn giữ lại kèm mốc nguồn, chỗ cắt nhỏ, khối đã cắt bỏ, lời nói). Bấm <b>Sửa nội dung</b>, sửa rồi <b>Cập nhật</b>: app hỏi có áp dụng
+            vào video không; đồng ý thì cắt lại cảnh và tạo lại phụ đề. Xóa dòng lời để cắt câu đó, đổi <code>[CẮT BỎ</code> thành <code>[GIỮ</code> để lấy lại cả khối, xóa dòng <code>- Cắt …</code> để giữ lại chỗ
+            đó, sửa chữ (không xóa) chỉ sửa phụ đề.
+          </li>
+          <li>
+            <b>Phụ đề sau cắt</b>: toàn bộ phụ đề dạng SRT. Xóa cả khối để cắt câu đó khỏi video, xóa vài từ để cắt các từ đó, sửa chữ hoặc thời gian chỉ đổi phụ đề.
+          </li>
+        </ul>
+        <p className="hint">Mọi thao tác Hoàn tác được (Ctrl+Z). Chuyển cảnh, zoom, rung của từng đoạn chỉnh ở cột Thuộc tính → tab Video → "Chuyển cảnh & hiệu ứng".</p>
       </>
     ),
   },
@@ -199,8 +228,16 @@ export const HELP_PAGES: Page[] = [
         <ol>
           <li>Dán link YouTube (bản Windows tự tải về thư mục tạm bằng công cụ yt-dlp, lần đầu hỏi tải công cụ), hoặc chọn file video trên máy.</li>
           <li>App đo: độ dài mỗi cảnh, nhịp cắt, 3 giây hook đầu, kiểu phụ đề, zoom/rung, B-roll, nhạc nền. Có key Gemini thì AI xem ~10 khung hình để đọc kiểu phụ đề và mô tả hook.</li>
-          <li>Xem bảng tóm tắt tiếng Việt, đặt tên rồi <b>Lưu công thức (.style.json)</b>. "Áp dụng kiểu phụ đề vào dự án" dùng ngay cỡ, vị trí, màu, viền, số chữ mỗi dòng.</li>
+          <li>Xem bảng tóm tắt tiếng Việt (có thêm kiểu chuyển cảnh: cắt thẳng, hòa trộn, mờ qua đen, lóe sáng, làm mờ, zoom, lướt), đặt tên rồi <b>Lưu công thức (.style.json)</b>.</li>
+          <li>
+            <b>Áp dụng phong cách vào video đang dựng</b>: chọn các mục rồi bấm <b>Áp dụng vào dự án</b> — nhịp cắt (đổi khung ở chỗ ngắt lời), zoom vào/ra, chuyển cảnh, rung nhẹ, kiểu phụ đề (cỡ, màu chữ, màu nền,
+            số chữ mỗi dòng), B-roll (ảnh trong thư viện) và nhạc nền (file nhạc trong thư viện). Áp dụng lại sẽ thay phần đã thêm lần trước.
+          </li>
         </ol>
+        <p>
+          Tải YouTube lỗi: app hiện lý do bằng tiếng Việt kèm <b>Chi tiết lỗi</b> và nút <b>Cập nhật yt-dlp rồi thử lại</b>. Video bị YouTube chặn tải tự động (yêu cầu đăng nhập, xác minh không phải robot) thì
+          tải về máy rồi bấm "Chọn file video trên máy".
+        </p>
         <p className="hint">Chỉ lưu số liệu và mô tả, không chép hình, chữ hay nhạc. Video tải về bị xóa ngay sau khi phân tích. Chỉ phân tích video bạn được phép dùng.</p>
       </>
     ),

@@ -1,10 +1,11 @@
 // "AI học phong cách" window: YouTube link or local file → analysis →
 // Vietnamese summary table → save <tên>.style.json.
 import { useEffect, useRef, useState } from 'react';
-import { GraduationCap, FolderOpen, Download, Captions, RotateCcw, Link } from 'lucide-react';
+import { GraduationCap, FolderOpen, Download, RotateCcw, Link, RefreshCw, ClipboardCopy, Wand2 } from 'lucide-react';
+import { toast } from '../state/store';
 import { Modal } from './Modal';
 import {
-  applyFormulaSubtitles,
+  applyFormulaToProject,
   cancelStyleLearn,
   closeStyleLearn,
   learnFromFile,
@@ -15,7 +16,9 @@ import {
   STYLE_MAX_SECONDS,
   useStyleLearn,
 } from '../state/styleActions';
-import { summaryRows } from '../core/styleMath';
+import { summaryRows, type StyleFormula } from '../core/styleMath';
+import { defaultStyleOptions, styleAvailability, type StyleApplyOptions } from '../core/styleApply';
+import { useEditor } from '../state/store';
 import { electron } from '../platform/electron';
 import { useSettings } from '../storage/settings';
 import { mockMode } from '../ai/mock';
@@ -52,9 +55,6 @@ export function StyleLearnDialog() {
           <>
             <button className="btn" onClick={resetStyleLearn} data-testid="style-again">
               <RotateCcw size={14} /> Phân tích video khác
-            </button>
-            <button className="btn" disabled={!s.formula.subtitles.found} onClick={() => applyFormulaSubtitles(s.formula!)} data-testid="style-apply-subs" title={s.formula.subtitles.found ? 'Dùng cỡ, vị trí, màu, viền, số chữ mỗi dòng cho phụ đề của dự án' : 'Công thức chưa có kiểu phụ đề'}>
-              <Captions size={14} /> Áp dụng kiểu phụ đề vào dự án
             </button>
             <button className="btn primary" onClick={() => void saveFormula(s.formula!, name)} data-testid="style-save">
               <Download size={14} /> Lưu công thức (.style.json)
@@ -98,6 +98,36 @@ export function StyleLearnDialog() {
       {s.error && (
         <div className="banner" style={{ borderRadius: 6, marginBottom: 10 }} data-testid="style-error">
           {s.error}
+          {(s.canUpdate || s.errorDetail) && (
+            <div className="row wrap" style={{ marginTop: 8 }}>
+              {s.canUpdate && isEl && s.lastUrl && (
+                <button className="btn small" onClick={() => void learnFromYoutube(s.lastUrl!, name, useAi, { updateFirst: true })} data-testid="style-update-retry">
+                  <RefreshCw size={13} /> Cập nhật yt-dlp rồi thử lại
+                </button>
+              )}
+              {s.errorDetail && (
+                <button
+                  className="btn small ghost"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText(s.errorDetail!).then(
+                      () => toast('success', 'Đã sao chép nhật ký lỗi.'),
+                      () => toast('error', 'Không sao chép được.'),
+                    );
+                  }}
+                >
+                  <ClipboardCopy size={13} /> Sao chép nhật ký
+                </button>
+              )}
+            </div>
+          )}
+          {s.errorDetail && (
+            <details style={{ marginTop: 6 }}>
+              <summary className="small">Chi tiết lỗi (nhật ký yt-dlp)</summary>
+              <pre className="err-log" data-testid="style-error-detail">
+                {s.errorDetail}
+              </pre>
+            </details>
+          )}
         </div>
       )}
 
@@ -213,8 +243,60 @@ export function StyleLearnDialog() {
               {s.cleanupNote}
             </p>
           )}
+          <ApplyStyleBox formula={s.formula} applied={s.applied} />
         </div>
       )}
     </Modal>
+  );
+}
+
+const APPLY_ROWS: Array<{ key: keyof StyleApplyOptions; label: string }> = [
+  { key: 'pacing', label: 'Nhịp cắt' },
+  { key: 'zoom', label: 'Zoom vào / ra' },
+  { key: 'transitions', label: 'Chuyển cảnh' },
+  { key: 'shake', label: 'Rung nhẹ' },
+  { key: 'subtitles', label: 'Kiểu phụ đề' },
+  { key: 'broll', label: 'B-roll (ảnh thư viện)' },
+  { key: 'music', label: 'Nhạc nền (thư viện)' },
+];
+
+/** 2.3.8: apply the whole formula (not only the subtitles) to the project being edited. */
+function ApplyStyleBox({ formula, applied }: { formula: StyleFormula; applied?: string[] }) {
+  const assets = useEditor((s) => s.doc.assets);
+  const hasVideo = useEditor((s) => !!s.doc.source && s.doc.tracks.some((t) => t.kind === 'video' && t.clips.length > 0));
+  const ctx = { images: assets.filter((a) => a.kind === 'image'), audios: assets.filter((a) => a.kind === 'audio') };
+  const avail = styleAvailability(formula, ctx);
+  const [opts, setOpts] = useState<StyleApplyOptions>(() => defaultStyleOptions(formula, ctx));
+  useEffect(() => setOpts(defaultStyleOptions(formula, ctx)), [formula]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="apply-style" data-testid="style-apply-box">
+      <div className="field-label row" style={{ marginBottom: 6 }}>
+        <Wand2 size={13} /> Áp dụng phong cách vào video đang dựng
+      </div>
+      <div className="apply-grid">
+        {APPLY_ROWS.map((r) => (
+          <label key={r.key} className={`row small ${avail[r.key].ok ? '' : 'muted'}`} title={avail[r.key].note}>
+            <input type="checkbox" disabled={!avail[r.key].ok} checked={opts[r.key] && avail[r.key].ok} onChange={(e) => setOpts({ ...opts, [r.key]: e.target.checked })} data-testid={`style-opt-${r.key}`} />
+            <b>{r.label}</b>
+            <span className="muted">— {avail[r.key].note}</span>
+          </label>
+        ))}
+      </div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <span className="hint grow" style={{ margin: 0 }}>
+          Áp dụng lên các đoạn đang có trên timeline (không cắt bỏ lời nói). Áp dụng lại sẽ thay phần đã thêm lần trước; Hoàn tác (Ctrl+Z) được.
+        </span>
+        <button className="btn primary" disabled={!hasVideo} onClick={() => applyFormulaToProject(formula, opts)} data-testid="style-apply" title={hasVideo ? '' : 'Nạp video và có đoạn trên timeline trước'}>
+          <Wand2 size={14} /> Áp dụng vào dự án
+        </button>
+      </div>
+      {applied && applied.length > 0 && (
+        <ul className="style-tips" data-testid="style-applied" style={{ marginBottom: 0 }}>
+          {applied.map((t, i) => (
+            <li key={i}>{t}</li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

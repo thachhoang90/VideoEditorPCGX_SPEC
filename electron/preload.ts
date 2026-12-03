@@ -23,6 +23,7 @@ contextBridge.exposeInMainWorld('pcgx', {
   httpAbort: (id: string) => invoke('http:abort', id),
   styleTool: () => invoke('style:tool'),
   styleInstallTool: () => invoke('style:installTool'),
+  styleUpdateTool: () => invoke('style:updateTool'),
   styleDownload: (url: string) => invoke('style:download', url),
   styleCancel: () => invoke('style:cancel'),
   styleCleanup: (dir: string) => invoke('style:cleanup', dir),

@@ -6,6 +6,8 @@ import { clipDuration, clipEnd, isImageClip, locate, mainClips, mainTrack, nextC
 import type { Clip, ProjectDoc } from '../core/types';
 import { cueAt, getTrack, imagesInDrawOrder, items, subtitleStyle } from '../core/tracks';
 import { drawImageClip, drawSubtitle } from '../core/overlays';
+import { hasIncomingTransition, motionLayout, needsCapture } from '../core/fx';
+import { TransitionCompositor } from './transitions';
 import { assetRuntime, useAssets } from './assets';
 import { useEditor } from '../state/store';
 import { usePlayback } from '../state/playback';
@@ -38,6 +40,8 @@ class PreviewEngine {
   private pendingDraw = false;
   /** Gap or image clip: the playhead runs on the wall clock from t0 (s) at wall0 (ms). */
   private clock: { t0: number; wall0: number } | null = null;
+  /** 2.3.8: transitions between clips (keeps the last frame of the clip that ends). */
+  private tc = new TransitionCompositor();
 
   init(): void {
     if (this.videos.length) return;
@@ -436,8 +440,10 @@ class PreviewEngine {
         if (img && img.complete && img.naturalWidth) {
           const iw = img.naturalWidth;
           const ih = img.naturalHeight;
-          const layout = frameLayout(iw, ih, doc.aspect, loc.clip, 0, [], W, H);
+          const local = time - loc.clip.start;
+          const layout = motionLayout(frameLayout(iw, ih, doc.aspect, loc.clip, 0, [], W, H), loc.clip, local, W, H, iw, ih);
           paintFrame(ctx, (c, a, b, cw, ch, dx, dy, dw, dh) => c.drawImage(img, a, b, cw, ch, dx, dy, dw, dh), layout, W, H, iw, ih, { flipH: loc.clip.flipH, adjust: loc.clip.adjust });
+          this.afterPaint(canvas, ctx, clips, loc.index, local);
         }
       }
       if (viewMode === 'output') this.drawOverlays(ctx, doc, time, W, H);
@@ -467,12 +473,33 @@ class PreviewEngine {
       }
       usePlayback.setState({ crop: rect, sourceTime: st, clipId: clip.id });
     } else {
-      const layout = frameLayout(src.width, src.height, doc.aspect, clip, st, autoKfs, W, H);
-      paintFrame(ctx, draw, layout, W, H, src.width, src.height, { flipH: clip.flipH, adjust: clip.adjust });
       const tl = clip.start + (st - clip.sourceStart) / (clip.speed || 1);
+      const local = tl - clip.start;
+      const base = frameLayout(src.width, src.height, doc.aspect, clip, st, autoKfs, W, H);
+      const layout = motionLayout(base, clip, local, W, H, src.width, src.height);
+      paintFrame(ctx, draw, layout, W, H, src.width, src.height, { flipH: clip.flipH, adjust: clip.adjust });
+      this.afterPaint(canvas, ctx, clips, this.activeIdx, local);
       this.drawOverlays(ctx, doc, tl, W, H);
       usePlayback.setState({ crop: layout.kind === 'crop' ? layout.src : null, sourceTime: st, clipId: clip.id });
     }
+  }
+
+  /**
+   * 2.3.8: draw the transition into clip `idx` over its picture, and keep the
+   * last frames of a clip whose successor starts with a transition (before
+   * the overlays are drawn). When the previous frame is unknown (paused and
+   * jumped straight into a transition) the clip is shown as it is.
+   */
+  private afterPaint(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, clips: Clip[], idx: number, local: number): void {
+    const clip = clips[idx];
+    if (!clip) return;
+    if (hasIncomingTransition(clips, idx)) this.tc.compose(ctx, canvas, clip.transitionIn!, local, clips[idx - 1].id, clip.id);
+    if (needsCapture(clips, idx) && clipDuration(clip) - local < 0.35) this.tc.capture(canvas, clip.id);
+  }
+
+  /** What the transitions drew so far (tests). */
+  transitionStats(): { morph: number; dissolve: number; other: number; fallback: number } {
+    return { ...this.tc.stats };
   }
 
   // ---------- overlays (images, subtitles) ----------

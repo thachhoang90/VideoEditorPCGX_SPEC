@@ -8,17 +8,18 @@ Công cụ chuyển video ngang dài (16:9) thành video dọc ngắn cho YouTub
 - **Thư viện Âm thanh / Ảnh:** tải nhạc nền, giọng đọc, logo, hình minh họa; kéo xuống timeline để thay âm thanh gốc hoặc trộn chung, chèn ảnh lên khung. Làn Ảnh có nhiều lớp (logo + hình minh họa cùng lúc), lớp trên đè lớp dưới.
 - **Phụ đề:** "Tạo phụ đề tự động AI" (ElevenLabs), nhập/xuất `.srt`, chỉnh từng dòng trên timeline, gắn phụ đề vào hình khi xuất. Phụ đề tự đi theo lời nói khi cắt, xóa, đổi thứ tự, đổi tốc độ đoạn video.
 - **Dựng tự do như CapCut:** làn video kéo tự do (Hút dính mặc định tắt, bật để dồn liền), chèn ảnh giữa video, kéo tách âm thanh gốc khỏi hình, nhóm nhiều mục (Ctrl+G), cột Thuộc tính chia tab Video / Âm thanh / Ảnh / Phụ đề (tỷ lệ, vị trí, lật ngang, chỉnh màu, tốc độ…).
-- **Tối ưu video có thoại bằng AI:** tự cắt khoảng lặng, à/ừ/ừm, lặp từ, nói vấp, câu nói lại (giữ lần sau cùng), có nhật ký từng chỗ cắt.
-- **AI học phong cách:** đo công thức dựng của một video mẫu (YouTube hoặc file), lưu `.style.json`.
+- **AI edit Video (tối ưu video có thoại):** tự cắt khoảng lặng, à/ừ/ừm, lặp từ, nói vấp, câu nói lại (giữ lần sau cùng), lời hậu trường; điểm cắt đặt vào chỗ âm thanh lặng nhất; **morph cut** làm mượt chỗ cắt (không giật hình); **Tóm tắt kịch bản cắt** và **Phụ đề sau cắt** sửa được rồi áp dụng lại vào video.
+- **AI học phong cách:** đo công thức dựng của một video mẫu (YouTube hoặc file: nhịp cắt, zoom, chuyển cảnh, phụ đề, B-roll, nhạc nền), lưu `.style.json` và **áp dụng vào video đang dựng**.
+- **Bố cục kéo được:** kéo đổi độ rộng cột trái / phải và chiều cao timeline.
 - **Xuất MP4 dọc** H.264 + AAC 720p/1080p, ghi thẳng ra ổ đĩa.
 
-Phiên bản hiện tại: **2.3.6** (xem [CHANGELOG.md](CHANGELOG.md)). Trong app, nút **i** trên thanh trên mở hướng dẫn sử dụng đầy đủ.
+Phiên bản hiện tại: **2.3.8** (xem [CHANGELOG.md](CHANGELOG.md)). Trong app, nút **i** trên thanh trên mở hướng dẫn sử dụng đầy đủ.
 
 Mọi chức năng chạy offline, trừ hai lời gọi API (ElevenLabs, Gemini). Video gốc không rời khỏi máy.
 
 ![Giao diện sau khi tạo phương án AI](docs/screenshots/05-danh-sach-phuong-an-ai.png)
 
-Thêm ảnh: [tối ưu video có thoại (2.3.6)](docs/screenshots/10-toi-uu-video-co-thoai.png) · [AI học phong cách (2.3.6)](docs/screenshots/11-ai-hoc-phong-cach.png) · [ảnh nhiều lớp (2.2.5)](docs/screenshots/09-anh-nhieu-lop.png) · [chọn nhiều + thư viện + phụ đề](docs/screenshots/08-chon-nhieu-thu-vien-phu-de.png) · [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
+Thêm ảnh: [AI edit Video (2.3.8)](docs/screenshots/10-toi-uu-video-co-thoai.png) · [tóm tắt kịch bản cắt (2.3.8)](docs/screenshots/12-tom-tat-kich-ban-cat.png) · [áp dụng phong cách (2.3.8)](docs/screenshots/13-ap-dung-phong-cach.png) · [AI học phong cách (2.3.6)](docs/screenshots/11-ai-hoc-phong-cach.png) · [ảnh nhiều lớp (2.2.5)](docs/screenshots/09-anh-nhieu-lop.png) · [chọn nhiều + thư viện + phụ đề](docs/screenshots/08-chon-nhieu-thu-vien-phu-de.png) · [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
 
 ## Yêu cầu
 
@@ -34,8 +35,10 @@ Mở link GitHub Pages: `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/` (
 3. **Chọn đoạn:**
    - Chọn thời lượng mục tiêu (15/30/45/60/90/180 giây hoặc tự nhập).
    - **Chuyển Short thủ công:** chạy ngay, không cần mạng. Mở "Tùy chọn chọn đoạn thủ công" để chỉnh độ dài mỗi đoạn, kiểu chọn (Rải đều / Ngẫu nhiên / Ưu tiên đoạn sôi động), giữ thứ tự, bỏ qua đầu/cuối, seed. "Trộn lại" đổi seed để ra phương án khác; cùng seed luôn ra cùng kết quả.
-   - Tất cả nằm trong tab **Chuyển Short** ở cột trái (bên phải tab Video / Âm thanh / Ảnh).
-   - **Tối ưu video có thoại bằng AI** (nút trên cùng của tab): app hỏi *Xác nhận tối ưu video* / *Hủy, quay lại*. Xác nhận thì app chép lời bằng ElevenLabs (dùng lại bản chép lời đã có nếu có), Gemini đọc bản chép lời tìm câu nói lại / nói vấp, cộng các quy tắc tự động (khoảng lặng dài hơn 0,6 giây, tiếng đệm à/ừ/ừm/ờ, lặp từ), rồi tự cắt. Với câu nói lặp lại, app giữ **lần nói sau cùng**. **Nhật ký tối ưu** ngay dưới nút liệt kê từng chỗ đã cắt (mốc thời gian, lý do, lời bị bỏ); bấm một dòng để nhảy tới. Dự án chưa có phụ đề thì tạo luôn phụ đề. "Tùy chọn tối ưu" bật/tắt từng loại và chỉnh ngưỡng khoảng lặng. Hoàn tác được.
+   - Chuyển Short nằm trong tab **AI short video**, Tối ưu video có thoại nằm trong tab **AI edit Video** ở cột trái (2.3.8; các tab tự xuống hàng khi cột hẹp).
+   - **Tối ưu video có thoại bằng AI** (tab AI edit Video): app hỏi *Xác nhận tối ưu video* / *Hủy, quay lại*. Xác nhận thì app chép lời bằng ElevenLabs (dùng lại bản chép lời đã có nếu có), Gemini đọc bản chép lời tìm câu nói lại / nói vấp, cộng các quy tắc tự động (khoảng lặng dài hơn 0,6 giây, tiếng đệm à/ừ/ừm/ờ, lặp từ), rồi tự cắt. Với câu nói lặp lại, app giữ **lần nói sau cùng**. **Nhật ký tối ưu** ngay dưới nút liệt kê từng chỗ đã cắt (mốc thời gian, lý do, lời bị bỏ); bấm một dòng để nhảy tới. Phụ đề được tạo lại theo lời còn lại (tắt được). "Tùy chọn tối ưu" bật/tắt từng loại, lời hậu trường, ngưỡng khoảng lặng. Hoàn tác được.
+     - **Làm mượt điểm cắt** (2.3.8): Morph cut (đo chuyển động, uốn và hòa trộn ~0,24 giây để người nói trượt mượt về vị trí mới), Hòa trộn nhanh, hoặc Đổi cỡ khung xen kẽ 100 % ↔ 112 %.
+     - **Tóm tắt kịch bản cắt** / **Phụ đề sau cắt** (2.3.8): xem, sửa, tải về; bấm Cập nhật → đồng ý áp dụng thì app cắt lại video và phụ đề theo nội dung đã sửa.
    - **Chuyển Short bằng AI:** cần key Gemini (xem dưới). Lần đầu gửi dữ liệu, app hỏi xác nhận và ghi rõ dữ liệu nào gửi tới ai, dung lượng ước tính. Kết quả là danh sách phương án (tiêu đề, câu hook, điểm, thời lượng); phương án điểm cao nhất tự nạp lên timeline, bấm phương án khác để nạp.
    - **Tùy chọn AI:** *Video không lời* = không gửi âm thanh tới ElevenLabs, Gemini chọn đoạn theo hình ảnh từng cảnh. *Cho phép đảo thứ tự* = AI được đưa đoạn hay nhất lên đầu; bỏ tích (mặc định) thì các đoạn luôn theo thứ tự thời gian gốc, hợp với video kể chuyện. *Phân tích sâu (nhánh không lời)* = gửi thêm bản 360p cho Gemini xem chuyển động liên tục; bấm nút **i** bên cạnh để xem giải thích đầy đủ.
 4. **Âm thanh, ảnh, phụ đề:**
@@ -151,12 +154,12 @@ Kiến trúc và lựa chọn kỹ thuật: [PLAN.md](PLAN.md). Kết quả ki�
 ### Phát hành
 
 - Push lên **nhánh mặc định** của repo (hiện là `claude/dazzling-brown-3ywxr6`; nếu sau này đổi sang `main` thì là `main`) → workflow **Deploy GitHub Pages** build và deploy (base path tự lấy theo tên repo). Push nhánh khác không deploy. Có thể chạy tay ở Actions → Deploy GitHub Pages → Run workflow.
-- Push tag `v*` (ví dụ `git tag v2.3.6` rồi `git push origin v2.3.6`) → workflow **Release Windows portable** build `.exe` trên `windows-latest` và gắn vào GitHub Releases.
+- Push tag `v*` (ví dụ `git tag v2.3.8` rồi `git push origin v2.3.8`) → workflow **Release Windows portable** build `.exe` trên `windows-latest` và gắn vào GitHub Releases.
 
 ## Việc cần tự làm
 
 1. GitHub Pages: kiểm tra Settings → Pages → Build and deployment → Source là **GitHub Actions**. Workflow "Deploy GitHub Pages" chạy mỗi khi nhánh mặc định được cập nhật và deploy lên `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/`. Không cần tạo nhánh `main` (nếu muốn dùng `main`, đặt `main` làm nhánh mặc định; workflow tự theo).
-2. Bản portable: mỗi tag `v*` được GitHub Actions build thành `.exe` và gắn vào trang Releases. Để phát hành 2.3.6, push tag `v2.3.6` trỏ vào commit mới nhất của nhánh (môi trường build tự động không được phép đẩy tag).
+2. Bản portable: mỗi tag `v*` được GitHub Actions build thành `.exe` và gắn vào trang Releases. Để phát hành 2.3.8, push tag `v2.3.8` trỏ vào commit mới nhất của nhánh (môi trường build tự động không được phép đẩy tag).
 3. Chưa có chữ ký số cho `.exe`: SmartScreen sẽ cảnh báo lần đầu (xem mục "Dùng bản Windows portable").
 4. Nhập key Gemini (và ElevenLabs nếu có) trong Cài đặt, bấm "Kiểm tra kết nối", thử "Chuyển Short bằng AI" với một video ngắn (≤ 2 phút) trước.
 5. Trên bản web, kiểm tra "Kiểm tra kết nối" ElevenLabs: nếu báo lỗi CORS thì dùng bản portable cho ElevenLabs (xem KNOWN_ISSUES.md mục 1).

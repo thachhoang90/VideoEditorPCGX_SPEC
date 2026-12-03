@@ -10,6 +10,7 @@ import { createReadStream, promises as fsp } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
+import { explainYtdlp, logTail as tail, supportsJsRuntimes } from './ytdlp';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } },
@@ -36,6 +37,9 @@ const MIME: Record<string, string> = {
   '.mov': 'video/quicktime',
   '.mkv': 'video/x-matroska',
   '.webm': 'video/webm',
+  '.m4a': 'audio/mp4',
+  '.mp3': 'audio/mpeg',
+  '.opus': 'audio/ogg',
 };
 
 function mimeOf(file: string): string {
@@ -303,22 +307,38 @@ app.on('will-quit', () => {
 // Uses yt-dlp (open-source command line tool). Order: $PCGX_YTDLP (tests),
 // <userData>/bin/yt-dlp(.exe), then yt-dlp on PATH. The video goes to
 // <tmp>/pcgx-style-*/ and is deleted right after the analysis (or on quit).
+//
+// 2.3.8 — what made downloads fail on Windows, and what is done about it:
+// - Output in the console code page: yt-dlp is told to write UTF-8 and the
+//   file is found by listing the folder (a Vietnamese user name or title no
+//   longer breaks "the file path printed by yt-dlp").
+// - YouTube now needs a JavaScript runtime to unlock its formats: the app's
+//   own Electron binary runs as Node.js for yt-dlp (--js-runtimes node:…).
+// - Only a few videos still have a single file with picture + sound and
+//   Windows has no ffmpeg to merge two streams: when the single-file format is
+//   missing, picture and sound are downloaded as two files and analysed
+//   separately (no merge needed).
+// - An old yt-dlp is updated once (bundled copy) and the download retried.
+// - Errors are explained in Vietnamese, with the last lines of the log.
 
 const styleDirs = new Set<string>();
 let styleProc: ChildProcess | null = null;
+let styleCancelled = false;
 const YTDLP_NAME = process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
 
 function bundledTool(): string {
   return path.join(app.getPath('userData'), 'bin', YTDLP_NAME);
 }
 
-function runTool(bin: string, args: string[], onLine?: (l: string) => void): Promise<{ code: number; out: string; err: string }> {
+const TOOL_ENV = { PYTHONIOENCODING: 'utf-8', PYTHONUTF8: '1' };
+
+function runTool(bin: string, args: string[], onLine?: (l: string) => void, extraEnv: Record<string, string> = {}): Promise<{ code: number; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     let out = '';
     let err = '';
     let child: ChildProcess;
     try {
-      child = spawn(bin, args, { windowsHide: true, shell: false });
+      child = spawn(bin, args, { windowsHide: true, shell: false, env: { ...process.env, ...TOOL_ENV, ...extraEnv } });
     } catch (e) {
       reject(e);
       return;
@@ -349,18 +369,33 @@ function runTool(bin: string, args: string[], onLine?: (l: string) => void): Pro
   });
 }
 
-async function findTool(): Promise<{ path: string; version: string } | null> {
+async function findTool(): Promise<{ path: string; version: string; bundled: boolean } | null> {
   const candidates = [process.env.PCGX_YTDLP, bundledTool(), 'yt-dlp'].filter((x): x is string => !!x);
   for (const c of candidates) {
     try {
       if (c !== 'yt-dlp') await fsp.access(c);
       const r = await runTool(c, ['--version']);
-      if (r.code === 0) return { path: c, version: r.out.trim().split(/\s+/)[0] ?? '' };
+      if (r.code === 0) return { path: c, version: r.out.trim().split(/\s+/)[0] ?? '', bundled: c === bundledTool() };
     } catch {
       /* try next */
     }
   }
   return null;
+}
+
+let nodeRuntime: string | null | undefined;
+/** The app's own Electron binary running as Node.js (ELECTRON_RUN_AS_NODE), if it answers like Node ≥ 20. */
+async function electronAsNode(): Promise<string | null> {
+  if (nodeRuntime !== undefined) return nodeRuntime;
+  nodeRuntime = null;
+  try {
+    const r = await runTool(process.execPath, ['--version'], undefined, { ELECTRON_RUN_AS_NODE: '1' });
+    const m = /^v(\d+)\./.exec(r.out.trim());
+    if (r.code === 0 && m && Number(m[1]) >= 20) nodeRuntime = process.execPath;
+  } catch {
+    nodeRuntime = null;
+  }
+  return nodeRuntime;
 }
 
 function youtubeUrl(raw: string): string {
@@ -376,63 +411,174 @@ function youtubeUrl(raw: string): string {
   return u.toString();
 }
 
+async function listDownloads(dir: string, prefix: string): Promise<string | null> {
+  const names = await fsp.readdir(dir).catch(() => [] as string[]);
+  const files = names.filter((n) => n.startsWith(`${prefix}.`) && !/\.(part|ytdl|temp|json)$/i.test(n));
+  let best: { p: string; size: number } | null = null;
+  for (const n of files) {
+    const p = path.join(dir, n);
+    const st = await fsp.stat(p).catch(() => null);
+    if (st && st.isFile() && st.size > 0 && (!best || st.size > best.size)) best = { p, size: st.size };
+  }
+  return best?.p ?? null;
+}
+
+interface FetchResult {
+  ok: boolean;
+  file?: string;
+  title?: string;
+  /** Command line + what yt-dlp printed. */
+  log: string;
+  /** Only what yt-dlp printed. */
+  output: string;
+}
+
+/** One yt-dlp run: format selector → <dir>/<prefix>.<ext>. */
+async function fetchOnce(tool: string, url: string, dir: string, format: string, prefix: string, js: string | null, progress: (p: number) => void): Promise<FetchResult> {
+  const args = [
+    '--no-playlist',
+    '--no-part',
+    '--no-mtime',
+    '--newline',
+    '--encoding',
+    'utf-8',
+    ...(js ? ['--js-runtimes', `node:${js}`] : []),
+    '-f',
+    format,
+    '-P',
+    dir,
+    '-o',
+    `${prefix}.%(ext)s`,
+    '--no-simulate',
+    '--print',
+    'title',
+    url,
+  ];
+  let log = `$ yt-dlp ${args.map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ')}\n`;
+  const r = await runTool(
+    tool,
+    args,
+    (line) => {
+      const m = /\[download\]\s+([\d.]+)%/.exec(line);
+      if (m) progress(Number(m[1]) / 100);
+    },
+    js ? { ELECTRON_RUN_AS_NODE: '1' } : {},
+  );
+  const output = `${r.out}\n${r.err}`;
+  log += `${output}\n(mã thoát ${r.code})`;
+  if (styleCancelled) return { ok: false, log: `${log}\nĐã hủy.`, output };
+  const file = await listDownloads(dir, prefix);
+  if (r.code !== 0 || !file) return { ok: false, log, output };
+  const title = r.out
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .find((x) => x && !x.startsWith('[') && !x.startsWith(dir) && !/^(WARNING|ERROR)/.test(x));
+  return { ok: true, file, title, log, output };
+}
+
+type DownloadResult =
+  | { ok: true; dir: string; path: string; audioPath?: string; title: string; notes: string[] }
+  | { ok: false; code: 'NO_TOOL' | 'FAILED' | 'CANCELLED'; message: string; detail?: string; canUpdate?: boolean };
+
+async function downloadYoutube(rawUrl: string): Promise<DownloadResult> {
+  styleCancelled = false;
+  const url = youtubeUrl(rawUrl);
+  let tool = await findTool();
+  if (!tool) return { ok: false, code: 'NO_TOOL', message: 'Chưa có công cụ tải video yt-dlp.' };
+  const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'pcgx-style-'));
+  styleDirs.add(dir);
+  const send = (p: number) => win?.webContents.send('style:progress', { pct: Math.max(0, Math.min(1, p)) });
+  const logs: string[] = [];
+  const notes: string[] = [];
+  const fail = async (code: 'FAILED' | 'CANCELLED'): Promise<DownloadResult> => {
+    await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+    styleDirs.delete(dir);
+    const all = logs.join('\n\n');
+    if (code === 'CANCELLED') return { ok: false, code, message: 'Đã hủy tải video.' };
+    return { ok: false, code, message: explainYtdlp(all), detail: tail(all, 30), canUpdate: true };
+  };
+  const clearDir = async () => {
+    for (const n of await fsp.readdir(dir).catch(() => [] as string[])) await fsp.rm(path.join(dir, n), { force: true, recursive: true }).catch(() => {});
+  };
+  const attempt = async (): Promise<DownloadResult | null> => {
+    const js = supportsJsRuntimes(tool!.version) ? await electronAsNode() : null;
+    // 1. one file with picture + sound (≤ 720p is plenty for measuring)
+    const single = 'b[ext=mp4][height<=720]/b[height<=720]/b[ext=mp4]/b';
+    let r = await fetchOnce(tool!.path, url, dir, single, 'video', js, send);
+    logs.push(r.log);
+    if (!r.ok && js && !styleCancelled && /js.?runtime|javascript|\bjsc\b|\bejs\b|\bnode\b/i.test(r.output)) {
+      // the runtime itself may be the problem: try once without it
+      await clearDir();
+      r = await fetchOnce(tool!.path, url, dir, single, 'video', null, send);
+      logs.push(r.log);
+    }
+    if (styleCancelled) return fail('CANCELLED');
+    if (r.ok) return { ok: true, dir, path: r.file!, title: r.title ?? '', notes };
+    // 2. picture and sound as two files (no ffmpeg needed to merge)
+    await clearDir();
+    const v = await fetchOnce(tool!.path, url, dir, 'bv*[height<=720][vcodec^=avc1]/bv*[height<=720][ext=mp4]/bv*[height<=720]/bv*', 'video', js, (p) => send(p * 0.8));
+    logs.push(v.log);
+    if (styleCancelled) return fail('CANCELLED');
+    if (!v.ok) return null;
+    const a = await fetchOnce(tool!.path, url, dir, 'ba[ext=m4a]/ba', 'audio', js, (p) => send(0.8 + p * 0.2));
+    logs.push(a.log);
+    if (styleCancelled) return fail('CANCELLED');
+    if (!a.ok) notes.push('Không tải được phần âm thanh: công thức không có số liệu nhạc nền / âm lượng.');
+    return { ok: true, dir, path: v.file!, audioPath: a.ok ? a.file : undefined, title: v.title ?? '', notes };
+  };
+  let res = await attempt();
+  if (!res && tool.bundled && !styleCancelled) {
+    // an old yt-dlp is the most common cause: update the app's copy once and retry
+    logs.push('--- yt-dlp -U ---');
+    const u = await runTool(tool.path, ['-U']).catch((e) => ({ code: -1, out: '', err: String(e) }));
+    logs.push(`${u.out}\n${u.err}`);
+    const t2 = await findTool();
+    if (t2) {
+      tool = t2;
+      await clearDir();
+      res = await attempt();
+    }
+  }
+  if (res) return res;
+  return fail(styleCancelled ? 'CANCELLED' : 'FAILED');
+}
+
+async function installTool(): Promise<{ path: string; version: string }> {
+  const url = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${YTDLP_NAME}`;
+  const res = await net.fetch(url);
+  if (!res.ok) throw new Error(`Không tải được yt-dlp (HTTP ${res.status}).`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  // a proxy / captive portal answering with a web page is not the tool
+  if (buf.length < 1_000_000 || buf.subarray(0, 64).toString('utf8').trimStart().startsWith('<')) throw new Error('File tải về không phải yt-dlp (mạng trả về trang web). Kiểm tra mạng rồi thử lại.');
+  const target = bundledTool();
+  await fsp.mkdir(path.dirname(target), { recursive: true });
+  const tmp = `${target}.download`;
+  await fsp.writeFile(tmp, buf);
+  if (process.platform !== 'win32') await fsp.chmod(tmp, 0o755);
+  await fsp.rm(target, { force: true }).catch(() => {});
+  await fsp.rename(tmp, target);
+  const t = await findTool();
+  if (!t) throw new Error('Đã tải yt-dlp nhưng không chạy được (phần mềm diệt virus có thể đã chặn).');
+  return t;
+}
+
 function registerStyleIpc(): void {
   handle('style:tool', () => findTool());
-  handle('style:installTool', async () => {
-    const url = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${YTDLP_NAME}`;
-    const res = await net.fetch(url);
-    if (!res.ok) throw new Error(`Không tải được yt-dlp (HTTP ${res.status}).`);
-    const buf = Buffer.from(await res.arrayBuffer());
-    const target = bundledTool();
-    await fsp.mkdir(path.dirname(target), { recursive: true });
-    await fsp.writeFile(target, buf);
-    if (process.platform !== 'win32') await fsp.chmod(target, 0o755);
+  handle('style:installTool', () => installTool());
+  /** Fresh copy of yt-dlp: self-update the app's copy, or download it again. */
+  handle('style:updateTool', async () => {
     const t = await findTool();
-    if (!t) throw new Error('Đã tải yt-dlp nhưng không chạy được.');
-    return t;
-  });
-  handle('style:download', async (rawUrl: string) => {
-    const url = youtubeUrl(rawUrl);
-    const tool = await findTool();
-    if (!tool) return { ok: false, code: 'NO_TOOL', message: 'Chưa có công cụ tải video yt-dlp.' };
-    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'pcgx-style-'));
-    styleDirs.add(dir);
-    const args = [
-      '--no-playlist',
-      '--no-part',
-      '--newline',
-      '-f',
-      'b[ext=mp4][height<=720]/b[ext=mp4]/b[height<=720]/b',
-      '-o',
-      path.join(dir, 'video.%(ext)s'),
-      '--no-simulate',
-      '--print',
-      'title',
-      '--print',
-      'after_move:filepath',
-      url,
-    ];
-    const r = await runTool(tool.path, args, (line) => {
-      const m = /\[download\]\s+([\d.]+)%/.exec(line);
-      if (m) win?.webContents.send('style:progress', { pct: Number(m[1]) / 100 });
-    });
-    if (r.code !== 0) {
-      await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
-      styleDirs.delete(dir);
-      const msg = (r.err.split(/\r?\n/).reverse().find((l) => /ERROR/i.test(l)) ?? r.err.trim().split(/\r?\n/).pop() ?? '').slice(0, 300);
-      return { ok: false, code: 'FAILED', message: msg || `yt-dlp lỗi (mã ${r.code}).` };
+    if (t?.bundled) {
+      const r = await runTool(t.path, ['-U']).catch(() => ({ code: -1, out: '', err: '' }));
+      const after = await findTool();
+      if (r.code === 0 && after) return after;
     }
-    const lines = r.out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-    const filePath = [...lines].reverse().find((l) => l.startsWith(dir)) ?? '';
-    const title = lines.find((l) => !l.startsWith(dir) && !l.startsWith('[')) ?? '';
-    try {
-      await fsp.access(filePath);
-    } catch {
-      return { ok: false, code: 'FAILED', message: 'yt-dlp không báo file đã tải.' };
-    }
-    return { ok: true, dir, path: filePath, title };
+    if (t && !t.bundled && t.path !== bundledTool() && process.env.PCGX_YTDLP) return t; // tests: fake tool
+    return installTool();
   });
+  handle('style:download', (rawUrl: string) => downloadYoutube(rawUrl));
   handle('style:cancel', () => {
+    styleCancelled = true;
     styleProc?.kill();
     styleProc = null;
   });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
 import { LeftPanel } from './LeftPanel';
 import { PreviewPanel } from './PreviewPanel';
@@ -11,6 +11,7 @@ import { RestoreDialog } from './RestoreDialog';
 import { ConsentDialog } from './ConsentDialog';
 import { ChoiceDialog } from './ChoiceDialog';
 import { StyleLearnDialog } from './StyleLearnDialog';
+import { CutTextDialog } from './CutTextDialog';
 import { mockMode } from '../ai/mock';
 import { useShortcuts } from './useShortcuts';
 import { useEditor } from '../state/store';
@@ -21,11 +22,14 @@ import { startAutosave } from '../storage/autosave';
 import { useSettings } from '../storage/settings';
 import { browserSupport } from '../platform/browser';
 import { installTestHooks } from '../platform/testHooks';
+import { PanelResizers, useFittedLayout } from './PanelResizers';
 
 export function App() {
   const dialogs = useEditor((s) => s.dialogs);
   const [dragOver, setDragOver] = useState(false);
   const [support] = useState(browserSupport);
+  const appRef = useRef<HTMLDivElement>(null);
+  const sizes = useFittedLayout(appRef);
   useShortcuts();
 
   useEffect(() => {
@@ -71,12 +75,24 @@ export function App() {
     <>
       {!support.ok && <div className="banner">{support.message}</div>}
       {mockMode() && <div className="banner info">Chế độ kiểm thử: AI dùng provider giả lập (?mockAI), không gửi dữ liệu ra ngoài.</div>}
-      <div className="app" style={!support.ok || mockMode() ? { height: `calc(100% - ${29 * ((support.ok ? 0 : 1) + (mockMode() ? 1 : 0))}px)` } : undefined}>
+      <div
+        className="app"
+        ref={appRef}
+        style={
+          {
+            ...(!support.ok || mockMode() ? { height: `calc(100% - ${29 * ((support.ok ? 0 : 1) + (mockMode() ? 1 : 0))}px)` } : {}),
+            '--left-w': `${sizes.leftW}px`,
+            '--right-w': `${sizes.rightW}px`,
+            '--timeline-h': `${sizes.timelineH}px`,
+          } as React.CSSProperties
+        }
+      >
         <TopBar />
         <LeftPanel />
         <PreviewPanel />
         <RightPanel />
         <Timeline />
+        <PanelResizers appRef={appRef} sizes={sizes} />
       </div>
       <Overlays />
       {dialogs.export && <ExportDialog />}
@@ -84,6 +100,7 @@ export function App() {
       <RestoreDialog />
       <ConsentDialog />
       <StyleLearnDialog />
+      <CutTextDialog />
       <ChoiceDialog />
       {dragOver && <div className="drag-overlay">Thả video, âm thanh hoặc ảnh vào đây</div>}
     </>

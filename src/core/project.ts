@@ -7,6 +7,8 @@ import type {
   Clip,
   ClipAdjust,
   ClipCrop,
+  ClipMotionFx,
+  ClipTransition,
   CropKeyframe,
   ImageClip,
   MediaAsset,
@@ -135,7 +137,30 @@ function parseClip(v: any, i: number, duration: number | undefined): Clip {
   if (adj) clip.adjust = adj;
   const g = optStr(v.groupId);
   if (g) clip.groupId = g;
+  const tr = parseTransition(v.transitionIn);
+  if (tr) clip.transitionIn = tr;
+  const fx = parseFx(v.fx);
+  if (fx) clip.fx = fx;
   return clip;
+}
+
+const TRANSITIONS = ['morph', 'dissolve', 'fade', 'flash', 'blur', 'zoom', 'whip'];
+
+function parseTransition(v: any): ClipTransition | undefined {
+  if (!v || typeof v !== 'object' || !TRANSITIONS.includes(v.kind)) return undefined;
+  const t: ClipTransition = { kind: v.kind, dur: Math.min(2, Math.max(0.05, num(v.dur, 'transitionIn.dur', 0.3))) };
+  if (v.auto === 'cut' || v.auto === 'style') t.auto = v.auto;
+  return t;
+}
+
+function parseFx(v: any): ClipMotionFx | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const z = (x: unknown) => Math.min(2, Math.max(1, num(x, 'fx.zoom', 1)));
+  const fx: ClipMotionFx = { zoomFrom: z(v.zoomFrom), zoomTo: z(v.zoomTo) };
+  const shake = Math.min(5, Math.max(0, num(v.shake, 'fx.shake', 0)));
+  if (shake) fx.shake = shake;
+  if (v.auto === 'cut' || v.auto === 'style') fx.auto = v.auto;
+  return fx.zoomFrom === 1 && fx.zoomTo === 1 && !fx.shake ? undefined : fx;
 }
 
 /** Parse and validate a .timeline.json text. Missing optional fields get defaults. */
@@ -261,7 +286,10 @@ export function parseProject(text: string): ProjectFile {
  * by parseClip), new tracks (music, image, subtitle) and `assets` are added
  * empty by ensureTracks / parseProject. v2 → v3 (2.3.6): the main track may
  * have gaps and image clips; clips may carry audioOffset, flipH, adjust,
- * groupId (all optional, nothing to convert).
+ * groupId (all optional, nothing to convert). v3 → v4 (2.3.8): clips may carry
+ * transitionIn and fx, the subtitle style boxColor / uppercase / wordsPerLine…,
+ * the clean-up log topic / sections / smooth and the reasons offscript /
+ * manual (all optional).
  */
 function migrate(raw: any, version: number): any {
   if (version < 2) return { ...raw, assets: raw.assets ?? [] };
@@ -313,15 +341,23 @@ function parseCue(v: any): SubtitleCue | null {
 
 function parseCleanupLog(v: any): CleanupLog | undefined {
   if (!v || typeof v !== 'object' || !Array.isArray(v.cuts)) return undefined;
-  const reasons = ['silence', 'filler', 'repeat', 'retake', 'stumble'];
-  return {
+  const reasons = ['silence', 'filler', 'repeat', 'retake', 'stumble', 'offscript', 'manual'];
+  const log: CleanupLog = {
     at: str(v.at),
     source: str(v.source),
     removed: num(v.removed, 'removed', 0),
     cuts: v.cuts
       .filter((c: any) => c && typeof c === 'object' && reasons.includes(c.reason))
-      .map((c: any) => ({ start: num(c.start, 'start', 0), end: num(c.end, 'end', 0), reason: c.reason, text: typeof c.text === 'string' ? c.text : undefined, by: c.by === 'gemini' ? 'gemini' : 'local' })),
+      .map((c: any) => ({ start: num(c.start, 'start', 0), end: num(c.end, 'end', 0), reason: c.reason, text: typeof c.text === 'string' ? c.text : undefined, by: c.by === 'gemini' ? 'gemini' : c.by === 'user' ? 'user' : 'local' })),
   };
+  if (typeof v.topic === 'string' && v.topic) log.topic = v.topic;
+  if (Array.isArray(v.sections)) {
+    log.sections = v.sections
+      .filter((x: any) => x && typeof x === 'object' && typeof x.title === 'string')
+      .map((x: any) => ({ start: num(x.start, 'start', 0), title: x.title }));
+  }
+  if (v.smooth && typeof v.smooth === 'object' && ['morph', 'dissolve', 'zoom-alt', 'none'].includes(v.smooth.kind)) log.smooth = { kind: v.smooth.kind, dur: num(v.smooth.dur, 'smooth.dur', 0.24) };
+  return log;
 }
 
 function parseAsset(v: any): MediaAsset | null {

@@ -212,11 +212,9 @@ test.describe('2.3.6', () => {
     await page.goto('/?norestore&mockAI=1');
     await page.evaluate(() => (window as any).__pcgx.settings.getState().update({ consent: { elevenlabs: false, google: false } }));
     await loadFixture(page);
-    await page.getByTestId('tab-short').click();
-    // the button sits above "Chuyển Short bằng AI"
-    const yc = (await page.getByTestId('cleanup-run').boundingBox())!.y;
-    const ya = (await page.getByTestId('ai-short').boundingBox())!.y;
-    expect(yc).toBeLessThan(ya);
+    // 2.3.8: the button has its own tab "AI edit Video" (Chuyển Short stays in "AI short video")
+    await page.getByTestId('tab-edit').click();
+    await expect(page.getByTestId('ai-short')).toHaveCount(0);
     await page.getByTestId('cleanup-run').click();
     await expect(page.getByTestId('cleanup-dialog')).toContainText('Xác nhận tối ưu video');
     await page.getByTestId('choice-cancel').click();
@@ -252,7 +250,8 @@ test.describe('2.3.6', () => {
     await page.setInputFiles('[data-testid=style-file-input]', ZOOM);
     await expect(page.getByTestId('style-result')).toBeVisible({ timeout: 120_000 });
     const rows = await page.locator('[data-testid=style-table] tbody tr').allInnerTexts();
-    expect(rows.length).toBe(7);
+    // 2.3.8: + "Chuyển cảnh" when cuts were found
+    expect(rows.length).toBeGreaterThanOrEqual(7);
     const zoomRow = rows.find((r) => r.startsWith('Zoom'))!;
     expect(zoomRow).toMatch(/[45] zoom giật/);
     expect(rows.find((r) => r.startsWith('Kiểu phụ đề'))).toContain('#FFFFFF');
@@ -264,21 +263,31 @@ test.describe('2.3.6', () => {
     expect(j.motion.punchIns).toBeGreaterThanOrEqual(4);
     // only the formula: no pictures, no transcript
     expect(JSON.stringify(j)).not.toMatch(/base64|data:image|"frames"/);
-    await page.getByTestId('style-apply-subs').click();
+    // 2.3.8: "Áp dụng phong cách vào video" (here: only the subtitle part) needs a video on the timeline
+    await page.keyboard.press('Escape');
+    await loadFixture(page);
+    await page.getByTestId('style-learn').click();
+    await page.setInputFiles('[data-testid=style-open-input]', saved);
+    await expect(page.getByTestId('style-apply-box')).toBeVisible();
+    for (const k of ['pacing', 'zoom', 'transitions', 'shake', 'broll', 'music']) {
+      const box = page.getByTestId(`style-opt-${k}`);
+      if (await box.isChecked()) await box.uncheck();
+    }
+    await page.getByTestId('style-apply').click();
     expect(await state<number>(page, "s => s.doc.tracks.find(t => t.kind === 'subtitle').style.posY")).toBeCloseTo(0.72, 2);
   });
 
-  test('hướng dẫn sử dụng nhiều trang và dòng bản quyền V2.3.6 by ThachHoang', async ({ page }) => {
+  test('hướng dẫn sử dụng nhiều trang và dòng bản quyền V2.3.8 by ThachHoang', async ({ page }) => {
     await page.goto('/?norestore');
     await page.getByTestId('help-open').click();
     await expect(page.getByTestId('help-page')).toHaveText(/Trang 1\/\d+/);
-    await expect(page.getByTestId('help-author')).toContainText('V2.3.6 by ThachHoang');
+    await expect(page.getByTestId('help-author')).toContainText('V2.3.8 by ThachHoang');
     await page.getByTestId('help-next').click();
     await expect(page.getByTestId('help-page')).toHaveText(/Trang 2\//);
     await page.getByTestId('help-prev').click();
     await expect(page.getByTestId('help-body')).toContainText('Bắt đầu');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Cài đặt' }).click();
-    await expect(page.getByTestId('settings-author')).toContainText('V2.3.6 by ThachHoang');
+    await expect(page.getByTestId('settings-author')).toContainText('V2.3.8 by ThachHoang');
   });
 });

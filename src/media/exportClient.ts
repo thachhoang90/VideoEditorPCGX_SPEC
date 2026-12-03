@@ -15,6 +15,8 @@ export interface ExportResult {
   duration: number;
   frames: number;
   audioEncoder: string;
+  /** 2.3.8: transitions drawn (morph = really warped, fallback = morph that had to cross-fade). */
+  transitions?: { morph: number; dissolve: number; other: number; fallback: number };
 }
 
 export interface RunningExport {
@@ -57,7 +59,7 @@ export function runExport(job: ExportJob, sink: OutputSink, onProgress: (p: numb
               settled = true;
               worker.terminate();
               onProgress(1, 'Xong');
-              resolve({ duration: msg.duration, frames: msg.frames, audioEncoder: msg.audioEncoder });
+              resolve({ duration: msg.duration, frames: msg.frames, audioEncoder: msg.audioEncoder, transitions: msg.transitions });
             })
             .catch((err) => fail(new Error(`Lỗi đóng file: ${(err as Error)?.message ?? err}`)));
           break;

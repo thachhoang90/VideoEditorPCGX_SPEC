@@ -114,7 +114,9 @@ async function run(job: AnalysisJob): Promise<void> {
   // ---------- audio ----------
   let audio: AudioAnalysis | null = null;
   let energyArr: Uint8Array | null = null;
-  const aTrack = job.hasAudio ? await input.getPrimaryAudioTrack() : null;
+  // 2.3.8: the sound may come from its own file (YouTube picture and sound downloaded apart)
+  const audioInput = job.audioSource ? openInput(job.audioSource) : null;
+  const aTrack = job.hasAudio ? await (audioInput ?? input).getPrimaryAudioTrack() : null;
   if (aTrack && !job.skipAudio) {
     const ta = performance.now();
     post({ type: 'progress', value: 0, stage: 'Đang phân tích âm thanh…' });
@@ -333,6 +335,7 @@ async function run(job: AnalysisJob): Promise<void> {
   stats.videoSeconds = (performance.now() - tv) / 1000;
   stats.timing = Object.fromEntries(Object.entries(timing).map(([k, v]) => [k, Math.round(v) / 1000]));
   input.dispose();
+  audioInput?.dispose();
   post({ type: 'done', elapsed: (performance.now() - t0) / 1000, stats });
 }
 

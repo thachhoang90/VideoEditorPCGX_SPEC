@@ -1,13 +1,20 @@
-// "Tối ưu video có thoại": find what to cut in a talking video from its
-// word-level transcript (source time) — long silences, filler sounds (ừm, ờ…),
-// immediate word repeats / stutters, and retakes (the same sentence said again:
-// the LAST take is kept, it is usually the cleanest) — then remove those
-// ranges from the main track. Pure functions; Gemini suggestions are merged in
-// by the caller (state/cleanupActions.ts).
-import type { Clip, ProjectDoc, TranscriptWord } from './types';
-import { clipDuration, isImageClip, mainClips, uid, withMainClips } from './timeline';
+// "Tối ưu video có thoại" / "AI edit Video": find what to cut in a talking
+// video from its word-level transcript (source time) — long silences, filler
+// sounds (ừm, ờ…), immediate word repeats / stutters, and retakes (the same
+// sentence said again: the LAST take is kept, it is usually the cleanest) —
+// then remove those ranges from the main track. 2.3.8: cut edges are moved to
+// the quietest point of the audio (word timings are never exact), useless
+// tiny cuts are skipped, speech-free slivers between two cuts are removed and
+// the jump cuts that remain can be smoothed (morph cut, dissolve, alternate
+// framing). Pure functions; Gemini suggestions are merged in by the caller
+// (state/cleanupActions.ts).
+import type { CleanupReason, Clip, ProjectDoc, SmoothKind, TranscriptWord } from './types';
+import { clipDuration, clipEnd, isImageClip, mainClips, splitFx, uid, withMainClips } from './timeline';
 
-export type CutReason = 'silence' | 'filler' | 'repeat' | 'retake' | 'stumble';
+export { splitFx };
+import { byteToDb } from './audioAnalysis';
+
+export type CutReason = CleanupReason;
 
 export interface CleanupCut {
   /** Source time (s). */
@@ -16,8 +23,10 @@ export interface CleanupCut {
   reason: CutReason;
   /** The words removed (empty for silences). */
   text?: string;
-  /** Who found it: the local rules or Gemini. */
-  by?: 'local' | 'gemini';
+  /** Who found it: the local rules, Gemini, or the editor (edited cut script / subtitles). */
+  by?: 'local' | 'gemini' | 'user';
+  /** Only cut inside this clip (cuts made on the timeline); otherwise every clip showing that source time. */
+  clipId?: string;
 }
 
 export interface CleanupOptions {
@@ -25,13 +34,36 @@ export interface CleanupOptions {
   fillers: boolean;
   repeats: boolean;
   retakes: boolean;
+  /** Off-script talk found by Gemini (behind the scenes, "cắt", counting in…). */
+  offscript: boolean;
   /** Pauses longer than this (s) are shortened. */
   maxPause: number;
   /** Breathing room kept on each side of speech when a pause is cut (s). */
   pad: number;
+  /** Silences shorter than this are left alone: a jump cut for 0,2 s gains nothing (s). */
+  minCut: number;
+  /** A speech-free sliver shorter than this between two cuts is cut too (s). */
+  minKeep: number;
+  smooth: SmoothKind;
+  smoothDur: number;
+  /** Rebuild the subtitles from the words that remain. */
+  regenSubs: boolean;
 }
 
-export const DEFAULT_CLEANUP: CleanupOptions = { silence: true, fillers: true, repeats: true, retakes: true, maxPause: 0.6, pad: 0.15 };
+export const DEFAULT_CLEANUP: CleanupOptions = {
+  silence: true,
+  fillers: true,
+  repeats: true,
+  retakes: true,
+  offscript: true,
+  maxPause: 0.6,
+  pad: 0.15,
+  minCut: 0.3,
+  minKeep: 0.35,
+  smooth: 'morph',
+  smoothDur: 0.24,
+  regenSubs: true,
+};
 
 export const REASON_LABEL: Record<CutReason, string> = {
   silence: 'Khoảng lặng',
@@ -39,6 +71,15 @@ export const REASON_LABEL: Record<CutReason, string> = {
   repeat: 'Lặp từ',
   retake: 'Nói lại (giữ lần sau)',
   stumble: 'Nói vấp',
+  offscript: 'Hậu trường / ngoài lề',
+  manual: 'Cắt theo bản sửa',
+};
+
+export const SMOOTH_LABEL: Record<SmoothKind, string> = {
+  morph: 'Morph cut (khuyên dùng)',
+  dissolve: 'Hòa trộn nhanh',
+  'zoom-alt': 'Đổi cỡ khung xen kẽ',
+  none: 'Không làm mượt',
 };
 
 /** Filler sounds that are never real words (Vietnamese + English). */
@@ -98,7 +139,9 @@ export function phraseOverlap(a: string[], b: string[]): number {
  * Local rules. Returns cuts in source time, not overlapping, sorted.
  * `duration`: source length (leading / trailing silence is cut too).
  */
-export function detectCuts(words: TranscriptWord[], duration: number, o: CleanupOptions = DEFAULT_CLEANUP): CleanupCut[] {
+export type RuleOptions = Pick<CleanupOptions, 'silence' | 'fillers' | 'repeats' | 'retakes' | 'maxPause' | 'pad'>;
+
+export function detectCuts(words: TranscriptWord[], duration: number, o: RuleOptions = DEFAULT_CLEANUP): CleanupCut[] {
   const cuts: CleanupCut[] = [];
   const ws = words.filter((w) => w.end > w.start && normWord(w.text));
   if (!ws.length) return [];
@@ -172,7 +215,7 @@ export function detectCuts(words: TranscriptWord[], duration: number, o: Cleanup
   return mergeCuts(cuts, duration);
 }
 
-const PRIORITY: Record<CutReason, number> = { retake: 5, stumble: 4, repeat: 3, filler: 2, silence: 1 };
+const PRIORITY: Record<CutReason, number> = { manual: 7, offscript: 6, retake: 5, stumble: 4, repeat: 3, filler: 2, silence: 1 };
 
 /**
  * Non-overlapping, sorted cut list for the log and the edit: more specific
@@ -246,6 +289,7 @@ export function applyCuts(doc: ProjectDoc, cuts: CleanupCut[]): { doc: ProjectDo
     const pieces: Array<[number, number]> = [];
     let s = c.sourceStart;
     for (const cut of sorted) {
+      if (cut.clipId && cut.clipId !== c.id) continue;
       if (cut.end <= s || cut.start >= c.sourceEnd) continue;
       if (cut.start > s) pieces.push([s, Math.min(cut.start, c.sourceEnd)]);
       s = Math.max(s, cut.end);
@@ -254,8 +298,21 @@ export function applyCuts(doc: ProjectDoc, cuts: CleanupCut[]): { doc: ProjectDo
     if (s < c.sourceEnd) pieces.push([s, c.sourceEnd]);
     const kept = pieces.filter(([a, b]) => b - a >= 0.08);
     let t = start;
+    const span = c.sourceEnd - c.sourceStart;
     kept.forEach(([a, b], k) => {
-      out.push({ ...c, id: k === 0 ? c.id : uid(), sourceStart: a, sourceEnd: b, start: t, crop: { ...c.crop, keyframes: [...c.crop.keyframes] } });
+      const piece: Clip = {
+        ...c,
+        id: k === 0 ? c.id : uid(),
+        sourceStart: a,
+        sourceEnd: b,
+        start: t,
+        crop: { ...c.crop, keyframes: [...c.crop.keyframes] },
+        fx: splitFx(c.fx, (a - c.sourceStart) / span, (b - c.sourceStart) / span),
+      };
+      // the clip's own transition belongs to its first piece only
+      if (k > 0 || a > c.sourceStart + 1e-6) delete piece.transitionIn;
+      if (!piece.fx) delete piece.fx;
+      out.push(piece);
       t += (b - a) / sp;
     });
     const before = clipDuration(c);
@@ -264,6 +321,194 @@ export function applyCuts(doc: ProjectDoc, cuts: CleanupCut[]): { doc: ProjectDo
     removedTotal += before - after;
   }
   return { doc: withMainClips(doc, out), removed: r3(removedTotal) };
+}
+
+/**
+ * Timeline ranges → cuts inside the video clips they cover (source time, one
+ * cut per clip piece, tagged with the clip id so a duplicated moment elsewhere
+ * on the track is not touched).
+ */
+export function timelineRangesToCuts(clips: Clip[], ranges: Array<{ start: number; end: number; text?: string }>, reason: CutReason = 'manual'): CleanupCut[] {
+  const out: CleanupCut[] = [];
+  for (const r of ranges) {
+    for (const c of clips) {
+      if (isImageClip(c)) continue;
+      const a = Math.max(r.start, c.start);
+      const b = Math.min(r.end, clipEnd(c));
+      if (b - a < 0.02) continue;
+      const sp = c.speed || 1;
+      out.push({ start: r3(c.sourceStart + (a - c.start) * sp), end: r3(c.sourceStart + (b - c.start) * sp), reason, text: r.text, by: 'user', clipId: c.id });
+    }
+  }
+  return out;
+}
+
+// ---------------- 2.3.8: cut edges on the audio ----------------
+
+/** Audio level of the source: `energy[i]` = RMS (dB mapped -80..0 → 0..255) of the window i / rate. */
+export interface EnergyEnvelope {
+  rate: number;
+  energy: Uint8Array;
+}
+
+function envDb(env: EnergyEnvelope, t: number): number {
+  const i = Math.floor(t * env.rate);
+  return i >= 0 && i < env.energy.length ? byteToDb(env.energy[i]) : -80;
+}
+
+/** "Speech" level: noise floor (10th percentile) + 10 dB, kept between -62 and -32 dB. */
+export function speechThreshold(env: EnergyEnvelope): number {
+  if (!env.energy.length) return -40;
+  const sorted = Array.from(env.energy).sort((a, b) => a - b);
+  const floor = byteToDb(sorted[Math.floor(sorted.length * 0.1)]);
+  return Math.min(-32, Math.max(-62, floor + 10));
+}
+
+/** From t, walk forward (dir 1) or back (dir -1) while the audio is above `thr`; where it drops. */
+export function speechEdge(env: EnergyEnvelope, t: number, dir: 1 | -1, thr: number, maxDur = 0.35): number {
+  const n = env.energy.length;
+  let i = Math.floor(t * env.rate);
+  if (i < 0 || i >= n || envDb(env, t) <= thr) return t;
+  const limit = Math.ceil(maxDur * env.rate);
+  let k = 0;
+  while (i >= 0 && i < n && byteToDb(env.energy[i]) > thr && k < limit) {
+    i += dir;
+    k++;
+  }
+  return dir > 0 ? i / env.rate : (i + 1) / env.rate;
+}
+
+/** The quietest moment in [a, b] (ties: closest to `pref`). */
+export function quietest(env: EnergyEnvelope, a: number, b: number, pref: number): number {
+  if (!(b > a)) return pref;
+  const i0 = Math.max(0, Math.floor(a * env.rate));
+  const i1 = Math.min(env.energy.length - 1, Math.ceil(b * env.rate) - 1);
+  if (i1 < i0) return pref;
+  let best = -1;
+  let bestV = Infinity;
+  let bestD = Infinity;
+  for (let i = i0; i <= i1; i++) {
+    const v = env.energy[i];
+    const t = (i + 0.5) / env.rate;
+    const d = Math.abs(t - pref);
+    if (v < bestV - 1 || (Math.abs(v - bestV) <= 1 && d < bestD)) {
+      best = i;
+      bestV = v;
+      bestD = d;
+    }
+  }
+  if (best < 0) return pref;
+  return Math.min(b, Math.max(a, (best + 0.5) / env.rate));
+}
+
+/**
+ * 2.3.8 clean-up of a cut list (source time, sorted, not overlapping):
+ * 1. with the audio level: a silence cut never eats the tail / onset of a
+ *    word the transcript timed too short, other cut edges move to the
+ *    quietest point nearby (never into a word that stays);
+ * 2. silences shorter than `minCut` are not cut (a jump cut for nothing);
+ * 3. a speech-free sliver shorter than `minKeep` between two cuts is cut too
+ *    (it would flash on screen between two jump cuts).
+ */
+export function refineCuts(cuts: CleanupCut[], words: TranscriptWord[], duration: number, o: CleanupOptions, env?: EnergyEnvelope | null): CleanupCut[] {
+  const ws = words.filter((w) => w.end > w.start && normWord(w.text)).sort((a, b) => a.start - b.start);
+  const mid = (w: TranscriptWord) => (w.start + w.end) / 2;
+  const inCut = (t: number) => cuts.some((c) => t >= c.start && t < c.end);
+  const kept = ws.filter((w) => !inCut(mid(w)));
+  const thr = env ? speechThreshold(env) : -40;
+  let out = cuts.map((c) => ({ ...c }));
+  if (env && env.energy.length) {
+    for (const c of out) {
+      let prev: TranscriptWord | undefined;
+      let next: TranscriptWord | undefined;
+      for (const w of kept) {
+        if (mid(w) < c.start) prev = w;
+        else if (mid(w) >= c.end) {
+          next = w;
+          break;
+        }
+      }
+      const lo = prev ? prev.end : 0;
+      const hi = next ? next.start : duration;
+      if (c.reason === 'silence') {
+        if (prev) {
+          const off = speechEdge(env, prev.end - 0.03, 1, thr);
+          if (off + 0.04 > c.start) c.start = Math.min(c.end, off + 0.04);
+        }
+        if (next) {
+          const on = speechEdge(env, next.start + 0.03, -1, thr);
+          if (on - 0.04 < c.end) c.end = Math.max(c.start, on - 0.04);
+        }
+      } else {
+        const s = quietest(env, Math.max(lo, c.start - 0.08), Math.min(c.start + 0.04, c.end - 0.03), c.start);
+        const e = quietest(env, Math.max(c.end - 0.04, s + 0.03), Math.min(hi, c.end + 0.08), c.end);
+        c.start = s;
+        c.end = Math.max(e, s + 0.03);
+      }
+    }
+  }
+  out = out.filter((c) => (c.reason === 'silence' ? c.end - c.start >= o.minCut - 1e-6 : c.end - c.start >= 0.06)).sort((a, b) => a.start - b.start);
+  for (let i = 0; i + 1 < out.length; i++) {
+    const a = out[i];
+    const b = out[i + 1];
+    const gap = b.start - a.end;
+    if (gap <= 0 || gap >= o.minKeep) continue;
+    if (kept.some((w) => mid(w) > a.end && mid(w) < b.start)) continue;
+    if (PRIORITY[a.reason] <= PRIORITY[b.reason]) a.end = b.start;
+    else b.start = a.end;
+  }
+  return mergeCuts(out, duration);
+}
+
+// ---------------- 2.3.8: smoothing the jump cuts ----------------
+
+/** Two video clips back to back on the timeline whose pictures do not continue (a cut was made between them). */
+export function isJumpCut(prev: Clip, cur: Clip): boolean {
+  if (isImageClip(prev) || isImageClip(cur)) return false;
+  if (Math.abs(cur.start - clipEnd(prev)) > 0.02) return false;
+  return Math.abs(cur.sourceStart - prev.sourceEnd) > 0.02;
+}
+
+export function jumpCutCount(clips: Clip[]): number {
+  let n = 0;
+  for (let i = 1; i < clips.length; i++) if (isJumpCut(clips[i - 1], clips[i])) n++;
+  return n;
+}
+
+/** Framing used on every other piece by "Đổi cỡ khung xen kẽ". */
+export const ALT_ZOOM = 1.12;
+
+/**
+ * Put the chosen smoothing on every jump cut of the main track. Smoothing set
+ * earlier by this function (auto: 'cut') is replaced; transitions / zooms the
+ * user (or the style) set by hand are left alone.
+ */
+export function smoothJumpCuts(clips: Clip[], kind: SmoothKind, dur: number): Clip[] {
+  let alt = false;
+  return clips.map((c, i) => {
+    let nc = c;
+    if (c.transitionIn?.auto === 'cut') {
+      nc = { ...nc };
+      delete nc.transitionIn;
+    }
+    if (c.fx?.auto === 'cut') {
+      nc = { ...nc };
+      delete nc.fx;
+    }
+    const prev = clips[i - 1];
+    if (!prev || !isJumpCut(prev, c)) {
+      alt = false;
+      return nc;
+    }
+    if (kind === 'morph' || kind === 'dissolve') {
+      const d = Math.min(dur, clipDuration(c) * 0.45, clipDuration(prev) * 0.6);
+      if (d >= 0.06 && !nc.transitionIn) nc = { ...nc, transitionIn: { kind, dur: r3(d), auto: 'cut' } };
+    } else if (kind === 'zoom-alt') {
+      alt = !alt;
+      if (alt && !nc.fx) nc = { ...nc, fx: { zoomFrom: ALT_ZOOM, zoomTo: ALT_ZOOM, auto: 'cut' } };
+    }
+    return nc;
+  });
 }
 
 function r3(v: number): number {

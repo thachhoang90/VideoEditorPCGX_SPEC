@@ -14,6 +14,8 @@ export interface AnalysisJob {
   baseUrl: string;
   /** Only look at the first `limit` seconds ("AI học phong cách" on long videos). */
   limit?: number;
+  /** 2.3.8: read the sound from this file instead of `source`. */
+  audioSource?: SourceRef;
 }
 
 export type AnalysisOut =

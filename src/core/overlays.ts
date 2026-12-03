@@ -39,8 +39,17 @@ export function layoutLines(ctx: Ctx2D, text: string, maxWidth: number): string[
   return out;
 }
 
-export function drawSubtitle(ctx: Ctx2D, text: string, style: SubtitleStyle, outW: number, outH: number): void {
-  if (!text.trim()) return;
+/** "#RRGGBB" + opacity → rgba() (fallback: semi-transparent black). */
+export function rgba(hex: string | undefined, alpha: number): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex ?? '');
+  if (!m) return `rgba(0,0,0,${alpha})`;
+  const v = parseInt(m[1], 16);
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${Math.max(0, Math.min(1, alpha))})`;
+}
+
+export function drawSubtitle(ctx: Ctx2D, rawText: string, style: SubtitleStyle, outW: number, outH: number): void {
+  if (!rawText.trim()) return;
+  const text = style.uppercase ? rawText.toLocaleUpperCase('vi-VN') : rawText;
   const size = Math.max(8, Math.round(style.size * outH));
   ctx.save();
   ctx.font = `700 ${size}px ${SUBTITLE_FONT}`;
@@ -55,7 +64,7 @@ export function drawSubtitle(ctx: Ctx2D, text: string, style: SubtitleStyle, out
   if (style.box) {
     const wMax = Math.max(...lines.map((l) => ctx.measureText(l).width));
     const pad = size * 0.35;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillStyle = rgba(style.boxColor ?? '#000000', style.boxOpacity ?? 0.55);
     const bx = outW / 2 - wMax / 2 - pad;
     const by = top - pad * 0.6;
     const bw = wMax + pad * 2;
@@ -66,7 +75,7 @@ export function drawSubtitle(ctx: Ctx2D, text: string, style: SubtitleStyle, out
   lines.forEach((l, i) => {
     const y = top + lh * (i + 0.5);
     if (style.outline) {
-      ctx.strokeStyle = 'rgba(0,0,0,0.95)';
+      ctx.strokeStyle = style.outlineColor ? rgba(style.outlineColor, 0.95) : 'rgba(0,0,0,0.95)';
       ctx.lineWidth = Math.max(2, size * 0.16);
       ctx.strokeText(l, outW / 2, y);
     }

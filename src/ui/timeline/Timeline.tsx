@@ -8,6 +8,7 @@ import { usePlayback } from '../../state/playback';
 import { engine } from '../../media/player';
 import { useAssets } from '../../media/assets';
 import { clipDuration, clipEdges, clipEnd, isImageClip, isMagnetic, mainClips, snapTime, timelineDuration, trimClip, updateClips } from '../../core/timeline';
+import { TRANSITION_LABEL } from '../../core/fx';
 import { moveSelectionInTime, reorderSelection, type SelMap } from '../../core/groups';
 import { addCue, imageTrimBounds, itemEnd, items, MAX_IMAGE_ROWS, moveImages, moveItems, trimAudioClip, updateItems, usedImageRows, type FreeItem, type FreeKind } from '../../core/tracks';
 import { removeManualKeyframe } from '../../core/cropOps';
@@ -721,6 +722,10 @@ function VideoLane({
               </span>
             )}
             {clip.groupId && <span className="group-mark" title="Thuộc một nhóm (Ctrl+Shift+G để bỏ nhóm)">⛓</span>}
+            {clip.transitionIn && (
+              <span className={`tr-mark k-${clip.transitionIn.kind}`} style={{ width: Math.max(6, Math.min(width / 2, clip.transitionIn.dur * pps)) }} title={`Chuyển cảnh: ${TRANSITION_LABEL[clip.transitionIn.kind]} (${clip.transitionIn.dur.toFixed(2).replace('.', ',')} s)`} data-testid="tr-mark" />
+            )}
+            {clip.fx && width > 30 && <span className="fx-mark" title={`Hiệu ứng: zoom ${Math.round(clip.fx.zoomFrom * 100)}% → ${Math.round(clip.fx.zoomTo * 100)}%${clip.fx.shake ? `, rung ${clip.fx.shake}%` : ''}`}>⤢</span>}
             <div className="trim l" onPointerDown={(e) => onTrimDown(e, clip, 'start')} title="Kéo để cắt mép đầu" />
             <div className="trim r" onPointerDown={(e) => onTrimDown(e, clip, 'end')} title="Kéo để cắt mép cuối" />
           </div>

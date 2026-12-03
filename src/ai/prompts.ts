@@ -149,6 +149,19 @@ export function transcribePrompt(language: string): string {
 export const CLEANUP_SCHEMA = {
   type: 'object',
   properties: {
+    topic: { type: 'string', description: 'Chủ đề chính của bài nói, một dòng ngắn (tiếng Việt)' },
+    sections: {
+      type: 'array',
+      description: 'Các phần nội dung chính theo thứ tự (câu hỏi / ý lớn), dùng làm tiêu đề mục cho người dựng',
+      items: {
+        type: 'object',
+        properties: {
+          start: { type: 'number', description: 'Giây bắt đầu phần này (mốc lời đầu tiên được GIỮ của phần)' },
+          title: { type: 'string', description: 'Tiêu đề ngắn của phần, ví dụ câu hỏi được trả lời' },
+        },
+        required: ['start', 'title'],
+      },
+    },
     cuts: {
       type: 'array',
       items: {
@@ -156,7 +169,12 @@ export const CLEANUP_SCHEMA = {
         properties: {
           start: { type: 'number', description: 'Giây bắt đầu đoạn cần bỏ (theo mốc trong bản chép lời)' },
           end: { type: 'number', description: 'Giây kết thúc đoạn cần bỏ' },
-          reason: { type: 'string', enum: ['retake', 'stumble', 'filler', 'repeat'], description: 'retake = câu/ý nói lại (bỏ lần trước, giữ lần sau cùng); stumble = nói vấp, nói hỏng giữa chừng; filler = à, ừ, ừm, ờ...; repeat = lặp từ' },
+          reason: {
+            type: 'string',
+            enum: ['retake', 'stumble', 'filler', 'repeat', 'offscript'],
+            description:
+              'retake = câu/ý nói lại (bỏ lần trước, giữ lần sau cùng); stumble = nói vấp, nói hỏng giữa chừng; filler = à, ừ, ừm, ờ...; repeat = lặp từ; offscript = lời ngoài nội dung: hậu trường, trao đổi kịch bản với người quay, đọc/nhắc câu hỏi, đếm "3-2-1", "cắt", "làm lại", "được chưa"',
+          },
           text: { type: 'string', description: 'Phần lời bị bỏ' },
         },
         required: ['start', 'end', 'reason'],
@@ -166,13 +184,15 @@ export const CLEANUP_SCHEMA = {
   required: ['cuts'],
 } as const;
 
-export const SYSTEM_CLEANUP = `Bạn là biên tập viên dựng video nói chuyện (vlog, bài giảng, review) chuyên làm sạch lời.
+export const SYSTEM_CLEANUP = `Bạn là biên tập viên dựng video nói chuyện (vlog, bài giảng, review, tư vấn sức khỏe) chuyên làm sạch lời.
 Nhiệm vụ: đọc bản chép lời có mốc thời gian và chỉ ra các đoạn cần CẮT BỎ để video gọn, liền mạch:
-- retake: người nói nói lại cùng một câu/ý (thu lại vì nói chưa tốt). Bỏ các lần trước, GIỮ lần nói sau cùng vì thường chuẩn nhất.
+- retake: người nói nói lại cùng một câu/ý (thu lại vì nói chưa tốt). Bỏ các lần trước, GIỮ lần nói sau cùng vì thường chuẩn nhất. Một lần nói hỏng có thể dài nhiều câu: bỏ trọn từ đầu lần hỏng đến ngay trước lần nói lại.
 - stumble: nói vấp, nói hỏng nửa chừng rồi sửa lại, câu bỏ dở.
 - filler: tiếng đệm vô nghĩa (à, ừ, ừm, ờ, ơ, kiểu như...) khi đứng riêng.
-- repeat: lặp từ liền nhau ("tôi tôi", "cái này cái này") — bỏ lần đầu.
-Quy tắc: không cắt nội dung có ý nghĩa; không cắt giữa một từ; start/end lấy đúng mốc đầu/cuối từ trong dữ liệu; không liệt kê khoảng lặng (app tự xử lý); nếu không có gì cần cắt thì trả mảng rỗng. Chỉ trả về JSON đúng schema.`;
+- repeat: lặp từ liền nhau ("tôi tôi", "cái này cái này", "thực thực tế") — bỏ lần đầu.
+- offscript: lời không thuộc nội dung gửi người xem: hậu trường, trao đổi kịch bản với người quay, người quay đọc câu hỏi, đếm "3-2-1", "cắt", "làm lại nhé", "được chưa", nhận xét sau khi nói xong.
+Quy tắc: không cắt nội dung có ý nghĩa; không cắt giữa một từ; start/end lấy đúng mốc đầu/cuối từ trong dữ liệu; không liệt kê khoảng lặng (app tự xử lý); nếu không có gì cần cắt thì trả mảng rỗng.
+Ngoài danh sách cắt, ghi topic (chủ đề) và sections: các phần nội dung chính theo thứ tự (ví dụ mỗi câu hỏi được trả lời là một phần), start = mốc lời đầu tiên được giữ của phần, title ngắn gọn. Chỉ trả về JSON đúng schema.`;
 
 export function cleanupPrompt(lines: string): string {
   return ['Bản chép lời theo cụm từ, mỗi dòng: [bắt đầu-kết thúc] nội dung (mốc tính bằng giây từ đầu video).', '', lines].join('\n');
@@ -189,11 +209,12 @@ export const STYLE_SCHEMA = {
         found: { type: 'boolean', description: 'Video có phụ đề / chữ chạy theo lời nói không' },
         position: { type: 'string', enum: ['trên', 'giữa', 'dưới'] },
         posY: { type: 'number', description: 'Tâm khối chữ theo chiều dọc, 0 = mép trên, 1 = mép dưới' },
-        sizePct: { type: 'number', description: 'Chiều cao chữ (một dòng) / chiều cao khung, ví dụ 0.05' },
-        color: { type: 'string', description: 'Màu chữ chính dạng #RRGGBB' },
+        sizePct: { type: 'number', description: 'Chiều cao chữ HOA của một dòng chia cho chiều cao khung hình, ví dụ 0.05 (đo cẩn thận, phụ đề thường 0.03-0.08)' },
+        color: { type: 'string', description: 'Màu của CHỮ (không phải màu nền) dạng #RRGGBB' },
         outline: { type: 'boolean' },
         outlineColor: { type: 'string', description: '#RRGGBB' },
         box: { type: 'boolean', description: 'Có nền/khung màu sau chữ' },
+        boxColor: { type: 'string', description: 'Màu của nền/khung sau chữ dạng #RRGGBB (ví dụ vàng #FFD400), bỏ trống nếu không có nền' },
         wordsPerLine: { type: 'number', description: 'Số chữ (từ) trung bình mỗi dòng' },
         linesPerCue: { type: 'number', description: 'Số dòng mỗi lần hiện' },
         uppercase: { type: 'boolean' },

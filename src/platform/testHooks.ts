@@ -8,6 +8,10 @@ import * as analysis from '../state/analysisActions';
 import * as short from '../state/shortActions';
 import * as ai from '../state/aiActions';
 import { useSettings } from '../storage/settings';
+import * as cleanup from '../state/cleanupActions';
+import * as style from '../state/styleActions';
+import { morphSelfTest } from '../media/selfTest';
+import { useLayout } from '../state/layout';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -19,5 +23,9 @@ export function installTestHooks(): void {
     short,
     ai,
     settings: useSettings,
+    cleanup,
+    style,
+    morphSelfTest,
+    layout: useLayout,
   };
 }

@@ -60,9 +60,36 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
 ## 10. Giới hạn của các tính năng 2.3.6
 
 - **AI học phong cách — tải YouTube**: chỉ bản Windows tải được (trình duyệt chặn). App dùng công cụ mã nguồn mở **yt-dlp**; lần đầu hỏi tải yt-dlp (~18 MB) từ trang GitHub chính thức về thư mục dữ liệu của app. YouTube thay đổi thường xuyên nên yt-dlp cũ có thể hỏng: xóa file `yt-dlp.exe` trong thư mục dữ liệu của app (`%APPDATA%\Video Editor PCGX - thsky\bin`) để app tải bản mới. Tải video YouTube có thể trái điều khoản của YouTube với một số video: chỉ phân tích video bạn được phép dùng. Môi trường build không vào được YouTube nên luồng tải chỉ được thử bằng yt-dlp giả lập (smoke test Electron); **chưa thử với YouTube thật**.
-- **AI học phong cách — độ chính xác**: zoom/rung, B-roll, nhạc nền là **ước tính** bằng thuật toán (đã kiểm tra trên video tổng hợp: 5/5 zoom giật đúng, 0 báo nhầm trên video có vật chuyển động). Camera cầm tay rung thật cũng được tính là "rung nhẹ". Kiểu phụ đề và mô tả hook chỉ có khi có key Gemini (đọc từ ~10 khung hình), chưa thử với Gemini thật. Video dài hơn 10 phút chỉ đo 10 phút đầu. Công thức chưa tự áp dụng nhịp cắt / zoom vào dự án (mới có "Áp dụng kiểu phụ đề").
+- **AI học phong cách — độ chính xác**: zoom/rung, B-roll, nhạc nền là **ước tính** bằng thuật toán (đã kiểm tra trên video tổng hợp: 5/5 zoom giật đúng, 0 báo nhầm trên video có vật chuyển động). Camera cầm tay rung thật cũng được tính là "rung nhẹ". Kiểu phụ đề và mô tả hook chỉ có khi có key Gemini (đọc từ ~10 khung hình), chưa thử với Gemini thật. Video dài hơn 10 phút chỉ đo 10 phút đầu. _(2.3.8: công thức đã áp dụng được nhịp cắt, zoom, chuyển cảnh, rung, B-roll, nhạc nền, xem mục 11.)_
 - **Tối ưu video có thoại**: chất lượng phụ thuộc bản chép lời (ElevenLabs chính xác từng từ; không có key ElevenLabs thì Gemini chép lời với mốc gần đúng nên điểm cắt kém hơn). Quy tắc "nói lại" so khớp câu theo từ (≥ 75 % giống nhau, hoặc câu trước là phần đầu của câu sau) trong 3 câu kế tiếp; câu điệp ý cố tình (nhắc lại để nhấn mạnh) cũng có thể bị cắt — xem nhật ký và Hoàn tác nếu cần. "à", "á" chỉ bị coi là tiếng đệm khi đứng riêng giữa hai khoảng nghỉ. Chưa thử với ElevenLabs/Gemini thật (đã thử bằng provider giả).
 - **Làn video tự do**: khi Hút dính tắt, kéo đoạn video đè lên đoạn khác thì đoạn bị đè được đẩy sang phải (không có làn video thứ hai để chồng hình). Xem trước qua khoảng trống / đoạn ảnh chạy theo đồng hồ máy; vào lại đoạn video có thể khựng rất ngắn như mục 6. Chuyển Short (AI/thủ công) và Tối ưu luôn xếp đoạn liền nhau.
 - **Âm thanh kéo lệch**: khi xem trước, tiếng của đoạn bị kéo lệch được phát bằng một trình phát riêng, lệch tối đa ~0,25 giây; file xuất luôn khớp mẫu. Chỉ dịch được cả đoạn âm thanh (chưa cắt mép âm thanh độc lập với hình).
 - **Nhóm**: khi Hút dính bật, đoạn video trong nhóm chỉ đổi thứ tự (các mục khác dịch theo); phụ đề trong nhóm đi theo lời nói của đoạn video chứ không dịch cứng theo nhóm. Nhân bản không giữ nhóm cho bản sao.
 - **Điều chỉnh màu / lật ngang**: áp cho đoạn trên làn video (video và ảnh), chưa áp cho ảnh phủ ở làn Ảnh.
+
+## 11. Giới hạn của các tính năng 2.3.8
+
+- **Tải YouTube**: môi trường build vẫn không vào được YouTube, nên các thay đổi chỉ được thử bằng yt-dlp giả lập trong smoke test Electron. Các thay đổi gồm: ghi UTF-8, tìm file trong thư mục, Electron làm trình chạy JavaScript, tải hình và tiếng riêng, tự cập nhật, giải thích lỗi. **Chưa thử với YouTube thật và yt-dlp thật.** Ảnh lỗi người dùng gửi kèm yêu cầu 2.3.8 chưa đến được phiên làm việc (ảnh thứ 3 là bảng kết quả phân tích), nên nguyên nhân cụ thể trên máy người dùng chưa được xác nhận; các sửa đổi nhắm vào những nguyên nhân hay gặp nhất trên Windows. Nếu vẫn lỗi, bấm "Sao chép nhật ký" trong khung lỗi và gửi lại.
+  - Trình chạy JavaScript dùng chính file Electron của app ở chế độ Node.js (đã thử: Electron 45 trả về Node v24). Nếu yt-dlp vẫn báo thiếu trình chạy, có thể cài Deno (deno.com); yt-dlp tự dùng Deno khi có.
+  - Video yêu cầu đăng nhập (giới hạn tuổi, hội viên) hoặc bị YouTube đòi xác minh "không phải robot" không tải tự động được: tải về máy rồi chọn file.
+- **Morph cut**:
+  - Chỉ hợp với cùng một cảnh quay, máy đứng yên, người nói xê dịch hoặc nghiêng đầu ít. Khi người nói quay hẳn đầu, tay che mặt hoặc đổi tư thế lớn, phần uốn hình có thể méo hoặc có bóng mờ trong khoảng 0,2 giây. Khi đó chọn "Hòa trộn nhanh" hoặc "Đổi cỡ khung xen kẽ" cho điểm cắt đó (cột Thuộc tính → Chuyển cảnh & hiệu ứng).
+  - Chuyển động được đo trên ảnh thu nhỏ (cạnh dài 192 px), nên chi tiết rất nhỏ như ngón tay hay khẩu hình không được nội suy riêng.
+  - Morph cut cần WebGL2; máy không có WebGL thì app tự hòa trộn thay. Đã thử trên Chromium headless (SwiftShader).
+- **Xem trước chuyển cảnh**: chuyển cảnh chỉ hiện khi phát qua điểm cắt. Dừng rồi nhảy thẳng vào giữa một chuyển cảnh thì thấy hình của đoạn sau như khi chưa có chuyển cảnh. File xuất luôn đúng.
+- **Âm thanh ở điểm cắt** vẫn nối thẳng, chỉ có fade 5 ms để không kêu tách; không hòa âm hai bên điểm cắt.
+- **Đặt điểm cắt theo mức âm**: nền ồn hoặc nhạc nền to làm "chỗ lặng nhất" kém rõ; khi đó điểm cắt gần như theo mốc của bản chép lời như 2.3.6. Ở chế độ AI giả lập (`?mockAI=1`) bước đo mức âm được bỏ qua vì bản chép lời giả không khớp âm thanh thật (bật lại bằng `&mockEnergy=1`).
+- **Tóm tắt kịch bản cắt**:
+  - Áp dụng sẽ dựng lại làn Video từ văn bản. Đoạn mới lấy khung, tốc độ, âm lượng, màu, zoom của đoạn cũ ở cùng thời điểm. Nhóm (Ctrl+G) và âm thanh kéo lệch (audioOffset) của các đoạn video không được giữ.
+  - Thêm chữ mới không tạo ra được lời nói: chữ thêm chỉ vào phụ đề.
+  - Phần sửa chữ được ghi vào bản chép lời của dự án. Ctrl+Z trả lại video và phụ đề nhưng không trả lại chữ trong bản chép lời.
+  - Một đoạn không còn dòng lời nào vẫn được giữ nguyên. Muốn bỏ cả đoạn thì xóa từ dòng [ĐOẠN …].
+- **Phụ đề sau cắt**: các khối được khớp theo số thứ tự. Nếu đánh số lại cả file, app coi mọi khối là đã sửa. Khi không có bản chép lời, xóa vài từ trong khối chỉ đổi chữ, không cắt hình.
+- **Áp dụng phong cách**:
+  - "Nhịp cắt" tạo điểm đổi khung (100 % ↔ 112 %) ở chỗ ngắt lời, không cắt bỏ nội dung.
+  - Kiểu chuyển cảnh được đoán từ khung hình nên có thể nhầm, ví dụ chuyển động nhanh trong cảnh dễ bị coi là "lướt".
+  - B-roll chỉ lấy ảnh đã có trong thư viện, không tự tìm ảnh.
+  - Nhạc nền lấy file âm thanh đầu tiên của thư viện, không lặp lại khi nhạc ngắn hơn video.
+  - Phần hook không áp dụng tự động.
+  - Công thức lưu bằng 2.3.6 không có số liệu chuyển cảnh: phân tích lại video mẫu.
+- **Cỡ cột** lưu riêng cho từng trình duyệt hoặc từng máy (localStorage), không theo dự án.

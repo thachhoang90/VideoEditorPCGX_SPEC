@@ -34,5 +34,5 @@ export type ExportWorkerIn =
 export type ExportWorkerOut =
   | { type: 'chunk'; id: number; position: number; data: Uint8Array }
   | { type: 'progress'; value: number; detail: string }
-  | { type: 'done'; duration: number; frames: number; audioEncoder: string }
+  | { type: 'done'; duration: number; frames: number; audioEncoder: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number } }
   | { type: 'error'; message: string };

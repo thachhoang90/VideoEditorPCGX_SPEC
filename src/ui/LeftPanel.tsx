@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Film, Upload, Music, Image as ImageIcon, ScanSearch, CircleCheck, Square, Sparkles } from 'lucide-react';
+import { Film, Upload, Music, Image as ImageIcon, ScanSearch, CircleCheck, Square, Sparkles, Wand2 } from 'lucide-react';
 import { AssetLibrary } from './AssetLibrary';
 import { useEditor } from '../state/store';
 import { importVideo } from '../state/actions';
@@ -8,8 +8,9 @@ import { codecLabel } from '../media/source';
 import { ShortPanel } from './ShortPanel';
 import { ANALYSIS_TASK_LABEL, ANALYSIS_VERSION, startAnalysis, stopAnalysis } from '../state/analysisActions';
 import { AiOptionsList } from './AiOptionsList';
+import { CleanupPanel } from './CleanupPanel';
 
-type Tab = 'video' | 'audio' | 'image' | 'short';
+type Tab = 'video' | 'audio' | 'image' | 'short' | 'edit';
 
 export function LeftPanel() {
   const [tab, setTab] = useState<Tab>('video');
@@ -28,8 +29,11 @@ export function LeftPanel() {
           <button className={tab === 'image' ? 'on' : ''} onClick={() => setTab('image')} role="tab" data-testid="tab-image">
             <ImageIcon size={14} /> Ảnh{nImage ? ` (${nImage})` : ''}
           </button>
-          <button className={tab === 'short' ? 'on' : ''} onClick={() => setTab('short')} role="tab" data-testid="tab-short" title="Chuyển Short, Tối ưu video có thoại">
-            <Sparkles size={14} /> Chuyển Short
+          <button className={tab === 'short' ? 'on' : ''} onClick={() => setTab('short')} role="tab" data-testid="tab-short" title="Chuyển video dài thành video ngắn (AI hoặc thủ công)">
+            <Sparkles size={14} /> AI short video
+          </button>
+          <button className={tab === 'edit' ? 'on' : ''} onClick={() => setTab('edit')} role="tab" data-testid="tab-edit" title="Tối ưu video có thoại: cắt khoảng lặng, tiếng đệm, nói vấp, nói lại; làm mượt điểm cắt">
+            <Wand2 size={14} /> AI edit Video
           </button>
         </div>
         {tab === 'video' && <ImportSection />}
@@ -42,6 +46,7 @@ export function LeftPanel() {
           <AiOptionsList />
         </>
       )}
+      {tab === 'edit' && <CleanupPanel />}
     </aside>
   );
 }

@@ -1,7 +1,8 @@
 /// <reference lib="webworker" />
 // Export worker: decodes the source with Mediabunny, paints each output frame
 // (crop / fit+blur, speed-aware, mirror + colour adjust; black in gaps, still
-// pictures for image clips) plus image overlays and subtitles on an
+// pictures for image clips; 2.3.8: zoom / shake and transitions between
+// clips, morph cut included) plus image overlays and subtitles on an
 // OffscreenCanvas, renders the audio mix (original audio + added audio) and
 // encodes H.264 + AAC into MP4. Bytes are streamed to the main thread.
 import {
@@ -20,6 +21,8 @@ import {
 } from 'mediabunny';
 import { registerAacEncoder } from '@mediabunny/aac-encoder';
 import { frameLayout, paintFrame, type DrawFn } from '../core/crop';
+import { hasIncomingTransition, motionLayout, needsCapture } from '../core/fx';
+import { TransitionCompositor } from './transitions';
 import { clipDuration } from '../core/timeline';
 import { cueAt } from '../core/tracks';
 import { drawImageClip, drawSubtitle } from '../core/overlays';
@@ -183,11 +186,20 @@ async function run(job: ExportJob): Promise<void> {
 
   // Clips are sorted by start and never overlap; gaps between them are black
   // (overlays and subtitles still show), image clips show their picture.
+  const tc = new TransitionCompositor();
   let k = 0;
   for (let ci = 0; ci < job.clips.length; ci++) {
     const clip = job.clips[ci];
     const dur = clipDuration(clip);
     const sp = clip.speed || 1;
+    const prevClip = job.clips[ci - 1];
+    const incoming = hasIncomingTransition(job.clips, ci) ? clip.transitionIn : undefined;
+    const capture = needsCapture(job.clips, ci);
+    /** Transition into this clip, then keep its last frames for the next one (before overlays). */
+    const afterPaint = (local: number, frame: number, last: number) => {
+      if (incoming && prevClip) tc.compose(ctx, canvas, incoming, local, prevClip.id, clip.id);
+      if (capture && frame >= last - 2) tc.capture(canvas, clip.id);
+    };
     const firstFrame = Math.min(totalFrames, Math.max(k, Math.round(clip.start * fps)));
     const endFrame = ci === job.clips.length - 1 ? totalFrames : Math.min(totalFrames, Math.round((clip.start + dur) * fps));
     for (; k < firstFrame; k++) {
@@ -201,8 +213,10 @@ async function run(job: ExportJob): Promise<void> {
       const layout = bmp ? frameLayout(bmp.width, bmp.height, job.aspect, clip, 0, [], job.outW, job.outH) : null;
       const draw: DrawFn = (c, sx, sy, sw, sh, dx, dy, dw, dh) => c.drawImage(bmp!, sx, sy, sw, sh, dx, dy, dw, dh);
       for (; k < endFrame; k++) {
-        if (bmp && layout) paintFrame(ctx, draw, layout, job.outW, job.outH, bmp.width, bmp.height, fx);
+        const local = k / fps - clip.start;
+        if (bmp && layout) paintFrame(ctx, draw, motionLayout(layout, clip, local, job.outW, job.outH, bmp.width, bmp.height), job.outW, job.outH, bmp.width, bmp.height, fx);
         else black();
+        afterPaint(local, k, endFrame);
         await emit(k);
       }
       continue;
@@ -221,13 +235,15 @@ async function run(job: ExportJob): Promise<void> {
       }
       const st = times[k - first];
       const use = sample ?? lastSample;
+      const local = k / fps - clip.start;
       if (use) {
         const draw: DrawFn = (c, sx, sy, sw, sh, dx, dy, dw, dh) => use.draw(c, sx, sy, sw, sh, dx, dy, dw, dh);
-        const layout = frameLayout(job.srcW, job.srcH, job.aspect, clip, st, job.autoKeyframes, job.outW, job.outH);
+        const layout = motionLayout(frameLayout(job.srcW, job.srcH, job.aspect, clip, st, job.autoKeyframes, job.outW, job.outH), clip, local, job.outW, job.outH, job.srcW, job.srcH);
         paintFrame(ctx, draw, layout, job.outW, job.outH, job.srcW, job.srcH, fx);
       } else {
         black();
       }
+      afterPaint(local, k, endFrame);
       await emit(k);
       if (sample && sample !== lastSample) {
         lastSample?.close();
@@ -253,5 +269,5 @@ async function run(job: ExportJob): Promise<void> {
   input.dispose();
   for (const im of job.images) im.bitmap.close();
   for (const m of job.mainImages) m.bitmap.close();
-  post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder });
+  post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder, transitions: { ...tc.stats } });
 }

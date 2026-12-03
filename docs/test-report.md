@@ -1,5 +1,41 @@
 # Báo cáo kiểm thử
 
+## Bản 2.3.8 (2026-12-03)
+
+Môi trường như các bản trước: container Linux 4 nhân, không GPU, Node 22, Chromium headless (Playwright 1.63, WebGL qua SwiftShader), ffmpeg/ffprobe.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | **149/149 đạt** (20 file) |
+| E2E (Playwright, Chromium) | **32/32 đạt**. Lượt chạy toàn bộ: 31/32 (3,8 phút); bài còn lại là bài cũ của G1 kỳ vọng schema version 3, đã sửa thành 4. Chạy lại G1 + 2.3.6 + 2.3.8 + ảnh chụp: 17/17 đạt (2,0 phút) |
+| Smoke test Electron đóng gói (Linux) | Đạt: các bước của 2.3.6 (nạp, `media://` Range, safeStorage, mở lại theo đường dẫn, phân tích 5 cảnh, xuất 1080×1920 4,01 s có audio, âm thanh giữ đường dẫn, AI học phong cách qua yt-dlp giả lập, thư mục tạm đã xóa). Thêm: mọi lần gọi yt-dlp có `--encoding utf-8` và `-P <thư mục>`; có `--js-runtimes node:<Electron của app>` kèm `ELECTRON_RUN_AS_NODE=1`; tình huống không có bản một file → đúng 3 lần gọi (một file → hình `bv*` → tiếng `ba`), phân tích được cả nhạc nền từ file tiếng riêng, thư mục tạm đã xóa; tình huống YouTube đòi "không phải robot" → thông báo tiếng Việt, có nhật ký và nút "Cập nhật yt-dlp rồi thử lại" |
+
+Bài mới:
+
+| Test | Kết quả |
+|---|---|
+| Unit `flow.test.ts` (3): khối có vân dịch (7, 4) px trên nền đứng yên → flow trong khối ≈ (7, 4), nền ≈ 0, sai số sau bù < 60 % ban đầu; morph ở giữa đặt khối ở nửa đường, sai số nhỏ hơn hòa trộn; hai cảnh khác nhau → hòa trộn, hai khung giống nhau → không cần | Đạt |
+| Unit `cleanupRefine.test.ts` (4): ngưỡng tiếng nói và mép tiếng (không đi quá 0,35 s), khoảng lặng không ăn đầu từ khi bản chép lời ghi mốc trễ 0,2 s, bỏ khoảng lặng < 0,3 s, cắt luôn mảnh không lời < 0,35 s giữa hai chỗ cắt, mép cắt tiếng đệm dời về chỗ lặng | Đạt |
+| Unit `cutScript.test.ts` (11): định dạng mốc mm:ss.ss; kịch bản có chủ đề, [ĐOẠN – tiêu đề | Nguồn], [CẮT BỎ | … | Hậu trường], "- Cắt" tiếng đệm, không còn "ừm" trong lời; khứ hồi không sửa → cùng các đoạn; xóa câu thì cắt câu đó, [GIỮ] lấy lại khối, xóa "- Cắt" giữ lại tiếng đệm, các đoạn liền từ 0; sửa chữ chỉ đổi phụ đề, xóa từ thì cắt; báo lỗi mốc sai; SRT khứ hồi không đổi; xóa khối thì cắt lời, xóa từ thì cắt từ, sửa chữ chỉ đổi chữ; cắt theo timeline chỉ đụng đúng đoạn; làm mượt (morph ở điểm cắt nhảy, không ở chỗ liền mạch; zoom xen kẽ; giữ chuyển cảnh đặt tay); phụ đề tạo lại không còn lời đã cắt | Đạt |
+| Unit `styleApply.test.ts` (7): đủ mục khi thư viện có ảnh và nhạc; áp dụng một lần: nhịp cắt chỉ cắt giữa các từ, xen kẽ 112 %, thời lượng giữ nguyên 60 s, chuyển cảnh "làm mờ" ≤ 40 % điểm cắt, rung, phụ đề nền vàng ≤ 3 chữ/dòng, B-roll phủ toàn khung, nhạc nền 20 %; áp dụng lại không nhân đôi; giữ chuyển cảnh/zoom đặt tay; yt-dlp: `--js-runtimes` từ 2025.11.12, giải thích lỗi tiếng Việt (robot, định dạng, 403, riêng tư, JavaScript), đuôi nhật ký bỏ dòng tiến độ | Đạt |
+| Unit `styleMath.test.ts` (thêm 5): cỡ chữ 8 % khung 1280×720 → 4,5 % khung 1080×1920; giữ nền vàng, chữ đen trên nền tối được đổi màu cho đủ tương phản, chữ tối không nền thêm viền trắng; nhận diện cắt thẳng / hòa trộn / mờ qua đen / lóe sáng / làm mờ; thống kê chuyển cảnh | Đạt |
+| Unit `projectV4.test.ts` (4): lưu/mở giữ `transitionIn`, `fx`, kiểu phụ đề mới, lý do `offscript`/`manual`, chủ đề, tiêu đề phần, cách làm mượt; bỏ chuyển cảnh lạ và hiệu ứng rỗng; từ chối file version 5; tách đoạn thì tách cả zoom, chuyển cảnh ở phần trái | Đạt |
+| E2E kéo cột: trái 300 → > 410 px, phải 290 → > 380 px, khung xem trước hẹp lại > 200 px; tải lại vẫn giữ; kéo quá tay thì khung xem trước vẫn ≥ 318 px và cột phải ≥ 218 px; bấm đúp về 300 / 290; kéo timeline cao thêm > 60 px | Đạt |
+| E2E tab: cột trái 220 px → 5 tab xuống nhiều hàng, không tab nào bị cắt chữ ("AI short video", "AI edit Video" đủ chữ); tab AI short video chỉ có Chuyển Short, tab AI edit Video chỉ có Tối ưu | Đạt |
+| E2E morph WebGL trong Chromium (`morphSelfTest`): có WebGL2, vẽ bằng morph, sai số ở giữa chuyển cảnh **14,5** so với hòa trộn **26,5** | Đạt |
+| E2E AI edit Video (provider giả): mặc định Morph cut; sau tối ưu ≥ 3 điểm cắt có morph 0,05–0,25 s, timeline có dải đánh dấu; phát xem trước qua các điểm cắt → bộ vẽ chuyển cảnh chạy (12 khung hòa trộn: khối màu trong video thử nhảy quá xa nên tự hòa trộn); xuất 720p → **7 khung morph + 7 khung hòa trộn, không khung nào rơi về hòa trộn vì thiếu WebGL trong worker**, thời lượng ffprobe lệch < 0,25 s; đổi sang Đổi cỡ khung xen kẽ → hết chuyển cảnh, ≥ 2 đoạn 112 % | Đạt |
+| E2E Tóm tắt kịch bản cắt: có chủ đề, [ĐOẠN 1 – Mở đầu | Nguồn: mm:ss.ss - mm:ss.ss], "Bài học đầu tiên", [CẮT BỎ … Nói lại]; chỉ đọc cho tới khi bấm Sửa nội dung; xóa dòng "Cảm ơn các bạn đã xem." → Cập nhật → hỏi "Bạn có muốn áp dụng cập nhật vào video đang dựng không?"; "Chưa, sửa tiếp" giữ cửa sổ và video; đồng ý → video ngắn hơn > 1,2 s, phụ đề không còn "Cảm ơn" | Đạt |
+| E2E Phụ đề sau cắt: SRT đánh số từ 1; sửa chữ khối 1, xóa khối 2 → khối 1 đổi chữ, câu của khối 2 biến mất khỏi phụ đề, video ngắn hơn > 0,5 s; một Ctrl+Z trả lại | Đạt |
+| E2E AI học phong cách áp dụng đầy đủ (file `zoom_12s.mp4`, thư viện 1 ảnh + 1 nhạc): khối "Áp dụng phong cách vào video đang dựng" bật sẵn Zoom và Phụ đề; báo cáo có Zoom và Phụ đề; có đoạn được thêm zoom; phụ đề `posY 0,72`, 4 chữ/dòng, cỡ < 6 %; công thức lưu ra là version 2, có `transitions`, có zoom vào/ra; một Ctrl+Z bỏ hết | Đạt |
+| E2E cũ cập nhật: nút Tối ưu ở tab AI edit Video; bảng phong cách ≥ 7 hàng; áp dụng kiểu phụ đề qua khối mới; dòng "V2.3.8 by ThachHoang"; schema 4 | Đạt |
+
+Ảnh chụp mới: `12-tom-tat-kich-ban-cat.png`, `13-ap-dung-phong-cach.png`; `10-toi-uu-video-co-thoai.png` chụp lại với tab AI edit Video (toàn bộ ảnh chụp lại theo giao diện 2.3.8).
+
+Chưa kiểm thử được: YouTube thật với yt-dlp thật (proxy chặn), ElevenLabs/Gemini thật, morph cut trên video người nói thật, `.exe` 2.3.8 trên Windows thật.
+
+---
+
 ## Bản 2.3.6 (2026-12-03)
 
 Môi trường như các bản trước: container Linux 4 nhân, không GPU, Node 22, Chromium headless (Playwright 1.63), ffmpeg/ffprobe.

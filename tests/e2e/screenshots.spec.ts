@@ -96,8 +96,8 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${DIR}/09-anh-nhieu-lop.png` });
 
-  // 2.3.6: tab "Chuyển Short" with "Tối ưu video có thoại" and its log
-  await page.getByTestId('tab-short').click();
+  // 2.3.6 / 2.3.8: tab "AI edit Video" with "Tối ưu video có thoại", smoothing and its log
+  await page.getByTestId('tab-edit').click();
   await page.getByTestId('cleanup-run').click();
   await page.getByTestId('choice-ok').click();
   await page.getByTestId('cleanup-log').waitFor();
@@ -108,6 +108,13 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.waitForTimeout(700);
   await page.screenshot({ path: `${DIR}/10-toi-uu-video-co-thoai.png` });
 
+  // 2.3.8: "Tóm tắt kịch bản cắt" window (editable)
+  await page.getByTestId('open-script').click();
+  await page.getByTestId('cut-edit').click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${DIR}/12-tom-tat-kich-ban-cat.png` });
+  await page.getByTestId('cut-close').click();
+
   // 2.3.6: "AI học phong cách"
   await page.getByTestId('style-learn').click();
   await page.getByTestId('style-name').fill('Zoom mỗi 2 giây');
@@ -115,4 +122,14 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.getByTestId('style-result').waitFor({ timeout: 120_000 });
   await page.evaluate(() => (window as any).__pcgx.editor.setState({ toasts: [] }));
   await page.screenshot({ path: `${DIR}/11-ai-hoc-phong-cach.png` });
+
+  // 2.3.8: "Áp dụng phong cách vào video đang dựng"
+  await page.getByTestId('style-apply').click();
+  await page.getByTestId('style-applied').waitFor();
+  await page.evaluate(() => {
+    (window as any).__pcgx.editor.setState({ toasts: [] });
+    document.querySelector('[data-testid=style-apply-box]')?.scrollIntoView();
+  });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${DIR}/13-ap-dung-phong-cach.png` });
 });

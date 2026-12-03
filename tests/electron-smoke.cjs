@@ -9,7 +9,17 @@ const fs = require('fs');
 (async () => {
   const exe = path.resolve('release/linux-unpacked/video-editor-pcgx');
   // 2.3.6: a fake yt-dlp (copies a fixture) for "AI học phong cách"
-  const app = await _electron.launch({ executablePath: exe, args: ['--no-sandbox', '--password-store=basic'], env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1', PCGX_YTDLP: path.resolve('tests/fake-yt-dlp.cjs') } });
+  // 2.3.8: the fake reads its mode from a file and logs its arguments
+  fs.mkdirSync(path.resolve('test-results'), { recursive: true });
+  const modeFile = path.resolve('test-results/fake-ytdlp-mode.txt');
+  const argLog = path.resolve('test-results/fake-ytdlp-args.log');
+  fs.writeFileSync(modeFile, 'ok');
+  fs.rmSync(argLog, { force: true });
+  const app = await _electron.launch({
+    executablePath: exe,
+    args: ['--no-sandbox', '--password-store=basic'],
+    env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1', PCGX_YTDLP: path.resolve('tests/fake-yt-dlp.cjs'), FAKE_YTDLP_MODE_FILE: modeFile, FAKE_YTDLP_LOG: argLog },
+  });
   const win = await app.firstWindow();
   win.on('console', (m) => { if (m.type() === 'error') console.log('renderer error:', m.text().slice(0, 200)); });
   await win.waitForLoadState('domcontentloaded');
@@ -84,6 +94,34 @@ const fs = require('fs');
   });
   out.styleTmpLeft = fs.readdirSync(require('os').tmpdir()).filter((d) => d.startsWith('pcgx-style-')).length;
   await win.screenshot({ path: 'test-results/electron-style.png' });
+  // 2.3.8: the app's Electron runs as Node.js for yt-dlp, UTF-8 output, file found by listing the folder
+  const calls = fs.readFileSync(argLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.args.includes('-f'));
+  out.ytdlpArgs = { jsRuntime: calls.some((c) => c.args.some((a) => /^node:/.test(a)) && c.runAsNode === '1'), utf8: calls.every((c) => c.args.includes('--encoding')), viaFolder: calls.every((c) => c.args.includes('-P')) };
+  // 2.3.8: no single-file format → picture and sound downloaded apart, both analysed
+  fs.writeFileSync(modeFile, 'split');
+  fs.writeFileSync(argLog, '');
+  await win.getByTestId('style-again').click();
+  await win.getByTestId('style-url').fill('https://youtu.be/abcdefghijk');
+  await win.getByTestId('style-run-url').click();
+  await win.getByTestId('style-result').waitFor({ timeout: 180000 });
+  const splitCalls = fs.readFileSync(argLog, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((c) => c.args.includes('-f'));
+  out.styleSplit = {
+    formats: splitCalls.map((c) => c.args[c.args.indexOf('-f') + 1].split('/')[0]),
+    music: await win.evaluate(() => document.querySelector('[data-testid=style-table]')?.textContent?.includes('Nhạc nền')),
+    tmpLeft: fs.readdirSync(require('os').tmpdir()).filter((d) => d.startsWith('pcgx-style-')).length,
+  };
+  // 2.3.8: a YouTube refusal is explained in Vietnamese, with the log and "update yt-dlp and retry"
+  fs.writeFileSync(modeFile, 'bot');
+  await win.getByTestId('style-again').click();
+  await win.getByTestId('style-url').fill('https://youtu.be/abcdefghijk');
+  await win.getByTestId('style-run-url').click();
+  await win.getByTestId('style-error').waitFor({ timeout: 60000 });
+  out.styleBot = await win.evaluate(() => ({
+    text: document.querySelector('[data-testid=style-error]')?.textContent?.slice(0, 120),
+    detail: !!document.querySelector('[data-testid=style-error-detail]')?.textContent?.includes('not a bot'),
+    retry: !!document.querySelector('[data-testid=style-update-retry]'),
+  }));
+  fs.writeFileSync(modeFile, 'ok');
   await win.keyboard.press('Escape');
   await win.screenshot({ path: 'test-results/electron.png' });
   console.log(JSON.stringify(out, null, 1));

@@ -1,6 +1,6 @@
 // Subtitles: SRT parse/serialize, words → cues segmentation, line wrapping,
 // and mapping a source-time transcript onto the edited timeline.
-import type { Clip, SubtitleCue, TranscriptWord } from './types';
+import type { Clip, SubtitleCue, SubtitleStyle, TranscriptWord } from './types';
 
 export interface CueInput {
   start: number;
@@ -73,6 +73,23 @@ export interface SegmentOptions {
   minDuration: number;
   /** Pause (s) that always starts a new cue. */
   pause: number;
+  /** 2.3.8: at most this many words per cue (short "pop" subtitles). */
+  maxWords?: number;
+  /** 2.3.8: break lines every N words instead of balancing characters. */
+  wordsPerLine?: number;
+}
+
+/** Cue segmentation that follows the subtitle style of the project (2.3.8). */
+export function segmentOptionsFor(style: SubtitleStyle): Partial<SegmentOptions> {
+  const maxLines = Math.max(1, Math.min(4, Math.round(style.maxLines ?? 2)));
+  const wpl = style.wordsPerLine ? Math.max(1, Math.min(20, Math.round(style.wordsPerLine))) : undefined;
+  return {
+    maxCharsPerLine: style.maxCharsPerLine,
+    maxLines,
+    maxWords: wpl ? wpl * maxLines : undefined,
+    wordsPerLine: wpl,
+    maxDuration: wpl && wpl * maxLines <= 6 ? 3 : DEFAULT_SEGMENT.maxDuration,
+  };
 }
 
 export const DEFAULT_SEGMENT: SegmentOptions = { maxCharsPerLine: 32, maxLines: 2, maxDuration: 5, minDuration: 0.8, pause: 0.6 };
@@ -89,7 +106,7 @@ export function wordsToCues(words: TranscriptWord[], o: Partial<SegmentOptions> 
   const flush = () => {
     if (!cur.length) return;
     const text = cur.map((w) => w.text).join(' ').replace(/\s+([,.!?…;:])/g, '$1');
-    cues.push({ start: cur[0].start, end: cur[cur.length - 1].end, text: wrapLines(text, opt.maxCharsPerLine, opt.maxLines) });
+    cues.push({ start: cur[0].start, end: cur[cur.length - 1].end, text: opt.wordsPerLine ? wrapWords(text, opt.wordsPerLine, opt.maxLines) : wrapLines(text, opt.maxCharsPerLine, opt.maxLines) });
     cur = [];
   };
   for (const w of words) {
@@ -101,7 +118,8 @@ export function wordsToCues(words: TranscriptWord[], o: Partial<SegmentOptions> 
       const gap = w.start - prev.end > opt.pause;
       const speaker = !!(w.speaker && prev.speaker && w.speaker !== prev.speaker);
       const clauseBreak = CLAUSE_END.test(prev.text) && nextText.length > maxChars * 0.6;
-      if (tooLong || tooSlow || gap || speaker || clauseBreak) flush();
+      const tooMany = !!opt.maxWords && cur.length >= opt.maxWords;
+      if ((tooLong && !opt.maxWords) || tooMany || tooSlow || gap || speaker || clauseBreak) flush();
     }
     cur.push(w);
     if (SENTENCE_END.test(w.text)) flush();
@@ -116,6 +134,54 @@ export function wordsToCues(words: TranscriptWord[], o: Partial<SegmentOptions> 
     cues[i].end = r3(Math.max(cues[i].end, cues[i].start + 0.2));
   }
   return cues;
+}
+
+/** Lines of `perLine` words (at most maxLines lines; the rest stays on the last line). */
+export function wrapWords(text: string, perLine: number, maxLines = 2): string {
+  const words = text.replace(/\s*\n\s*/g, ' ').split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  for (let i = 0; i < words.length; i += perLine) lines.push(words.slice(i, i + perLine).join(' '));
+  if (lines.length > maxLines) lines.splice(maxLines - 1, lines.length, lines.slice(maxLines - 1).join(' '));
+  return lines.join('\n');
+}
+
+/**
+ * Split existing cues (no word timings) into smaller ones that follow the
+ * style: the time of each cue is shared out by character count (2.3.8,
+ * "Áp dụng kiểu phụ đề" when the project has no transcript).
+ */
+export function resplitCues(cues: Array<Pick<SubtitleCue, 'start' | 'end' | 'text'>>, style: SubtitleStyle, timelineWords?: TranscriptWord[] | null): CueInput[] {
+  const o = { ...DEFAULT_SEGMENT, ...segmentOptionsFor(style) };
+  const norm = (t: string) => t.toLowerCase().replace(/[.,!?…;:"'“”‘’()[\]{}«»\-–—]/g, '');
+  const out: CueInput[] = [];
+  for (const c of cues) {
+    const words = c.text.replace(/\s*\n\s*/g, ' ').split(/\s+/).filter(Boolean);
+    if (!words.length) continue;
+    // the real word timings when the cue still says what was spoken
+    const spoken = (timelineWords ?? []).filter((w) => (w.start + w.end) / 2 >= c.start && (w.start + w.end) / 2 < c.end);
+    let timed: TranscriptWord[];
+    if (spoken.length === words.length && spoken.every((w, i) => norm(w.text) === norm(words[i]))) {
+      timed = spoken.map((w, i) => ({ text: words[i], start: Math.max(c.start, w.start), end: Math.min(c.end, w.end) }));
+    } else {
+      const total = words.reduce((n, w) => n + w.length + 1, 0);
+      let t = c.start;
+      timed = words.map((w) => {
+        const d = ((c.end - c.start) * (w.length + 1)) / total;
+        const tw = { text: w, start: t, end: t + d };
+        t += d;
+        return tw;
+      });
+    }
+    const parts = wordsToCues(timed, { ...o, pause: Infinity, minDuration: 0 });
+    // the pieces of one cue together cover its whole time
+    if (parts.length) {
+      parts[0].start = c.start;
+      for (let i = 0; i + 1 < parts.length; i++) parts[i].end = parts[i + 1].start;
+      parts[parts.length - 1].end = c.end;
+    }
+    out.push(...parts);
+  }
+  return out;
 }
 
 /** Break text into at most maxLines balanced lines of ≈ maxChars characters. */

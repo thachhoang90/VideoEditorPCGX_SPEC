@@ -13,11 +13,12 @@ import {
   motionStats,
   musicStats,
   pacingStats,
-  subtitleStyleFrom,
+  transitionStats,
   type StyleFormula,
   type SubtitleLook,
 } from '../core/styleMath';
-import { setSubtitleStyle, subtitleStyle } from '../core/tracks';
+import { applyStyle, type StyleApplyOptions } from '../core/styleApply';
+import { mainClips } from '../core/timeline';
 import { runAnalysisOnce, runStyleWorker } from '../media/analysisRunner';
 import { probeSource, type SourceRef } from '../media/source';
 import { electron } from '../platform/electron';
@@ -38,6 +39,14 @@ interface StyleState {
   stage: string;
   formula: StyleFormula | null;
   error?: string;
+  /** 2.3.8: last lines of the yt-dlp log (shown under "Chi tiết lỗi"). */
+  errorDetail?: string;
+  /** 2.3.8: offer "Cập nhật yt-dlp rồi thử lại". */
+  canUpdate?: boolean;
+  /** 2.3.8: link of the last YouTube attempt (for "thử lại"). */
+  lastUrl?: string;
+  /** 2.3.8: what the last "Áp dụng phong cách" did. */
+  applied?: string[];
   /** Message about the deleted download (shown under the summary). */
   cleanupNote?: string;
 }
@@ -48,7 +57,7 @@ let cancelers: Array<() => void> = [];
 let busy = false;
 
 export function openStyleLearn(): void {
-  useStyleLearn.setState({ open: true, error: undefined });
+  useStyleLearn.setState({ open: true, error: undefined, errorDetail: undefined, canUpdate: false });
 }
 
 export function closeStyleLearn(): void {
@@ -63,7 +72,7 @@ export function cancelStyleLearn(): void {
 }
 
 export function resetStyleLearn(): void {
-  useStyleLearn.setState({ phase: 'input', formula: null, error: undefined, cleanupNote: undefined, progress: null, stage: '' });
+  useStyleLearn.setState({ phase: 'input', formula: null, error: undefined, errorDetail: undefined, canUpdate: false, cleanupNote: undefined, progress: null, stage: '', applied: undefined });
 }
 
 function progress(p: number | null, stage: string): void {
@@ -75,18 +84,27 @@ function aiAvailable(): boolean {
 }
 
 /** YouTube link: Windows app downloads it to a temp folder with yt-dlp. */
-export async function learnFromYoutube(url: string, name: string, useAi: boolean): Promise<'done' | 'pick-file' | 'failed'> {
+export async function learnFromYoutube(url: string, name: string, useAi: boolean, opts: { updateFirst?: boolean } = {}): Promise<'done' | 'pick-file' | 'failed'> {
   const el = electron();
   if (!el) {
-    useStyleLearn.setState({ error: 'Bản web không tải được video YouTube (trình duyệt chặn). Hãy dùng bản Windows, hoặc chọn file video có sẵn trên máy.' });
+    useStyleLearn.setState({ error: 'Bản web không tải được video YouTube (trình duyệt chặn). Hãy dùng bản Windows, hoặc chọn file video có sẵn trên máy.', errorDetail: undefined, canUpdate: false });
     return 'pick-file';
   }
   if (busy) return 'failed';
   busy = true;
-  useStyleLearn.setState({ phase: 'working', error: undefined, cleanupNote: undefined });
+  useStyleLearn.setState({ phase: 'working', error: undefined, errorDetail: undefined, canUpdate: false, cleanupNote: undefined, lastUrl: url });
   const task = startTask(STYLE_TASK, cancelStyleLearn);
   let dir: string | null = null;
   try {
+    if (opts.updateFirst) {
+      progress(null, 'Đang cập nhật yt-dlp…');
+      try {
+        const t = await el.styleUpdateTool();
+        toast('info', `yt-dlp ${t.version}`);
+      } catch (e) {
+        toast('warning', `Không cập nhật được yt-dlp: ${(e as Error).message}`);
+      }
+    }
     progress(null, 'Đang tải video về thư mục tạm…');
     el.onStyleProgress((p) => progress(p.pct * 0.3, `Đang tải video về thư mục tạm… ${Math.round(p.pct * 100)}%`));
     let r = await el.styleDownload(url);
@@ -117,14 +135,29 @@ export async function learnFromYoutube(url: string, name: string, useAi: boolean
       r = await el.styleDownload(url);
     }
     if (!r.ok) {
-      useStyleLearn.setState({ phase: 'input', error: `Không tải được video: ${r.message} Bạn có thể chọn file video có sẵn trên máy để phân tích thay.` });
+      if (r.code === 'CANCELLED') {
+        useStyleLearn.setState({ phase: 'input', error: 'Đã hủy.' });
+        return 'failed';
+      }
+      useStyleLearn.setState({
+        phase: 'input',
+        error: `Không tải được video: ${r.message} Bạn có thể chọn file video có sẵn trên máy để phân tích thay.`,
+        errorDetail: 'detail' in r ? r.detail : undefined,
+        canUpdate: 'canUpdate' in r ? !!r.canUpdate : false,
+      });
       return 'pick-file';
     }
     dir = r.dir;
     const st = await el.statFile(r.path);
     const mediaUrl = await el.registerMedia(r.path);
     const ref: SourceRef = { kind: 'url', url: mediaUrl, name: r.title || 'video YouTube', size: st?.size ?? 0 };
-    await analyzeReference(ref, { type: 'youtube', label: url, name: name || r.title || 'Phong cách mới', useAi });
+    let audioRef: SourceRef | undefined;
+    if (r.audioPath) {
+      const ast = await el.statFile(r.audioPath);
+      audioRef = { kind: 'url', url: await el.registerMedia(r.audioPath), name: 'audio', size: ast?.size ?? 0 };
+    }
+    for (const n of r.notes ?? []) toast('warning', n);
+    await analyzeReference(ref, { type: 'youtube', label: url, name: name || r.title || 'Phong cách mới', useAi, audioRef });
     return 'done';
   } catch (e) {
     if ((e as DOMException)?.name === 'AbortError') {
@@ -159,14 +192,25 @@ export async function learnFromFile(file: File, name: string, useAi: boolean): P
   }
 }
 
-async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; label: string; name: string; useAi: boolean }): Promise<void> {
+async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; label: string; name: string; useAi: boolean; audioRef?: SourceRef }): Promise<void> {
   progress(null, 'Đang đọc video…');
   const info = await probeSource(ref);
   const seconds = Math.min(info.duration, STYLE_MAX_SECONDS);
 
   // 1. scenes, audio, faces (the normal analysis, on this video only)
   const an = runAnalysisOnce(
-    { source: ref, duration: info.duration, width: info.width, height: info.height, fps: info.fps, hasAudio: info.hasAudio, skipAudio: false, baseUrl: import.meta.env.BASE_URL, limit: seconds },
+    {
+      source: ref,
+      audioSource: o.audioRef,
+      duration: info.duration,
+      width: info.width,
+      height: info.height,
+      fps: info.fps,
+      hasAudio: info.hasAudio || !!o.audioRef,
+      skipAudio: false,
+      baseUrl: import.meta.env.BASE_URL,
+      limit: seconds,
+    },
     (p, stage) => progress(0.3 + p * 0.45, stage),
   );
   cancelers.push(an.cancel);
@@ -175,7 +219,8 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
   // 2. zoom / shake + frames for the AI reader
   const rest = Array.from({ length: 7 }, (_, k) => 3 + ((seconds - 3.5) * (k + 1)) / 8).filter((t) => t > 3 && t < seconds - 0.2);
   const frameTimes = [0.5, 1.5, 2.5].filter((t) => t < seconds).concat(rest);
-  const sw = runStyleWorker({ source: ref, seconds, width: info.width, height: info.height, sampleFps: 4, frameTimes }, (p, stage) => progress(0.75 + p * 0.15, stage));
+  const cutTimes = a.scenes.map((sc) => sc.start).filter((t) => t > 0.7 && t < seconds - 0.7);
+  const sw = runStyleWorker({ source: ref, seconds, width: info.width, height: info.height, sampleFps: 4, frameTimes, cutTimes }, (p, stage) => progress(0.75 + p * 0.15, stage));
   cancelers.push(sw.cancel);
   const sres = await sw.promise;
   cancelers = [];
@@ -186,6 +231,7 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
   const rate = a.audio?.rate ?? 50;
   const pacing = pacingStats(scenes, seconds);
   const motion = motionStats(sres.motion, seconds);
+  const transitions = transitionStats(sres.transitions ?? []);
   const hook = hookStats(scenes, a.reframe, db, rate, sres.motion);
   const broll = brollStats(scenes, a.reframe, seconds);
   const music = db ? musicStats(db, !!a.audio?.speechLikely, seconds, rate) : { present: false, belowVoiceDb: null, relative: null, loudness: -80, description: 'Video không có âm thanh.' };
@@ -240,11 +286,11 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
     }
   }
 
-  const base = { pacing, hook: { ...hook, description: hookDesc }, subtitles, motion, broll: { ...broll, description: brollDesc }, music };
+  const base = { pacing, hook: { ...hook, description: hookDesc }, subtitles, motion, broll: { ...broll, description: brollDesc }, music, transitions };
   const formula: StyleFormula = {
     app: 'video-editor-pcgx',
     kind: 'style-formula',
-    version: 1,
+    version: 2,
     name: o.name.trim() || 'Phong cách mới',
     createdAt: new Date().toISOString(),
     source: { type: o.type, label: o.label, duration: Math.round(info.duration * 10) / 10, analysedSeconds: Math.round(seconds * 10) / 10, width: info.width, height: info.height, fps: Math.round(info.fps * 100) / 100 },
@@ -281,6 +327,7 @@ function cleanLook(v: any): SubtitleLook {
     outline: typeof v.outline === 'boolean' ? v.outline : undefined,
     outlineColor: hex(v.outlineColor),
     box: typeof v.box === 'boolean' ? v.box : undefined,
+    boxColor: hex(v.boxColor),
     wordsPerLine: numIn(v.wordsPerLine, 1, 20),
     linesPerCue: numIn(v.linesPerCue, 1, 4),
     uppercase: typeof v.uppercase === 'boolean' ? v.uppercase : undefined,
@@ -341,14 +388,49 @@ export async function openFormulaFile(file: File): Promise<void> {
   }
 }
 
-/** Use the learnt subtitle look in the current project (size, position, colour, outline, words per line). */
+/**
+ * 2.3.8: apply the formula to the current project — pacing, zooms,
+ * transitions, shake, subtitles, B-roll pictures and music (core/styleApply.ts).
+ * One step in the undo history.
+ */
+export function applyFormulaToProject(f: StyleFormula, o: StyleApplyOptions): string[] {
+  const st = useEditor.getState();
+  if (!st.doc.source || !mainClips(st.doc).length) {
+    toast('error', 'Nạp video và có ít nhất một đoạn trên timeline trước khi áp dụng phong cách.');
+    return [];
+  }
+  if (!Object.values(o).some(Boolean)) {
+    toast('info', 'Chưa chọn mục nào để áp dụng.');
+    return [];
+  }
+  const out = outputSize(st.doc.aspect);
+  let report: string[] = [];
+  st.commit(`Áp dụng phong cách "${f.name}"`, (d) => {
+    const r = applyStyle(d, f, o, {
+      words: st.transcript?.words ?? null,
+      out,
+      images: d.assets.filter((a) => a.kind === 'image'),
+      audios: d.assets.filter((a) => a.kind === 'audio'),
+    });
+    report = r.report;
+    return r.doc;
+  });
+  useStyleLearn.setState({ applied: report });
+  toast('success', `Đã áp dụng phong cách "${f.name}" (${report.length} mục). Có thể Hoàn tác (Ctrl+Z).`, undefined, 6000);
+  return report;
+}
+
+/** Only the subtitle part (kept for older callers). */
 export function applyFormulaSubtitles(f: StyleFormula): void {
   if (!f.subtitles.found) {
     toast('info', 'Công thức này chưa có kiểu phụ đề.');
     return;
   }
-  const st = useEditor.getState();
-  const next = subtitleStyleFrom(f.subtitles, subtitleStyle(st.doc));
-  st.commit(`Áp dụng kiểu phụ đề "${f.name}"`, (d) => setSubtitleStyle(d, next));
-  toast('success', 'Đã áp dụng kiểu phụ đề cho dự án (xem tab Phụ đề, có thể Hoàn tác).');
+  applyFormulaToProject(f, { pacing: false, zoom: false, transitions: false, shake: false, subtitles: true, broll: false, music: false });
+}
+
+/** Output frame size of the project's aspect (only the ratio matters). */
+function outputSize(a: { w: number; h: number }): { w: number; h: number } {
+  const r = a.w / Math.max(0.01, a.h);
+  return r >= 1 ? { w: 1920, h: Math.round(1920 / r) } : { w: Math.round(1920 * r), h: 1920 };
 }

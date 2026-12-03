@@ -5,7 +5,7 @@
 // overlap. With "Hút dính" (track.magnetic) on they are packed back to back;
 // off (the default since 2.3.6) gaps are allowed and moving a clip onto
 // another pushes the later ones to the right.
-import type { Clip, ClipCrop, ProjectDoc, VideoTrack } from './types';
+import type { Clip, ClipCrop, ClipMotionFx, ProjectDoc, VideoTrack } from './types';
 
 export const MIN_CLIP = 0.1; // seconds
 const EPS = 1e-6;
@@ -189,18 +189,36 @@ export function splitAt(doc: ProjectDoc, t: number): { doc: ProjectDoc; newId?: 
   if (!loc) return { doc };
   const { clip, offset, index } = loc;
   if (offset < MIN_CLIP - EPS || clipDuration(clip) - offset < MIN_CLIP - EPS) return { doc };
-  const cut = clip.sourceStart + offset * (clip.speed || 1);
-  const left: Clip = { ...clip, sourceEnd: cut, crop: splitCrop(clip.crop, clip.sourceStart, cut) };
+  const [left, right] = splitClipAt(clip, clip.sourceStart + offset * (clip.speed || 1));
+  const clips = mainClips(doc).slice();
+  clips.splice(index, 1, left, right);
+  return { doc: withMainClips(doc, clips), newId: right.id };
+}
+
+/** Split one clip at a source time: [left, right] (right gets a new id, the transition stays on the left part). */
+export function splitClipAt(clip: Clip, cut: number): [Clip, Clip] {
+  const u = (cut - clip.sourceStart) / Math.max(1e-6, clip.sourceEnd - clip.sourceStart);
+  const left: Clip = { ...clip, sourceEnd: cut, crop: splitCrop(clip.crop, clip.sourceStart, cut), fx: splitFx(clip.fx, 0, u) };
   const right: Clip = {
     ...clip,
     id: uid(),
     sourceStart: cut,
-    start: clip.start + offset,
+    start: clip.start + (cut - clip.sourceStart) / (clip.speed || 1),
     crop: splitCrop(clip.crop, cut, clip.sourceEnd),
+    fx: splitFx(clip.fx, u, 1),
   };
-  const clips = mainClips(doc).slice();
-  clips.splice(index, 1, left, right);
-  return { doc: withMainClips(doc, clips), newId: right.id };
+  delete right.transitionIn;
+  if (!left.fx) delete left.fx;
+  if (!right.fx) delete right.fx;
+  return [left, right];
+}
+
+/** The part u0..u1 (0..1 of the clip) of a clip's zoom animation (2.3.8). */
+export function splitFx(fx: ClipMotionFx | undefined, u0: number, u1: number): ClipMotionFx | undefined {
+  if (!fx) return undefined;
+  const z = (u: number) => fx.zoomFrom + (fx.zoomTo - fx.zoomFrom) * Math.min(1, Math.max(0, u));
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return { ...fx, zoomFrom: r(z(u0)), zoomTo: r(z(u1)) };
 }
 
 /** Keep manual keyframes relevant to [a, b] plus the neighbours needed for interpolation. */

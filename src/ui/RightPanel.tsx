@@ -9,7 +9,8 @@ import { setClipCrop } from '../core/cropOps';
 import { cropCenter } from '../core/crop';
 import { formatTime } from '../core/format';
 import { assetById, items, itemEnd, MAX_IMAGE_ROWS, resolveImageRows, setSubtitleStyle, shiftImageRows, subtitleStyle, updateItems } from '../core/tracks';
-import type { AudioClip, Clip, ClipAdjust, CropMode, ImageClip, SubtitleCue } from '../core/types';
+import type { AudioClip, Clip, ClipAdjust, ClipTransition, CropMode, ImageClip, SubtitleCue } from '../core/types';
+import { defaultTransitionDur, TRANSITION_LABEL } from '../core/fx';
 import { deleteSelected } from './editActions';
 import { autoSubtitles, exportSrtFile, importSrtFile } from '../state/subtitleActions';
 
@@ -402,6 +403,69 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
         </PropSection>
       )}
 
+      <PropSection title="Chuyển cảnh & hiệu ứng" testId="sec-fx" onReset={() => commit('Bỏ chuyển cảnh / hiệu ứng', (c) => ({ ...c, transitionIn: undefined, fx: undefined }))}>
+        <div className="field">
+          <span className="field-label">Chuyển cảnh vào đoạn (từ đoạn trước)</span>
+          <div className="row">
+            <select
+              className="grow"
+              value={same(clips.map((c) => c.transitionIn?.kind ?? '')) ? c0.transitionIn?.kind ?? '' : 'mixed'}
+              data-testid="transition-kind"
+              onChange={(e) => {
+                const kind = e.target.value as ClipTransition['kind'] | '';
+                if (e.target.value === 'mixed') return;
+                commit(kind ? 'Đặt chuyển cảnh' : 'Bỏ chuyển cảnh', (c) => ({ ...c, transitionIn: kind ? { kind, dur: c.transitionIn?.dur ?? defaultTransitionDur(kind) } : undefined }));
+              }}
+            >
+              {!same(clips.map((c) => c.transitionIn?.kind ?? '')) && <option value="mixed">— khác nhau —</option>}
+              <option value="">Không (cắt thẳng)</option>
+              {(Object.keys(TRANSITION_LABEL) as Array<ClipTransition['kind']>).map((k) => (
+                <option key={k} value={k}>
+                  {TRANSITION_LABEL[k]}
+                </option>
+              ))}
+            </select>
+            <NumBox
+              value={Math.round((c0.transitionIn?.dur ?? 0.3) * 100) / 100}
+              min={0.05}
+              max={2}
+              step={0.05}
+              suffix="s"
+              width={58}
+              disabled={!c0.transitionIn}
+              testId="transition-dur"
+              onCommit={(v) => commit('Đổi độ dài chuyển cảnh', (c) => (c.transitionIn ? { ...c, transitionIn: { ...c.transitionIn, dur: v, auto: undefined } } : c))}
+            />
+          </div>
+          <span className="hint">Morph cut làm mượt chỗ cắt của cùng một cảnh quay (người nói bị giật vị trí). Chuyển cảnh nằm trong đầu đoạn, không làm đổi thời lượng.</span>
+        </div>
+        <div className="field">
+          <span className="field-label row">
+            Zoom trong đoạn
+            <span className="grow" />
+            <NumBox value={Math.round((c0.fx?.zoomFrom ?? 1) * 100)} min={100} max={200} suffix="%" width={58} testId="fx-zoom-from" onCommit={(v) => commit('Đổi zoom đầu đoạn', (c) => fxPatch(c, { zoomFrom: v / 100 }))} />
+            <span className="small muted">→</span>
+            <NumBox value={Math.round((c0.fx?.zoomTo ?? 1) * 100)} min={100} max={200} suffix="%" width={58} testId="fx-zoom-to" onCommit={(v) => commit('Đổi zoom cuối đoạn', (c) => fxPatch(c, { zoomTo: v / 100 }))} />
+          </span>
+          <div className="row wrap align-row">
+            <button className="btn tiny" onClick={() => commit('Zoom chậm vào', (c) => fxPatch(c, { zoomFrom: 1, zoomTo: 1.15 }))} data-testid="fx-slow-in">Zoom chậm vào</button>
+            <button className="btn tiny" onClick={() => commit('Zoom chậm ra', (c) => fxPatch(c, { zoomFrom: 1.15, zoomTo: 1 }))}>Zoom chậm ra</button>
+            <button className="btn tiny" onClick={() => commit('Zoom giật', (c) => fxPatch(c, { zoomFrom: 1.12, zoomTo: 1.12 }))}>Zoom giật 112%</button>
+            <button className="btn tiny" onClick={() => commit('Bỏ zoom', (c) => fxPatch(c, { zoomFrom: 1, zoomTo: 1 }))}>Bỏ zoom</button>
+          </div>
+        </div>
+        <SliderField
+          label={`Rung nhẹ: ${(c0.fx?.shake ?? 0).toFixed(1).replace('.', ',')}% khung`}
+          min={0}
+          max={3}
+          step={0.1}
+          value={c0.fx?.shake ?? 0}
+          testId="fx-shake"
+          onLive={(v) => live((c) => fxPatch(c, { shake: v }))}
+          commitLabel={label('Đổi độ rung')}
+        />
+      </PropSection>
+
       <PropSection title="Điều chỉnh màu" testId="sec-adjust" onReset={() => commit('Đặt lại màu', (c) => ({ ...c, adjust: undefined }))}>
         {ADJ.map((a) => (
           <div className="field" key={a.key}>
@@ -461,6 +525,15 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
       )}
     </div>
   );
+}
+
+/** Change the zoom / shake of a clip; an effect that does nothing is removed. */
+function fxPatch(c: Clip, patch: Partial<NonNullable<Clip['fx']>>): Clip {
+  const fx = { zoomFrom: 1, zoomTo: 1, ...(c.fx ?? {}), ...patch, auto: undefined };
+  if (!fx.shake) delete fx.shake;
+  delete fx.auto;
+  const none = Math.abs(fx.zoomFrom - 1) < 1e-3 && Math.abs(fx.zoomTo - 1) < 1e-3 && !fx.shake;
+  return { ...c, fx: none ? undefined : fx };
 }
 
 function cleanAdjust(a: ClipAdjust): ClipAdjust | undefined {

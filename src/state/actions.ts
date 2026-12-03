@@ -359,7 +359,7 @@ export async function exportVideo(): Promise<void> {
   );
   const task = startTask(`Đang xuất ${size.width}×${size.height}…`, () => running.cancel());
   try {
-    await running.promise;
+    const result = await running.promise;
     task.setLabel('Đang kiểm tra file đầu ra…');
     task.update(null);
     const ref = await sink.readBack().catch(() => null);
@@ -370,7 +370,7 @@ export async function exportVideo(): Promise<void> {
       const text = `Đã xuất "${sink.location}": ${v.width}×${v.height}, ${formatSeconds(v.duration)}, ${v.hasAudio ? 'có âm thanh' : 'không có âm thanh'}.`;
       if (okDur && okSize) toast('success', text, undefined, 9000);
       else toast('warning', `${text} Kết quả lệch so với dự kiến (${size.width}×${size.height}, ${formatSeconds(duration)}).`, undefined, 12000);
-      lastExport = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location };
+      lastExport = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions };
     } else {
       toast('success', `Đã xuất "${sink.location}".`);
     }
@@ -429,4 +429,6 @@ async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 
 }
 
 /** Last verified export (read by E2E tests and the export dialog). */
-export let lastExport: (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string }) | null = null;
+export let lastExport:
+  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number } })
+  | null = null;

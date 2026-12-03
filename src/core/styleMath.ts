@@ -132,6 +132,9 @@ export function estimateMotion(prev: Uint8Array, cur: Uint8Array, w: number, h: 
 export interface MotionStats {
   /** Sudden zoom jumps (punch-in / punch-out cuts). */
   punchIns: number;
+  /** 2.3.8: zoom events that magnify (in) / shrink (out). */
+  zoomIns?: number;
+  zoomOuts?: number;
   /** Slow zooms (several frames in the same direction). */
   smoothZooms: number;
   /** Stretches with small back-and-forth shifts. */
@@ -150,10 +153,14 @@ export function motionStats(samples: MotionSample[], seconds: number): MotionSta
   const ok = (s: MotionSample) => s.err < 18; // same picture (not a cut to another shot)
   let run = 0;
   let runSign = 0;
+  let zin = 0;
+  let zout = 0;
   for (const s of samples) {
     const d = s.scale - 1;
     if (ok(s) && Math.abs(d) >= 0.03) {
       punch++;
+      if (d > 0) zin++;
+      else zout++;
       zoomTimes.push(s.t);
       run = 0;
       continue;
@@ -166,6 +173,8 @@ export function motionStats(samples: MotionSample[], seconds: number): MotionSta
     }
     if (run === 3) {
       smooth++;
+      if (sign > 0) zin++;
+      else zout++;
       zoomTimes.push(s.t);
     }
   }
@@ -197,6 +206,8 @@ export function motionStats(samples: MotionSample[], seconds: number): MotionSta
   const gaps = zoomTimes.slice(1).map((t, k) => t - zoomTimes[k]);
   return {
     punchIns: punch,
+    zoomIns: zin,
+    zoomOuts: zout,
     smoothZooms: smooth,
     shakes,
     zoomsPerMinute: r1((punch + smooth) / minutes),
@@ -204,6 +215,156 @@ export function motionStats(samples: MotionSample[], seconds: number): MotionSta
     zoomInterval: gaps.length ? r1(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null,
   };
 }
+
+// ---------------- 2.3.8: transitions at the cuts ----------------
+
+export type TransitionType = 'cut' | 'dissolve' | 'fade' | 'flash' | 'blur' | 'zoom' | 'whip';
+
+export interface TransitionSample {
+  t: number;
+  kind: TransitionType;
+  /** Seconds the change took (0 for a hard cut). */
+  dur: number;
+}
+
+function meanOf(g: Uint8Array): number {
+  let s = 0;
+  for (let i = 0; i < g.length; i++) s += g[i];
+  return g.length ? s / g.length : 0;
+}
+
+/** Mean |Laplacian| (sharpness) of a small grey frame. */
+export function sharpness(g: Uint8Array, w: number, h: number): number {
+  let s = 0;
+  let n = 0;
+  for (let y = 1; y < h - 1; y++)
+    for (let x = 1; x < w - 1; x++) {
+      const i = y * w + x;
+      s += Math.abs(4 * g[i] - g[i - 1] - g[i + 1] - g[i - w] - g[i + w]);
+      n++;
+    }
+  return n ? s / n : 0;
+}
+
+function absDiff(a: Uint8Array, b: Uint8Array): number {
+  let s = 0;
+  for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]);
+  return a.length ? s / a.length : 0;
+}
+
+/** Best α with f ≈ (1 − α)·a + α·b, and the remaining error. */
+function mixFit(f: Uint8Array, a: Uint8Array, b: Uint8Array): { alpha: number; err: number } {
+  let num = 0;
+  let den = 0;
+  for (let i = 0; i < f.length; i++) {
+    const d = b[i] - a[i];
+    num += (f[i] - a[i]) * d;
+    den += d * d;
+  }
+  const alpha = den > 0 ? Math.min(1, Math.max(0, num / den)) : 0;
+  let err = 0;
+  for (let i = 0; i < f.length; i++) err += Math.abs(f[i] - (a[i] * (1 - alpha) + b[i] * alpha));
+  return { alpha, err: f.length ? err / f.length : 0 };
+}
+
+/**
+ * Kind of transition around a cut, from small grey frames sampled densely
+ * (≈ 15 / s) across it. Order of the checks: flash (frames much brighter than
+ * both sides), fade (much darker), dissolve (several frames that are a mix of
+ * both sides), whip / zoom (blurred frames with a big shift / scale change),
+ * blur (blurred frames), otherwise a hard cut.
+ */
+export function classifyTransition(frames: Array<{ t: number; g: Uint8Array }>, w: number, h: number, fps: number): TransitionSample | null {
+  if (frames.length < 6) return null;
+  const n = frames.length;
+  const A = frames[0].g;
+  const B = frames[n - 1].g;
+  const total = absDiff(A, B);
+  const t0 = frames[Math.floor(n / 2)].t;
+  if (total < 6) return null; // no real change
+  const lum = frames.map((f) => meanOf(f.g));
+  const sharp = frames.map((f) => sharpness(f.g, w, h));
+  const lo = Math.min(lum[0], lum[n - 1]);
+  const hi = Math.max(lum[0], lum[n - 1]);
+  const inner = frames.slice(1, -1);
+  const innerLum = lum.slice(1, -1);
+  const dt = 1 / fps;
+  const count = (pred: (i: number) => boolean) => inner.reduce((c, _f, i) => c + (pred(i) ? 1 : 0), 0);
+  // flash / fade
+  const bright = count((i) => innerLum[i] > Math.max(hi + 45, 200));
+  if (bright >= 1) return { t: t0, kind: 'flash', dur: Math.max(dt, (bright + 1) * dt) };
+  const dark = count((i) => innerLum[i] < Math.min(lo * 0.35, 30));
+  if (dark >= 1) return { t: t0, kind: 'fade', dur: Math.max(2 * dt, (dark + 2) * dt) };
+  // dissolve: inner frames are mixes of both sides, α rising
+  const fits = inner.map((f) => mixFit(f.g, A, B));
+  const mixing = fits.filter((f) => f.alpha > 0.12 && f.alpha < 0.88 && f.err < total * 0.35);
+  const rising = fits.every((f, i) => i === 0 || f.alpha >= fits[i - 1].alpha - 0.15);
+  if (mixing.length >= 2 && rising) return { t: t0, kind: 'dissolve', dur: (mixing.length + 1) * dt };
+  // blurred frames around the cut
+  const sharpRef = Math.min(sharp[0], sharp[n - 1]);
+  const innerSharp = sharp.slice(1, -1);
+  const blurred = innerSharp.map((v, i) => ({ v, i })).filter((x) => sharpRef > 2 && x.v < sharpRef * 0.5);
+  if (blurred.length >= 2) {
+    // look at the motion between consecutive blurred frames
+    let shift = 0;
+    let scale = 0;
+    for (const b of blurred) {
+      const i = b.i + 1;
+      const m = estimateMotion(frames[i - 1].g, frames[i].g, w, h);
+      shift = Math.max(shift, Math.abs(m.dx));
+      scale = Math.max(scale, Math.abs(m.scale - 1));
+    }
+    const dur = (blurred.length + 1) * dt;
+    if (shift >= 4) return { t: t0, kind: 'whip', dur };
+    if (scale >= 0.04) return { t: t0, kind: 'zoom', dur };
+    return { t: t0, kind: 'blur', dur };
+  }
+  // a zoom punch right after the cut without blur
+  let zoomRun = 0;
+  for (let i = 1; i < n; i++) {
+    const m = estimateMotion(frames[i - 1].g, frames[i].g, w, h);
+    if (m.err < 18 && Math.abs(m.scale - 1) >= 0.025) zoomRun++;
+  }
+  if (zoomRun >= 3) return { t: t0, kind: 'zoom', dur: zoomRun * dt };
+  return { t: t0, kind: 'cut', dur: 0 };
+}
+
+export interface TransitionStats {
+  /** How many cuts were looked at. */
+  checked: number;
+  counts: Record<TransitionType, number>;
+  /** Most frequent non-cut kind (null = only hard cuts). */
+  main: Exclude<TransitionType, 'cut'> | null;
+  /** Share of the cuts that use a visible transition (0..1). */
+  share: number;
+  /** Mean length of the visible transitions (s). */
+  avgDur: number;
+}
+
+export function transitionStats(list: TransitionSample[]): TransitionStats {
+  const counts: Record<TransitionType, number> = { cut: 0, dissolve: 0, fade: 0, flash: 0, blur: 0, zoom: 0, whip: 0 };
+  for (const x of list) counts[x.kind]++;
+  const soft = list.filter((x) => x.kind !== 'cut');
+  let main: TransitionStats['main'] = null;
+  for (const k of ['dissolve', 'fade', 'flash', 'blur', 'zoom', 'whip'] as const) if (counts[k] && (!main || counts[k] > counts[main])) main = k;
+  return {
+    checked: list.length,
+    counts,
+    main,
+    share: list.length ? r2(soft.length / list.length) : 0,
+    avgDur: soft.length ? r2(soft.reduce((a, b) => a + b.dur, 0) / soft.length) : 0,
+  };
+}
+
+export const TRANSITION_TYPE_LABEL: Record<TransitionType, string> = {
+  cut: 'cắt thẳng',
+  dissolve: 'hòa trộn',
+  fade: 'mờ qua đen',
+  flash: 'lóe sáng',
+  blur: 'làm mờ',
+  zoom: 'zoom',
+  whip: 'lướt nhanh',
+};
 
 // ---------------- pacing ----------------
 
@@ -383,6 +544,8 @@ export interface SubtitleLook {
   outline?: boolean;
   outlineColor?: string;
   box?: boolean;
+  /** 2.3.8: colour of the box / banner behind the text. */
+  boxColor?: string;
   wordsPerLine?: number;
   linesPerCue?: number;
   uppercase?: boolean;
@@ -395,7 +558,8 @@ export interface SubtitleLook {
 export interface StyleFormula {
   app: 'video-editor-pcgx';
   kind: 'style-formula';
-  version: 1;
+  /** 1 = 2.3.6, 2 = 2.3.8 (transitions, zoom in/out, subtitle box colour). */
+  version: 1 | 2;
   name: string;
   createdAt: string;
   source: { type: 'youtube' | 'file'; label: string; duration: number; analysedSeconds: number; width: number; height: number; fps: number };
@@ -405,6 +569,8 @@ export interface StyleFormula {
   motion: MotionStats;
   broll: BrollStats & { description?: string };
   music: MusicStats;
+  /** 2.3.8: transitions used at the cuts (missing in formulas saved by 2.3.6). */
+  transitions?: TransitionStats;
   /** Short advice derived from the numbers (+ Gemini). */
   tips: string[];
   /** Who read the pictures (null = numbers only). */
@@ -412,30 +578,96 @@ export interface StyleFormula {
 }
 
 /** Rules of thumb from the measured numbers. */
-export function localTips(f: Pick<StyleFormula, 'pacing' | 'hook' | 'motion' | 'broll' | 'music' | 'subtitles'>): string[] {
+export function localTips(f: Pick<StyleFormula, 'pacing' | 'hook' | 'motion' | 'broll' | 'music' | 'subtitles' | 'transitions'>): string[] {
   const t: string[] = [];
   if (f.pacing.shots > 1) t.push(`Cắt cảnh khoảng mỗi ${f.pacing.avgShot.toFixed(1).replace('.', ',')} giây (${f.pacing.cutsPerMinute.toString().replace('.', ',')} lần/phút), nhịp ${f.pacing.rhythm}.`);
   if (f.hook.cuts >= 2) t.push(`Hook dồn dập: ${f.hook.cuts} lần chuyển cảnh trong ${f.hook.seconds} giây đầu.`);
   else if (f.hook.speechAtStart) t.push('Vào lời ngay từ giây đầu, không có đoạn dạo.');
   if (f.motion.zoomsPerMinute >= 1) t.push(`Thêm zoom khoảng ${f.motion.zoomsPerMinute.toString().replace('.', ',')} lần/phút${f.motion.punchIns > f.motion.smoothZooms ? ' (chủ yếu zoom giật khi cắt)' : ' (zoom chậm)'}.`);
   if (f.motion.shakesPerMinute >= 0.5) t.push('Có hiệu ứng rung nhẹ ở vài chỗ nhấn.');
+  if (f.transitions?.main && f.transitions.share >= 0.1)
+    t.push(`Chuyển cảnh kiểu ${TRANSITION_TYPE_LABEL[f.transitions.main]} ở khoảng ${Math.round(f.transitions.share * 100)}% điểm cắt (~${f.transitions.avgDur.toFixed(2).replace('.', ',')} giây).`);
   if (f.broll.applicable && f.broll.count) t.push(`Chèn B-roll ${f.broll.interval ? `khoảng mỗi ${Math.round(f.broll.interval)} giây` : ''}, mỗi lần ~${f.broll.avgLength.toFixed(1).replace('.', ',')} giây.`);
   if (f.music.present && f.music.belowVoiceDb !== null) t.push(`Nhạc nền đặt thấp hơn giọng ~${Math.round(f.music.belowVoiceDb)} dB.`);
   if (f.subtitles.found && f.subtitles.wordsPerLine) t.push(`Phụ đề ${f.subtitles.position ?? ''} khung, ~${f.subtitles.wordsPerLine} chữ/dòng${f.subtitles.emphasis ? `, nhấn ${f.subtitles.emphasis}` : ''}.`);
   return t;
 }
 
-/** Subtitle style of the project that matches the learnt look. */
-export function subtitleStyleFrom(look: SubtitleLook, base: SubtitleStyle): SubtitleStyle {
+/** Relative luminance of "#RRGGBB" (0 = black, 1 = white). */
+export function luminance(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return 1;
+  const v = parseInt(m[1], 16);
+  const ch = [(v >> 16) & 255, (v >> 8) & 255, v & 255].map((c) => {
+    const x = c / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+}
+
+/** WCAG contrast ratio between two colours (1..21). */
+export function contrast(a: string, b: string): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+/**
+ * Subtitle style of the project that matches the learnt look (2.3.8 fixes):
+ * - the text size is measured on the reference frame (e.g. 1280×720) and is
+ *   carried over relative to the SHORT side of the frame, so 8 % of a 720 px
+ *   landscape frame becomes ~4,5 % of a 1920 px portrait frame (the same
+ *   size relative to the width), not 8 % of 1920 px (2.3.6 drew it twice too big);
+ * - the colour of the box behind the text is used (a yellow banner stays
+ *   yellow) and text / box / outline colours are checked for contrast;
+ * - words per line and lines per cue become part of the style, so the cues
+ *   are split again to match.
+ */
+export function subtitleStyleFrom(look: SubtitleLook, base: SubtitleStyle, ref?: { w: number; h: number }, out?: { w: number; h: number }): SubtitleStyle {
   if (!look.found) return base;
+  let size = base.size;
+  if (look.sizePct) {
+    const px = look.sizePct * (ref?.h ?? 1);
+    const rel = ref ? px / Math.min(ref.w, ref.h) : look.sizePct;
+    const outPx = rel * (out ? Math.min(out.w, out.h) : 1);
+    size = out ? outPx / out.h : rel;
+    size = Math.min(0.08, Math.max(0.025, Math.round(size * 1000) / 1000));
+  }
+  const posY = look.posY !== undefined ? Math.min(0.92, Math.max(0.08, look.posY)) : look.position === 'trên' ? 0.18 : look.position === 'giữa' ? 0.5 : look.position === 'dưới' ? 0.78 : base.posY;
+  let color = look.color && /^#[0-9a-f]{6}$/i.test(look.color) ? look.color.toUpperCase() : base.color;
+  const box = look.box ?? base.box;
+  let boxColor = look.boxColor && /^#[0-9a-f]{6}$/i.test(look.boxColor) ? look.boxColor.toUpperCase() : undefined;
+  let boxOpacity: number | undefined;
+  let outline = look.outline ?? base.outline;
+  let outlineColor = look.outlineColor && /^#[0-9a-f]{6}$/i.test(look.outlineColor) ? look.outlineColor.toUpperCase() : undefined;
+  if (box) {
+    if (!boxColor) boxColor = luminance(color) > 0.4 ? '#000000' : '#FFFFFF';
+    boxOpacity = luminance(boxColor) < 0.05 ? 0.6 : 0.92;
+    // unreadable pair (e.g. black on a dark box): pick the text colour that stands out
+    if (contrast(color, boxColor) < 3) color = luminance(boxColor) > 0.4 ? '#111111' : '#FFFFFF';
+    if (outline && outlineColor && contrast(outlineColor, color) < 2) outlineColor = undefined;
+  } else if (luminance(color) < 0.3 && !outline) {
+    // dark text straight on the video needs an outline to be read
+    outline = true;
+    outlineColor = '#FFFFFF';
+  }
+  if (outline && !outlineColor) outlineColor = luminance(color) > 0.4 ? '#000000' : '#FFFFFF';
+  const wpl = look.wordsPerLine ? Math.max(1, Math.min(12, Math.round(look.wordsPerLine))) : undefined;
+  const lines = look.linesPerCue ? Math.max(1, Math.min(3, Math.round(look.linesPerCue))) : base.maxLines;
   return {
     ...base,
-    size: look.sizePct ? Math.min(0.1, Math.max(0.025, look.sizePct)) : base.size,
-    posY: look.posY !== undefined ? Math.min(0.95, Math.max(0.05, look.posY)) : look.position === 'trên' ? 0.18 : look.position === 'giữa' ? 0.5 : look.position === 'dưới' ? 0.78 : base.posY,
-    color: look.color && /^#[0-9a-f]{6}$/i.test(look.color) ? look.color : base.color,
-    outline: look.outline ?? base.outline,
-    box: look.box ?? base.box,
-    maxCharsPerLine: look.wordsPerLine ? Math.min(60, Math.max(12, Math.round(look.wordsPerLine * 4.6))) : base.maxCharsPerLine,
+    size,
+    posY,
+    color,
+    outline,
+    outlineColor,
+    box,
+    boxColor: box ? boxColor : undefined,
+    boxOpacity: box ? boxOpacity : undefined,
+    uppercase: look.uppercase ?? base.uppercase,
+    wordsPerLine: wpl ?? base.wordsPerLine,
+    maxLines: lines,
+    maxCharsPerLine: wpl ? Math.min(60, Math.max(12, Math.round(wpl * 5.5))) : base.maxCharsPerLine,
   };
 }
 
@@ -477,7 +709,7 @@ export function summaryRows(f: StyleFormula): Array<[string, string, string]> {
           s.sizePct ? `cỡ chữ ~${n(s.sizePct * 100)}% chiều cao` : '',
           s.color ? `màu ${s.color}` : '',
           s.outline ? `viền ${s.outlineColor ?? ''}`.trim() : 'không viền',
-          s.box ? 'có nền sau chữ' : '',
+          s.box ? `có nền sau chữ${s.boxColor ? ` ${s.boxColor}` : ''}` : '',
           s.wordsPerLine ? `~${s.wordsPerLine} chữ/dòng` : '',
           s.linesPerCue ? `${s.linesPerCue} dòng/lần` : '',
           s.uppercase ? 'VIẾT HOA' : '',
@@ -489,13 +721,22 @@ export function summaryRows(f: StyleFormula): Array<[string, string, string]> {
       : f.aiReader
         ? 'Không thấy phụ đề trong video'
         : 'Chưa xác định (cần key Gemini để đọc kiểu phụ đề từ khung hình)',
-    s.found ? 'Bấm "Áp dụng kiểu phụ đề" để dùng cho dự án.' : '',
+    s.found ? 'Bấm "Áp dụng phong cách vào video" (mục Phụ đề).' : '',
   ]);
   rows.push([
     'Zoom / rung',
-    `${f.motion.punchIns} zoom giật, ${f.motion.smoothZooms} zoom chậm (${n(f.motion.zoomsPerMinute)} lần/phút${f.motion.zoomInterval ? `, cách nhau ~${n(f.motion.zoomInterval)} giây` : ''}); rung nhẹ ${n(f.motion.shakesPerMinute)} lần/phút`,
+    `${f.motion.punchIns} zoom giật, ${f.motion.smoothZooms} zoom chậm${f.motion.zoomIns !== undefined ? ` (${f.motion.zoomIns} phóng vào, ${f.motion.zoomOuts ?? 0} thu ra)` : ''}, ${n(f.motion.zoomsPerMinute)} lần/phút${f.motion.zoomInterval ? `, cách nhau ~${n(f.motion.zoomInterval)} giây` : ''}; rung nhẹ ${n(f.motion.shakesPerMinute)} lần/phút`,
     f.motion.zoomsPerMinute >= 1 ? 'Dùng Tỷ lệ (thu phóng) 105–115% ở các câu nhấn.' : 'Ít zoom: giữ khung ổn định.',
   ]);
+  if (f.transitions && f.transitions.checked) {
+    const tr = f.transitions;
+    const parts = (Object.keys(tr.counts) as TransitionType[]).filter((k) => tr.counts[k]).map((k) => `${tr.counts[k]} ${TRANSITION_TYPE_LABEL[k]}`);
+    rows.push([
+      'Chuyển cảnh',
+      `Xét ${tr.checked} điểm cắt: ${parts.join(', ')}${tr.main ? `; chuyển cảnh mềm dài ~${n(tr.avgDur, 2)} giây` : ''}`,
+      tr.main && tr.share >= 0.1 ? `Dùng chuyển cảnh "${TRANSITION_TYPE_LABEL[tr.main]}" ở ~${Math.round(tr.share * 100)}% điểm cắt.` : 'Cắt thẳng, không hiệu ứng chuyển cảnh.',
+    ]);
+  }
   rows.push([
     'B-roll (cảnh xen)',
     f.broll.applicable
