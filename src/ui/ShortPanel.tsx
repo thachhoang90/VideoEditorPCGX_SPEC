@@ -7,6 +7,7 @@ import { reshuffleManualShort, runManualShortWithAnalysis } from '../state/short
 import { useSettings } from '../storage/settings';
 import { AiButton } from './AiButton';
 import { InfoButton } from './InfoButton';
+import { CleanupPanel } from './CleanupPanel';
 import type { ManualShortParams, ShortSettings } from '../core/types';
 
 export function ShortPanel() {
@@ -62,6 +63,7 @@ export function ShortPanel() {
           ))}
         </div>
       </div>
+      <CleanupPanel />
       <AiButton />
       <details className="advanced">
         <summary>Tùy chọn AI</summary>

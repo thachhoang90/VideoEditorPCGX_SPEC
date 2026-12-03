@@ -1,10 +1,10 @@
 // Timeline audio renderer (runs in workers): the original audio of the video
-// clips (in order, speed-changed with pitch preserved) mixed with the added
-// audio clips (volume, speed, fades), resampled to one output rate.
+// clips (at their timeline places, speed-changed with pitch preserved; gaps
+// and image clips are silent) mixed with the added audio clips (volume,
+// speed, fades), resampled to one output rate.
 // Produces fixed-size planar Float32 blocks.
 import { AudioSampleSink, type Input } from 'mediabunny';
 import type { AudioClip, Clip } from '../core/types';
-import { clipDuration } from '../core/timeline';
 import { Resampler, TimeStretcher } from '../core/timeStretch';
 import { openInput, type SourceRef } from './source';
 
@@ -152,67 +152,83 @@ async function* rangeStream(
   }
 }
 
-/** Original audio of the main clips, back to back. */
-async function* mainStream(job: MixJob): AsyncGenerator<Planar> {
-  const input = job.main && !job.mainMuted ? openInput(job.main) : null;
-  try {
-    for (const c of job.clips) {
-      const dur = clipDuration(c);
-      const outLen = Math.round(dur * job.outRate);
-      const fadeN = Math.round(EDGE_FADE * job.outRate);
-      const gain = (i: number) => {
-        let g = c.volume;
-        if (i < fadeN) g *= i / fadeN;
-        if (outLen - i < fadeN) g *= (outLen - i) / fadeN;
-        return g;
-      };
-      yield* rangeStream(input, c.sourceStart, c.sourceEnd, c.speed || 1, job.outRate, job.channels, outLen, gain);
-    }
-  } finally {
-    input?.dispose();
-  }
+/** One positioned piece of audio on the timeline. */
+interface Entry {
+  start: number;
+  sourceStart: number;
+  sourceEnd: number;
+  speed: number;
+  volume: number;
+  fadeIn: number;
+  fadeOut: number;
+  /** null = the main source (shared input). */
+  source: SourceRef | null;
 }
 
-/** One added-audio clip. */
-async function* musicStream(job: MixJob, clip: AudioClip, source: SourceRef, outLen: number): AsyncGenerator<Planar> {
-  const input = openInput(source);
-  try {
-    const fi = Math.round(clip.fadeIn * job.outRate);
-    const fo = Math.round(clip.fadeOut * job.outRate);
-    const fadeN = Math.round(EDGE_FADE * job.outRate);
-    const full = Math.round(((clip.sourceEnd - clip.sourceStart) / clip.speed) * job.outRate);
-    const gain = (i: number) => {
-      let g = clip.volume;
-      const inN = Math.max(fi, fadeN);
-      const outN = Math.max(fo, fadeN);
-      if (i < inN) g *= i / inN;
-      if (full - i < outN) g *= Math.max(0, full - i) / outN;
-      return g;
-    };
-    yield* rangeStream(input, clip.sourceStart, clip.sourceEnd, clip.speed || 1, job.outRate, job.channels, outLen, gain);
-  } finally {
-    input.dispose();
+/**
+ * Everything that sounds: the original audio of each video clip, placed where
+ * the clip is (plus its audioOffset when dragged away on the audio lane), and
+ * the added audio clips. Image clips and gaps are silent.
+ */
+function mixEntries(job: MixJob): Entry[] {
+  const out: Entry[] = [];
+  if (job.main && !job.mainMuted) {
+    for (const c of job.clips) {
+      if (c.kind === 'image' || c.volume <= 0) continue;
+      const sp = c.speed || 1;
+      let start = c.start + (c.audioOffset ?? 0);
+      let sourceStart = c.sourceStart;
+      if (start < 0) {
+        sourceStart += -start * sp;
+        start = 0;
+      }
+      if (c.sourceEnd - sourceStart <= 0) continue;
+      out.push({ start, sourceStart, sourceEnd: c.sourceEnd, speed: sp, volume: c.volume, fadeIn: 0, fadeOut: 0, source: null });
+    }
   }
+  if (!job.musicMuted) for (const m of job.music) out.push({ ...m.clip, speed: m.clip.speed || 1, source: m.source });
+  return out;
+}
+
+/** One entry, with fades (at least a few ms at each edge against clicks). */
+async function* entryStream(job: MixJob, e: Entry, input: Input | null, outLen: number): AsyncGenerator<Planar> {
+  const fi = Math.round(e.fadeIn * job.outRate);
+  const fo = Math.round(e.fadeOut * job.outRate);
+  const fadeN = Math.round(EDGE_FADE * job.outRate);
+  const full = Math.round(((e.sourceEnd - e.sourceStart) / e.speed) * job.outRate);
+  const gain = (i: number) => {
+    let g = e.volume;
+    const inN = Math.max(fi, fadeN);
+    const outN = Math.max(fo, fadeN);
+    if (i < inN) g *= i / inN;
+    if (full - i < outN) g *= Math.max(0, full - i) / outN;
+    return g;
+  };
+  yield* rangeStream(input, e.sourceStart, e.sourceEnd, e.speed, job.outRate, job.channels, outLen, gain);
 }
 
 /** Render the whole mix as consecutive blocks of `blockSize` samples (last one shorter). */
 export async function* renderMix(job: MixJob, blockSize = 24000): AsyncGenerator<{ planes: Planar; start: number }> {
   const total = Math.round(job.duration * job.outRate);
-  const main = new Reader(mainStream(job), job.channels);
-  const music = (job.musicMuted ? [] : job.music)
-    .map((m) => {
-      const startIdx = Math.round(m.clip.start * job.outRate);
-      const len = Math.round(((m.clip.sourceEnd - m.clip.sourceStart) / m.clip.speed) * job.outRate);
-      return { ...m, startIdx, endIdx: Math.min(total, startIdx + len), reader: null as Reader | null };
+  const mainInput = job.main && !job.mainMuted ? openInput(job.main) : null;
+  const list = mixEntries(job)
+    .map((e) => {
+      const startIdx = Math.round(e.start * job.outRate);
+      const len = Math.round(((e.sourceEnd - e.sourceStart) / e.speed) * job.outRate);
+      return { e, startIdx, endIdx: Math.min(total, startIdx + len), reader: null as Reader | null, input: null as Input | null };
     })
-    .filter((m) => m.endIdx > m.startIdx && m.startIdx < total);
+    .filter((m) => m.endIdx > m.startIdx && m.startIdx < total)
+    .sort((a, b) => a.startIdx - b.startIdx);
   try {
     for (let pos = 0; pos < total; pos += blockSize) {
       const n = Math.min(blockSize, total - pos);
-      const planes = await main.read(n);
-      for (const m of music) {
+      const planes: Planar = Array.from({ length: job.channels }, () => new Float32Array(n));
+      for (const m of list) {
         if (m.endIdx <= pos || m.startIdx >= pos + n) continue;
-        if (!m.reader) m.reader = new Reader(musicStream(job, m.clip, m.source, m.endIdx - m.startIdx), job.channels);
+        if (!m.reader) {
+          m.input = m.e.source ? openInput(m.e.source) : null;
+          m.reader = new Reader(entryStream(job, m.e, m.e.source ? m.input : mainInput, m.endIdx - m.startIdx), job.channels);
+        }
         const a = Math.max(pos, m.startIdx);
         const b = Math.min(pos + n, m.endIdx);
         const part = await m.reader.read(b - a);
@@ -223,7 +239,9 @@ export async function* renderMix(job: MixJob, blockSize = 24000): AsyncGenerator
         }
         if (b >= m.endIdx) {
           await m.reader.close();
+          m.input?.dispose();
           m.reader = null;
+          m.input = null;
           m.endIdx = -1; // finished
         }
       }
@@ -231,8 +249,11 @@ export async function* renderMix(job: MixJob, blockSize = 24000): AsyncGenerator
       yield { planes, start: pos / job.outRate };
     }
   } finally {
-    await main.close();
-    for (const m of music) await m.reader?.close();
+    for (const m of list) {
+      await m.reader?.close();
+      m.input?.dispose();
+    }
+    mainInput?.dispose();
   }
 }
 

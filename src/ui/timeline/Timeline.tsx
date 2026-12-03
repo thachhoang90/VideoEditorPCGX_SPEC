@@ -2,17 +2,18 @@
 // images, subtitles). Multi-selection: click, Ctrl/Cmd+click (toggle),
 // Shift+click (range), drag on empty space (marquee), Ctrl+A.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Copy, Magnet, Scissors, Trash, ZoomIn, ZoomOut, Maximize2, Volume2, VolumeX, Film, Crop, Music, Image as ImageIcon, Captions, Plus, EyeOff } from 'lucide-react';
-import { clickSelect, select, useEditor, type SelKind } from '../../state/store';
+import { Copy, Magnet, Scissors, Trash, ZoomIn, ZoomOut, Maximize2, Volume2, VolumeX, Film, Crop, Music, Image as ImageIcon, Captions, Plus, EyeOff, Crosshair, Group, Ungroup } from 'lucide-react';
+import { clickSelect, select, selectionMap, selectItem, useEditor, type SelKind } from '../../state/store';
 import { usePlayback } from '../../state/playback';
 import { engine } from '../../media/player';
 import { useAssets } from '../../media/assets';
-import { clipDuration, clipEdges, mainClips, moveClips, snapTime, timelineDuration, trimClip } from '../../core/timeline';
+import { clipDuration, clipEdges, clipEnd, isImageClip, isMagnetic, mainClips, snapTime, timelineDuration, trimClip, updateClips } from '../../core/timeline';
+import { moveSelectionInTime, reorderSelection, type SelMap } from '../../core/groups';
 import { addCue, imageTrimBounds, itemEnd, items, MAX_IMAGE_ROWS, moveImages, moveItems, trimAudioClip, updateItems, usedImageRows, type FreeItem, type FreeKind } from '../../core/tracks';
 import { removeManualKeyframe } from '../../core/cropOps';
 import type { AudioClip, Clip, ImageClip, ProjectDoc, SubtitleCue } from '../../core/types';
 import { hideTip, showTip } from '../tooltip';
-import { deleteSelected, duplicateSelected, splitAtPlayhead } from '../editActions';
+import { deleteSelected, duplicateSelected, groupSelected, splitAtPlayhead, toggleMagnet, ungroupSelected } from '../editActions';
 import { ClipThumbs, ClipWave, MusicWave } from './ClipMedia';
 import { dropAssetOnTimeline, ASSET_DND_TYPE } from '../../state/assetActions';
 
@@ -283,7 +284,10 @@ export function Timeline() {
   const subTrack = doc.tracks.find((t) => t.kind === 'subtitle');
   const toggleTrack = (kind: 'audio' | 'music' | 'image' | 'subtitle', prop: 'muted' | 'hidden', label: string) =>
     useEditor.getState().commit(label, (d) => ({ ...d, tracks: d.tracks.map((t) => (t.kind === kind ? { ...t, [prop]: !(t as unknown as Record<string, unknown>)[prop] } : t)) }));
-  const selCount = selection?.ids.length ?? 0;
+  const selMapNow = selectionMap(selection);
+  const selLanes = Object.keys(selMapNow).length;
+  const selCount = Object.values(selMapNow).reduce((n, ids) => n + (ids?.length ?? 0), 0);
+  const magnetOn = isMagnetic(doc);
 
   return (
     <section className="timeline" data-testid="timeline">
@@ -297,16 +301,32 @@ export function Timeline() {
         <button className="btn ghost" onClick={duplicateSelected} disabled={!hasSource} title="Nhân bản các đoạn đang chọn (Ctrl+D)">
           <Copy size={15} /> Nhân bản
         </button>
-        <button className={`btn ghost ${snapOn ? '' : 'muted'}`} onClick={() => setSnapOn(!snapOn)} title="Hút dính vào mép đoạn và kim phát">
-          <Magnet size={15} color={snapOn ? 'var(--accent)' : undefined} /> Hút dính
+        <button className="btn ghost" onClick={groupSelected} disabled={selCount < 2} title="Nhóm các mục đang chọn trên mọi làn (Ctrl+G)" data-testid="group">
+          <Group size={15} /> Nhóm
+        </button>
+        <button className="btn ghost" onClick={ungroupSelected} disabled={!selCount} title="Bỏ nhóm (Ctrl+Shift+G)" data-testid="ungroup">
+          <Ungroup size={15} /> Bỏ nhóm
+        </button>
+        <button
+          className={`btn ghost ${magnetOn ? 'on' : 'muted'}`}
+          onClick={toggleMagnet}
+          title={magnetOn ? 'Hút dính đang BẬT: các đoạn video dồn liền nhau. Bấm để tắt (kéo tự do, để khoảng trống).' : 'Hút dính đang TẮT: kéo đoạn video tự do, có thể để khoảng trống. Bấm để dồn liền các đoạn lại.'}
+          data-testid="magnet"
+          aria-pressed={magnetOn}
+        >
+          <Magnet size={15} color={magnetOn ? 'var(--accent)' : undefined} /> Hút dính
+        </button>
+        <button className={`btn ghost ${snapOn ? '' : 'muted'}`} onClick={() => setSnapOn(!snapOn)} title="Bắt điểm: khi kéo, mép đoạn tự dính vào mép đoạn khác và kim phát" data-testid="snap" aria-pressed={snapOn}>
+          <Crosshair size={15} color={snapOn ? 'var(--accent)' : undefined} /> Bắt điểm
         </button>
         {selCount > 0 && (
           <span className="sel-badge" data-testid="sel-count">
-            Đã chọn {selCount} {selection!.kind === 'video' ? 'đoạn' : selection!.kind === 'subtitle' ? 'phụ đề' : selection!.kind === 'image' ? 'ảnh' : 'đoạn âm thanh'}
+            Đã chọn {selCount}{' '}
+            {selLanes > 1 ? 'mục (nhiều làn)' : selection!.kind === 'video' ? 'đoạn' : selection!.kind === 'subtitle' ? 'phụ đề' : selection!.kind === 'image' ? 'ảnh' : 'đoạn âm thanh'}
           </span>
         )}
         <div className="grow" />
-        <span className="muted small hide-narrow">Ctrl/Shift+click hoặc kéo vùng trống để chọn nhiều · Ctrl+A chọn tất cả</span>
+        <span className="muted small hide-narrow">Ctrl/Shift+click hoặc kéo vùng trống để chọn nhiều · Ctrl+G nhóm</span>
         <span className="muted small">
           {mainClips(doc).length} đoạn · {duration.toFixed(1).replace('.', ',')} giây
         </span>
@@ -386,7 +406,7 @@ export function Timeline() {
             <div className="lanes-bg" style={{ position: 'absolute', left: 0, right: 0, top: RULER_H, bottom: 0 }} onPointerDown={onBackgroundDown} data-testid="lanes-bg" />
             <VideoLane top={layout.tops.video} h={laneH(layout, 'video')} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} timeFromClientX={timeFromClientX} />
             <KeyframeLane top={layout.tops.kf} h={laneH(layout, 'kf')} pps={pps} />
-            <AudioLane top={layout.tops.audio} h={laneH(layout, 'audio')} pps={pps} view={view} muted={!!audioTrack?.muted} />
+            <AudioLane top={layout.tops.audio} h={laneH(layout, 'audio')} pps={pps} view={view} muted={!!audioTrack?.muted} snapOn={snapOn} setSnapLine={setSnapLine} />
             <FreeLane kind="music" top={layout.tops.music} h={laneH(layout, 'music')} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} snapCandidates={snapCandidates} dim={!!musicTrack?.muted} />
             <FreeLane kind="image" top={layout.tops.image} h={laneH(layout, 'image')} rows={layout.imageRows} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} snapCandidates={snapCandidates} dim={!!imageTrack?.hidden} />
             <FreeLane kind="subtitle" top={layout.tops.subtitle} h={laneH(layout, 'subtitle')} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} snapCandidates={snapCandidates} dim={!!subTrack?.hidden} />
@@ -395,7 +415,7 @@ export function Timeline() {
             {marquee && <div className="marquee" style={{ left: marquee.x0, top: marquee.y0, width: marquee.x1 - marquee.x0, height: marquee.y1 - marquee.y0 }} />}
             {dropHint && (dropHint.lane === 'audio' || dropHint.lane === 'music' || dropHint.lane === 'image' || dropHint.lane === 'video') && (
               <div className="drop-hint" style={dropHintBox(layout, dropHint, pps)}>
-                {dropHint.lane === 'audio' ? 'Thả để thay âm thanh gốc' : dropHint.lane === 'music' ? 'Thả để thêm âm thanh' : 'Thả để chèn ảnh'}
+                {dropHint.lane === 'audio' ? 'Thả để thay âm thanh gốc' : dropHint.lane === 'music' ? 'Thả để thêm âm thanh' : dropHint.lane === 'video' ? 'Thả để chèn ảnh vào giữa video' : 'Thả để chèn ảnh (lớp phủ)'}
               </div>
             )}
           </div>
@@ -415,19 +435,17 @@ function dropHintBox(layout: Layout, hint: { lane: LaneKind; t: number; row: num
     const rowH = laneH(layout, 'image') / layout.imageRows;
     return { left: hint.t * pps, top: layout.tops.image + (layout.imageRows - 1 - hint.row) * rowH, height: rowH };
   }
-  const lane = hint.lane === 'video' ? 'image' : hint.lane;
-  return { left: hint.t * pps, top: layout.tops[lane], height: laneH(layout, lane) };
+  return { left: hint.t * pps, top: layout.tops[hint.lane], height: laneH(layout, hint.lane) };
 }
 
 function idsInRange(d: ProjectDoc, kind: SelKind, a: number, b: number, rowOk?: (row: number) => boolean): string[] {
   if (kind === 'video' || kind === 'audio') {
     const out: string[] = [];
-    let acc = 0;
     for (const c of mainClips(d)) {
-      const s = acc;
-      const e = acc + clipDuration(c);
-      acc = e;
-      if (e > a && s < b) out.push(c.id);
+      if (kind === 'audio' && isImageClip(c)) continue;
+      const s0 = c.start + (kind === 'audio' ? c.audioOffset ?? 0 : 0);
+      const e = s0 + clipDuration(c);
+      if (e > a && s0 < b) out.push(c.id);
     }
     return out;
   }
@@ -528,16 +546,11 @@ function VideoLane({
 }) {
   const doc = useEditor((s) => s.doc);
   const selection = useEditor((s) => s.selection);
-  const selected = new Set(selection?.kind === 'video' ? selection.ids : []);
+  const magnetic = isMagnetic(doc);
+  const selected = new Set(selectionMap(selection).video ?? []);
   const clips = mainClips(doc);
+  const runtimes = useAssets((s) => s.map);
   const [drag, setDrag] = useState<{ ids: string[]; dx: number; dropIndex: number } | null>(null);
-
-  let acc = 0;
-  const positions = clips.map((c) => {
-    const p = { clip: c, start: acc, dur: clipDuration(c) };
-    acc += p.dur;
-    return p;
-  });
   const order = clips.map((c) => c.id);
 
   const onClipPointerDown = (e: React.PointerEvent, clip: Clip) => {
@@ -550,33 +563,69 @@ function VideoLane({
     el.setPointerCapture(e.pointerId);
     const x0 = e.clientX;
     let moved = false;
-    const group = useEditor.getState().selection?.ids ?? [clip.id];
+    const selMap0 = selectionMap(useEditor.getState().selection);
+    const smap: SelMap = (selMap0.video ?? []).includes(clip.id) ? selMap0 : { video: [clip.id] };
+    const group = smap.video!;
+    const base = useEditor.getState().doc;
+    const gset = new Set(group);
+    const members = mainClips(base).filter((c) => gset.has(c.id));
+    const gStart = Math.min(...members.map((c) => c.start));
+    const gEnd = Math.max(...members.map(clipEnd));
     const onMove = (ev: PointerEvent) => {
       const dx = ev.clientX - x0;
       if (!moved && Math.abs(dx) < 4) return;
+      if (!moved && !magnetic) useEditor.getState().beginGesture();
       moved = true;
-      const t = timeFromClientX(ev.clientX);
-      let idx = 0;
-      for (const p of positions) {
-        if (group.includes(p.clip.id)) continue;
-        if (t > p.start + p.dur / 2) idx++;
+      if (magnetic) {
+        // "Hút dính" on: drag = change the order
+        const t = timeFromClientX(ev.clientX);
+        let idx = 0;
+        for (const c of clips) {
+          if (gset.has(c.id)) continue;
+          if (t > c.start + clipDuration(c) / 2) idx++;
+        }
+        setDrag({ ids: group, dx, dropIndex: idx });
+        return;
       }
-      setDrag({ ids: group, dx, dropIndex: idx });
+      // free track: drag = move in time (gaps allowed); clips in the way are pushed
+      const pps2 = useEditor.getState().pxPerSec;
+      let dt = dx / pps2;
+      let snapped: number | null = null;
+      if (snapOn) {
+        const cands = [0, usePlayback.getState().time, ...mainClips(base).filter((c) => !gset.has(c.id)).flatMap((c) => [c.start, clipEnd(c)])];
+        const thr = SNAP_PX / pps2;
+        const a = snapTime(gStart + dt, cands, thr);
+        const b = snapTime(gEnd + dt, cands, thr);
+        if (a.snapped) {
+          dt = a.t - gStart;
+          snapped = a.t;
+        } else if (b.snapped) {
+          dt = b.t - gEnd;
+          snapped = b.t;
+        }
+      }
+      setSnapLine(snapped);
+      useEditor.getState().liveUpdate(() => moveSelectionInTime(base, smap, dt));
     };
     const onUp = () => {
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
-      setDrag((d) => {
-        if (d && moved) useEditor.getState().commit(d.ids.length > 1 ? `Di chuyển ${d.ids.length} đoạn` : 'Đổi thứ tự đoạn', (doc2) => moveClips(doc2, d.ids, d.dropIndex));
-        return null;
-      });
-      if (!moved && !m.ctrl && !m.shift) select('video', [clip.id]);
+      setSnapLine(null);
+      if (magnetic) {
+        setDrag((d) => {
+          if (d && moved) useEditor.getState().commit(d.ids.length > 1 ? `Di chuyển ${d.ids.length} đoạn` : 'Đổi thứ tự đoạn', (doc2) => reorderSelection(doc2, smap, d.dropIndex));
+          return null;
+        });
+      } else if (moved) {
+        useEditor.getState().endGesture(group.length > 1 ? `Di chuyển ${group.length} mục` : 'Di chuyển đoạn');
+      }
+      if (!moved && !m.ctrl && !m.shift) selectItem('video', clip.id);
     };
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
   };
 
-  const onTrimDown = (e: React.PointerEvent, clip: Clip, edge: 'start' | 'end', clipStart: number) => {
+  const onTrimDown = (e: React.PointerEvent, clip: Clip, edge: 'start' | 'end') => {
     if (e.button !== 0) return;
     e.stopPropagation();
     engine.pause();
@@ -587,27 +636,31 @@ function VideoLane({
     const st = useEditor.getState();
     st.beginGesture();
     const orig = { s: clip.sourceStart, e: clip.sourceEnd };
+    const clipStart = clip.start;
     const sp = clip.speed || 1;
-    const edgesBefore = clipEdges(st.doc).filter((x) => x <= clipStart + 1e-6);
+    const edges = clipEdges(st.doc, clip.id);
     const onMove = (ev: PointerEvent) => {
       const dt = (ev.clientX - x0) / useEditor.getState().pxPerSec;
       const ph = usePlayback.getState().time;
       const thr = SNAP_PX / useEditor.getState().pxPerSec;
       let snapped: number | null = null;
       if (edge === 'start') {
-        let ns = orig.s + dt * sp;
-        if (snapOn && Math.abs(clipStart + dt - ph) <= thr) {
-          ns = orig.s + (ph - clipStart) * sp;
-          snapped = ph;
+        let edgeT = clipStart + dt;
+        if (snapOn) {
+          const s2 = snapTime(edgeT, [ph, ...edges], thr);
+          if (s2.snapped) {
+            edgeT = s2.t;
+            snapped = s2.t;
+          }
         }
-        useEditor.getState().liveUpdate((d) => trimClip(d, clip.id, 'start', ns));
+        useEditor.getState().liveUpdate((d) => trimClip(d, clip.id, 'start', orig.s + (edgeT - clipStart) * sp));
       } else {
         let edgeT = clipStart + (orig.e - orig.s) / sp + dt;
         if (snapOn) {
-          const s = snapTime(edgeT, [ph, ...edgesBefore], thr);
-          if (s.snapped) {
-            edgeT = s.t;
-            snapped = s.t;
+          const s2 = snapTime(edgeT, [ph, ...edges], thr);
+          if (s2.snapped) {
+            edgeT = s2.t;
+            snapped = s2.t;
           }
         }
         useEditor.getState().liveUpdate((d) => trimClip(d, clip.id, 'end', orig.s + (edgeT - clipStart) * sp));
@@ -626,40 +679,50 @@ function VideoLane({
 
   let dropX: number | null = null;
   if (drag) {
-    const others = positions.filter((p) => !drag.ids.includes(p.clip.id));
+    const others = clips.filter((c) => !drag.ids.includes(c.id));
     let t = 0;
-    for (let i = 0; i < drag.dropIndex && i < others.length; i++) t += others[i].dur;
+    for (let i = 0; i < drag.dropIndex && i < others.length; i++) t += clipDuration(others[i]);
     dropX = t * pps;
   }
 
   return (
     <div className="lane" style={{ position: 'absolute', left: 0, right: 0, top, height: h }} data-testid="video-lane">
-      {positions.map(({ clip, start, dur }) => {
+      {clips.map((clip) => {
+        const start = clip.start;
+        const dur = clipDuration(clip);
         const left = start * pps;
         const width = Math.max(2, dur * pps);
         const isDrag = drag?.ids.includes(clip.id);
         const visible = left + width >= view.left - 50 && left <= view.left + view.width + 50;
+        const image = isImageClip(clip);
+        const rt = image && clip.assetId ? runtimes[clip.assetId] : undefined;
+        const asset = image && clip.assetId ? doc.assets.find((a) => a.id === clip.assetId) : undefined;
         return (
           <div
             key={clip.id}
-            className={`clip ${clip.origin === 'ai' ? 'ai' : clip.origin === 'auto' ? 'auto' : ''} ${selected.has(clip.id) ? 'selected' : ''} ${isDrag ? 'dragging' : ''}`}
+            className={`clip ${image ? 'image-clip' : clip.origin === 'ai' ? 'ai' : clip.origin === 'auto' ? 'auto' : ''} ${selected.has(clip.id) ? 'selected' : ''} ${isDrag ? 'dragging' : ''} ${clip.groupId ? 'grouped' : ''}`}
             style={{ left: left + (isDrag ? drag!.dx : 0), width }}
             onPointerDown={(e) => onClipPointerDown(e, clip)}
-            onMouseMove={(e) => clip.reason && showTip(e, clip.reason)}
+            onMouseMove={(e) => (clip.reason || image) && showTip(e, image ? `Ảnh: ${asset?.name ?? '?'} — kéo mép để đổi thời lượng` : clip.reason!)}
             onMouseLeave={hideTip}
             data-testid="clip"
             data-origin={clip.origin}
+            data-kind={image ? 'image' : 'video'}
             data-id={clip.id}
+            data-group={clip.groupId}
           >
-            {visible && <ClipThumbs clip={clip} left={left} width={width} height={h} view={view} pps={pps} />}
+            {visible && !image && <ClipThumbs clip={clip} left={left} width={width} height={h} view={view} pps={pps} />}
+            {image && rt?.url && <div className="image-clip-fill" style={{ backgroundImage: `url("${rt.url}")` }} />}
             {width > 44 && (
               <span className="clip-label">
-                {dur.toFixed(1).replace('.', ',')}s{speedBadge(clip.speed)}
-                {clip.origin === 'ai' ? ' · AI' : clip.origin === 'auto' ? ' · Tự động' : ''}
+                {image ? '🖼 ' : ''}
+                {dur.toFixed(1).replace('.', ',')}s{image ? '' : speedBadge(clip.speed)}
+                {image ? ` · ${asset?.name ?? 'Ảnh'}` : clip.origin === 'ai' ? ' · AI' : clip.origin === 'auto' ? ' · Tự động' : ''}
               </span>
             )}
-            <div className="trim l" onPointerDown={(e) => onTrimDown(e, clip, 'start', start)} title="Kéo để cắt mép đầu" />
-            <div className="trim r" onPointerDown={(e) => onTrimDown(e, clip, 'end', start)} title="Kéo để cắt mép cuối" />
+            {clip.groupId && <span className="group-mark" title="Thuộc một nhóm (Ctrl+Shift+G để bỏ nhóm)">⛓</span>}
+            <div className="trim l" onPointerDown={(e) => onTrimDown(e, clip, 'start')} title="Kéo để cắt mép đầu" />
+            <div className="trim r" onPointerDown={(e) => onTrimDown(e, clip, 'end')} title="Kéo để cắt mép cuối" />
           </div>
         );
       })}
@@ -674,12 +737,11 @@ function KeyframeLane({ top, h, pps }: LaneProps) {
   const doc = useEditor((s) => s.doc);
   const reframe = useEditor((s) => s.analysis?.reframe);
   const clips = mainClips(doc);
-  let acc = 0;
+  const end = timelineDuration(doc);
   const out: React.ReactNode[] = [];
   for (const c of clips) {
-    const start = acc;
-    const dur = clipDuration(c);
-    acc += dur;
+    if (isImageClip(c)) continue;
+    const start = c.start;
     const sp = c.speed || 1;
     const toX = (t: number) => (start + (t - c.sourceStart) / sp) * pps;
     if (reframe) {
@@ -722,7 +784,7 @@ function KeyframeLane({ top, h, pps }: LaneProps) {
     }
   }
   return (
-    <div className="kf-lane" style={{ position: 'absolute', left: 0, width: acc * pps, top, height: h }} data-testid="kf-lane">
+    <div className="kf-lane" style={{ position: 'absolute', left: 0, width: end * pps, top, height: h }} data-testid="kf-lane">
       {out}
     </div>
   );
@@ -730,41 +792,109 @@ function KeyframeLane({ top, h, pps }: LaneProps) {
 
 // ---------------- original audio lane ----------------
 
-function AudioLane({ top, h, pps, view, muted }: LaneProps & { view: { left: number; width: number }; muted: boolean }) {
+/**
+ * Original audio of each video clip. Drag a segment left/right to move the
+ * sound away from its picture (silence stays where it was); "Gắn lại với
+ * hình" in the Âm thanh tab puts it back.
+ */
+function AudioLane({
+  top,
+  h,
+  pps,
+  view,
+  muted,
+  snapOn,
+  setSnapLine,
+}: LaneProps & { view: { left: number; width: number }; muted: boolean; snapOn: boolean; setSnapLine: (v: number | null) => void }) {
   const doc = useEditor((s) => s.doc);
   const selection = useEditor((s) => s.selection);
-  const selected = new Set(selection?.kind === 'audio' ? selection.ids : []);
+  const selected = new Set(selectionMap(selection).audio ?? []);
   const hasAudio = doc.source?.hasAudio;
-  const clips = mainClips(doc);
+  const clips = mainClips(doc).filter((c) => !isImageClip(c));
   const order = clips.map((c) => c.id);
-  let acc = 0;
+
+  const onDown = (e: React.PointerEvent, c: Clip) => {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    const m = mods(e);
+    clickSelect('audio', c.id, order, m);
+    if (m.ctrl || m.shift) return;
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    const base = useEditor.getState().doc;
+    const sel = useEditor.getState().selection;
+    const group = sel?.kind === 'audio' && sel.ids.includes(c.id) ? sel.ids : [c.id];
+    const gset = new Set(group);
+    const members = mainClips(base).filter((x) => gset.has(x.id));
+    const at = (x: Clip) => x.start + (x.audioOffset ?? 0);
+    const gStart = Math.min(...members.map(at));
+    const gEnd = Math.max(...members.map((x) => at(x) + clipDuration(x)));
+    let moved = false;
+    const onMove = (ev: PointerEvent) => {
+      const dx = ev.clientX - x0;
+      if (!moved && Math.abs(dx) < 4) return;
+      if (!moved) {
+        engine.pause();
+        useEditor.getState().beginGesture();
+      }
+      moved = true;
+      const pps2 = useEditor.getState().pxPerSec;
+      let dt = dx / pps2;
+      let snapped: number | null = null;
+      if (snapOn) {
+        const cands = [0, usePlayback.getState().time, ...clipEdges(base)];
+        const thr = SNAP_PX / pps2;
+        const a = snapTime(gStart + dt, cands, thr);
+        const b = snapTime(gEnd + dt, cands, thr);
+        if (a.snapped) {
+          dt = a.t - gStart;
+          snapped = a.t;
+        } else if (b.snapped) {
+          dt = b.t - gEnd;
+          snapped = b.t;
+        }
+      }
+      dt = Math.max(dt, -gStart);
+      setSnapLine(snapped);
+      useEditor.getState().liveUpdate(() => updateClips(base, group, (x) => ({ ...x, audioOffset: roundOffset((x.audioOffset ?? 0) + dt) })));
+    };
+    const onUp = () => {
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerup', onUp);
+      setSnapLine(null);
+      if (moved) useEditor.getState().endGesture(group.length > 1 ? `Kéo tách âm thanh ${group.length} đoạn` : 'Kéo tách âm thanh');
+      else if (!m.ctrl && !m.shift) select('audio', [c.id]);
+    };
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerup', onUp);
+  };
+
   return (
     <div className="lane" style={{ position: 'absolute', left: 0, right: 0, top, height: h }} data-testid="audio-lane">
       {hasAudio &&
         clips.map((c) => {
-          const start = acc;
+          const start = c.start + (c.audioOffset ?? 0);
           const dur = clipDuration(c);
-          acc += dur;
           const left = start * pps;
           const width = Math.max(2, dur * pps);
           const visible = left + width >= view.left - 50 && left <= view.left + view.width + 50;
+          const detached = !!c.audioOffset;
           return (
             <div
               key={c.id}
-              className={`audio-clip ${muted || c.volume === 0 ? 'muted' : ''} ${selected.has(c.id) ? 'selected' : ''}`}
+              className={`audio-clip ${muted || c.volume === 0 ? 'muted' : ''} ${selected.has(c.id) ? 'selected' : ''} ${detached ? 'detached' : ''} ${c.groupId ? 'grouped' : ''}`}
               style={{ left, width }}
               data-testid="audio-seg"
               data-id={c.id}
-              onPointerDown={(e) => {
-                if (e.button !== 0) return;
-                e.stopPropagation();
-                clickSelect('audio', c.id, order, mods(e));
-              }}
-              title="Âm thanh gốc của đoạn — bấm để chọn, Ctrl/Shift để chọn nhiều"
+              data-offset={c.audioOffset ?? 0}
+              onPointerDown={(e) => onDown(e, c)}
+              title={detached ? `Âm thanh đã kéo lệch ${(c.audioOffset ?? 0).toFixed(2).replace('.', ',')} giây so với hình — kéo tiếp, hoặc "Gắn lại với hình" ở tab Âm thanh` : 'Âm thanh gốc của đoạn — bấm để chọn, kéo trái/phải để tách khỏi hình (tạo khoảng lặng)'}
             >
               {visible && <ClipWave clip={c} left={left} width={width} height={h} view={view} pps={pps} />}
-              {width > 60 && (c.volume !== 1 || c.speed !== 1) && (
+              {width > 60 && (c.volume !== 1 || c.speed !== 1 || detached) && (
                 <span className="clip-label small-label">
+                  {detached ? '⇄ ' : ''}
                   {Math.round(c.volume * 100)}%{speedBadge(c.speed)}
                 </span>
               )}
@@ -773,6 +903,11 @@ function AudioLane({ top, h, pps, view, muted }: LaneProps & { view: { left: num
         })}
     </div>
   );
+}
+
+function roundOffset(v: number): number {
+  const r = Math.round(v * 1000) / 1000;
+  return Math.abs(r) < 0.005 ? 0 : r;
 }
 
 // ---------------- free lanes: added audio, images, subtitles ----------------
@@ -804,7 +939,7 @@ function FreeLane({
   const runtimes = useAssets((s) => s.map);
   const list = items(doc, kind) as FreeItem[];
   const order = list.map((c) => c.id);
-  const selected = new Set(selection?.kind === kind ? selection.ids : []);
+  const selected = new Set(selectionMap(selection)[kind] ?? []);
   const rowH0 = h / rows;
   /** Vertical box of an item: image rows are stacked, the highest row on top. */
   const itemBox = (it: FreeItem): React.CSSProperties | undefined =>
@@ -827,7 +962,10 @@ function FreeLane({
     const y0 = e.clientY;
     const rowH = h / rows;
     const st = useEditor.getState();
-    const group = mode === 'move' ? st.selection?.ids ?? [it.id] : [it.id];
+    const smap = selectionMap(st.selection);
+    const group = mode === 'move' ? (smap[kind]?.includes(it.id) ? smap[kind]! : [it.id]) : [it.id];
+    // several lanes (Ctrl+click across lanes, or a group): move them all together
+    const multiLane = mode === 'move' && smap[kind]?.includes(it.id) && Object.keys(smap).some((k) => k !== kind && (smap as Record<string, string[]>)[k]?.length);
     const exclude = new Set(group);
     const base = st.doc;
     // images: drag only into the rows shown (the empty top row included)
@@ -868,14 +1006,14 @@ function FreeLane({
         }
       }
       setSnapLine(snapped);
-      useEditor.getState().liveUpdate(() => applyFreeDrag(base, kind, it, group, mode, dt, dRow));
+      useEditor.getState().liveUpdate(() => (multiLane ? moveSelectionInTime(base, smap, dt, kind === 'image' ? dRow : 0) : applyFreeDrag(base, kind, it, group, mode, dt, dRow)));
     };
     const onUp = () => {
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', onUp);
       setSnapLine(null);
       if (moved) useEditor.getState().endGesture(mode === 'move' ? `Di chuyển ${group.length > 1 ? `${group.length} mục` : 'mục'}` : 'Cắt mép');
-      else if (mode === 'move' && !m.ctrl && !m.shift) select(kind, [it.id]);
+      else if (mode === 'move' && !m.ctrl && !m.shift) selectItem(kind, it.id);
     };
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', onUp);
@@ -894,7 +1032,7 @@ function FreeLane({
         return (
           <div
             key={it.id}
-            className={`free-item ${kind} ${selected.has(it.id) ? 'selected' : ''} ${missing ? 'missing' : ''}`}
+            className={`free-item ${kind} ${selected.has(it.id) ? 'selected' : ''} ${missing ? 'missing' : ''} ${(it as { groupId?: string }).groupId ? 'grouped' : ''}`}
             style={{ left, width, ...itemBox(it) }}
             onPointerDown={(e) => startDrag(e, it, 'move')}
             onDoubleClick={() => kind === 'subtitle' && window.dispatchEvent(new CustomEvent('pcgx:edit-cue', { detail: it.id }))}

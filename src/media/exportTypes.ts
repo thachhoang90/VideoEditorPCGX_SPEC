@@ -19,6 +19,8 @@ export interface ExportJob {
   music: Array<{ clip: AudioClip; source: SourceRef }>;
   /** Image overlays with decoded bitmaps. */
   images: Array<{ clip: ImageClip; bitmap: ImageBitmap }>;
+  /** Pictures of image clips on the main track (by asset id). */
+  mainImages: Array<{ assetId: string; bitmap: ImageBitmap }>;
   /** Burned-in subtitles (null = none). */
   subtitles: { cues: SubtitleCue[]; style: SubtitleStyle } | null;
   /** Font files for the subtitle font inside the worker. */

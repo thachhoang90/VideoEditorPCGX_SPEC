@@ -61,7 +61,7 @@ export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {
     if (adoptTimeline) {
       useEditor.setState((s) => {
         const clips = mainClips(s.doc)
-          .map((c) => ({ ...c, sourceStart: Math.min(c.sourceStart, info.duration), sourceEnd: Math.min(c.sourceEnd, info.duration) }))
+          .map((c) => (c.kind === 'image' ? c : { ...c, sourceStart: Math.min(c.sourceStart, info.duration), sourceEnd: Math.min(c.sourceEnd, info.duration) }))
           .filter((c) => c.sourceEnd - c.sourceStart >= 0.05);
         return {
           sourceRef: ref,
@@ -383,7 +383,7 @@ export async function exportVideo(): Promise<void> {
 }
 
 /** Added audio, image overlays (decoded bitmaps), subtitles and fonts for the export worker. */
-async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 'images' | 'subtitles' | 'fonts'>> {
+async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 'images' | 'mainImages' | 'subtitles' | 'fonts'>> {
   const total = timelineDuration(doc);
   const musicTrack = getTrack(doc, 'music');
   const music: ExportJob['music'] = [];
@@ -411,11 +411,21 @@ async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 
       images.push({ clip, bitmap: await createImageBitmap(rt.image) });
     }
   }
+  // pictures placed on the main track (image clips)
+  const mainImages: ExportJob['mainImages'] = [];
+  for (const id of new Set(mainClips(doc).filter((c) => c.kind === 'image' && c.assetId).map((c) => c.assetId!))) {
+    const rt = assetRuntime(id);
+    if (!rt?.image) {
+      missing.push(assetById(doc, id)?.name ?? id);
+      continue;
+    }
+    mainImages.push({ assetId: id, bitmap: await createImageBitmap(rt.image) });
+  }
   if (missing.length) toast('warning', `Bỏ qua file thiếu khi xuất: ${Array.from(new Set(missing)).join(', ')}. Gắn lại ở thư viện để dùng.`);
   const subTrack = getTrack(doc, 'subtitle');
   const cues = items(doc, 'subtitle').filter((c) => c.start < total);
   const subtitles = doc.exportSettings.burnSubtitles && !subTrack?.hidden && cues.length ? { cues, style: subtitleStyle(doc) } : null;
-  return { music, images, subtitles, fonts: subtitles ? SUBTITLE_FONT_FILES : [] };
+  return { music, images, mainImages, subtitles, fonts: subtitles ? SUBTITLE_FONT_FILES : [] };
 }
 
 /** Last verified export (read by E2E tests and the export dialog). */

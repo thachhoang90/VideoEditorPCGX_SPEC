@@ -1,0 +1,321 @@
+// User guide (button "i" in the top bar): several pages with Next / Back and a
+// table of contents. The author line closes every page.
+import { useEffect, useState, type ReactNode } from 'react';
+import { BookOpen, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { Modal } from './Modal';
+import { APP_NAME, authorLine } from '../config/app';
+
+interface Page {
+  title: string;
+  body: ReactNode;
+}
+
+const K = ({ children }: { children: ReactNode }) => <kbd>{children}</kbd>;
+
+export const HELP_PAGES: Page[] = [
+  {
+    title: 'Bắt đầu',
+    body: (
+      <>
+        <p>
+          {APP_NAME} chuyển video ngang dài thành video dọc ngắn (Shorts, TikTok, Reels) và dựng tiếp như một trình dựng thường: cắt, ghép, chèn ảnh, âm thanh, phụ đề. Mọi thứ chạy trên máy bạn; chỉ các nút có chữ "AI" mới gửi dữ liệu
+          (âm thanh, văn bản, vài khung hình) tới ElevenLabs / Google sau khi bạn xác nhận.
+        </p>
+        <ol>
+          <li>
+            Tab <b>Video</b> (cột trái): bấm <b>Nhập video</b> hoặc kéo thả file vào cửa sổ.
+          </li>
+          <li>
+            Bấm <b>Chạy phân tích video</b> (nút xanh) khi cần khung dọc tự bám người, ảnh thu nhỏ và điểm chuyển cảnh.
+          </li>
+          <li>Cắt, sắp xếp trên timeline; chỉnh ở cột Thuộc tính bên phải.</li>
+          <li>
+            <b>Xuất video</b> (góc trên phải) ra MP4 720p / 1080p.
+          </li>
+        </ol>
+        <p>
+          <b>Lưu</b> (<K>Ctrl</K>+<K>S</K>) ghi file <code>.timeline.json</code>; app còn tự lưu mỗi 30 giây. <b>Dự án mới</b> bắt đầu phiên trống (hỏi lưu nếu còn thay đổi). <b>Hoàn tác</b> /{' '}
+          <b>Làm lại</b>: <K>Ctrl</K>+<K>Z</K> / <K>Ctrl</K>+<K>Y</K>.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Timeline: cắt, kéo, khoảng trống',
+    body: (
+      <>
+        <p>Các làn từ trên xuống: Video, Khung (keyframe), Âm thanh gốc, Âm thanh thêm, Ảnh (nhiều lớp), Phụ đề.</p>
+        <ul>
+          <li>
+            <b>Tách</b> (<K>S</K>) tại kim phát; <b>Xóa</b> (<K>Delete</K>); <b>Nhân bản</b> (<K>Ctrl</K>+<K>D</K>); kéo mép đoạn để cắt.
+          </li>
+          <li>
+            <b>Hút dính</b> (mặc định <b>tắt</b>): kéo đoạn video tự do, có thể để khoảng trống (chỗ trống hiện màn đen khi xuất). <b>Bật</b> Hút dính thì các đoạn dồn liền nhau, xóa/cắt tự lấp chỗ trống, kéo
+            đoạn = đổi thứ tự.
+          </li>
+          <li>
+            <b>Bắt điểm</b>: khi kéo, mép đoạn tự dính vào mép đoạn khác và kim phát.
+          </li>
+          <li>
+            Chọn nhiều: <K>Ctrl</K>+click, <K>Shift</K>+click, kéo vùng trống, <K>Ctrl</K>+<K>A</K>. <K>Ctrl</K>+click trên làn khác để chọn nhiều làn cùng lúc.
+          </li>
+          <li>
+            Phóng to/thu nhỏ: <K>Ctrl</K> + lăn chuột. Lăn chuột thường để cuộn.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: 'Nhóm (Ctrl+G)',
+    body: (
+      <>
+        <p>Nhóm giữ các mục đi cùng nhau, ví dụ một đoạn video + logo + dòng phụ đề + đoạn nhạc.</p>
+        <ol>
+          <li>
+            Chọn các mục trên nhiều làn: bấm mục đầu, rồi <K>Ctrl</K>+click các mục khác (kể cả ở làn khác).
+          </li>
+          <li>
+            Bấm <b>Nhóm</b> trên thanh timeline hoặc <K>Ctrl</K>+<K>G</K>. Mục trong nhóm có vạch cam ở chân.
+          </li>
+          <li>Bấm một mục bất kỳ là chọn cả nhóm; kéo là cả nhóm cùng dịch; xóa là xóa cả nhóm.</li>
+          <li>
+            <b>Bỏ nhóm</b>: <K>Ctrl</K>+<K>Shift</K>+<K>G</K>.
+          </li>
+        </ol>
+        <p className="hint">Khi Hút dính đang bật, đoạn video trong nhóm đổi chỗ theo thứ tự; các mục khác của nhóm dịch theo đúng khoảng đoạn video đã đi.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Âm thanh',
+    body: (
+      <>
+        <ul>
+          <li>
+            <b>Âm thanh gốc</b> nằm dưới đoạn hình. <b>Kéo một đoạn âm thanh gốc sang trái/phải</b> để tách tiếng khỏi hình (chỗ cũ thành khoảng lặng); phụ đề đi theo tiếng. Tab <b>Âm thanh</b> (cột phải) có
+            ô "Lệch (giây)" và nút <b>Gắn lại với hình</b>.
+          </li>
+          <li>
+            Tab <b>Âm thanh</b> ở cột trái: tải MP3/WAV/M4A/OGG/FLAC. Thả xuống làn <b>Âm thanh gốc</b> để thay nền (tự tắt tiếng gốc) hoặc làn <b>Âm thanh thêm</b> để trộn chung.
+          </li>
+          <li>Âm lượng, tốc độ (giữ cao độ), fade in/out: chọn đoạn rồi chỉnh ở tab Âm thanh bên phải.</li>
+          <li>Biểu tượng loa ở đầu làn: tắt/bật tiếng cả làn.</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: 'Ảnh: lớp phủ và ảnh giữa video',
+    body: (
+      <>
+        <ul>
+          <li>
+            Tab <b>Ảnh</b> ở cột trái: tải PNG/JPG/WebP/GIF/SVG.
+          </li>
+          <li>
+            <b>Lớp phủ</b> (logo, hình minh họa đè lên video): thả vào làn <b>Ảnh</b> hoặc bấm <b>+</b>. Làn Ảnh có nhiều lớp; lớp trên nằm đè lớp dưới. Kéo ảnh lên/xuống để đổi lớp, kéo trên khung xem trước để
+            đặt vị trí và cỡ.
+          </li>
+          <li>
+            <b>Ảnh giữa video</b> (ảnh chiếm cả khung như một đoạn): thả ảnh vào làn <b>Video</b>, hoặc bấm nút phim ở dòng ảnh trong thư viện. Ảnh chèn vào chỗ kim phát; kéo mép để đổi thời lượng; tab Video bên phải
+            chọn "Vừa khung + nền mờ" hoặc "Lấp đầy khung".
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: 'Cột Thuộc tính (tab Video / Âm thanh / Ảnh / Phụ đề)',
+    body: (
+      <>
+        <p>Tab tự chuyển theo mục bạn chọn; bạn vẫn bấm sang tab khác được.</p>
+        <ul>
+          <li>
+            <b>Video</b> → <b>Cơ bản</b>: Tỷ lệ (thu phóng 100–400%), Vị trí X/Y, nút căn trái/giữa/phải/trên/dưới, Lật ngang. <b>Khung hình</b>: Theo chủ thể / Giữa khung / Thủ công / Vừa khung + nền mờ.{' '}
+            <b>Tốc độ</b> 0,25–4×. <b>Điều chỉnh màu</b>: độ sáng, tương phản, độ bão hòa. Mỗi nhóm có nút đặt lại.
+          </li>
+          <li>
+            <b>Âm thanh</b>: âm lượng 0–200%, tắt tiếng, độ lệch tiếng so với hình, fade.
+          </li>
+          <li>
+            <b>Ảnh</b>: vị trí, cỡ, độ đậm, lớp của ảnh phủ.
+          </li>
+          <li>
+            <b>Phụ đề</b>: sửa chữ, thời gian; kiểu chữ (cỡ, vị trí, màu, viền, nền mờ); nhập/xuất .srt.
+          </li>
+        </ul>
+        <p className="hint">Chọn nhiều đoạn thì thay đổi áp cho cả nhóm đang chọn.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Phụ đề',
+    body: (
+      <>
+        <ul>
+          <li>
+            <b>Tạo phụ đề tự động AI</b> (thanh trên): chép lời phần đã dựng bằng ElevenLabs (hoặc Gemini), tự chia dòng ≤ 2 hàng.
+          </li>
+          <li>
+            Sửa dòng: bấm đúp vào dòng trên làn Phụ đề. Thêm dòng: dấu <b>+</b> đầu làn. Kéo dòng / kéo mép để chỉnh thời gian.
+          </li>
+          <li>Phụ đề tự đi theo lời nói khi bạn tách, xóa, cắt, kéo, đổi tốc độ đoạn video hay kéo lệch âm thanh.</li>
+          <li>"Gắn phụ đề vào hình khi xuất" bật sẵn (TikTok không nhận file .srt riêng).</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: 'Chuyển Short và Tối ưu video có thoại',
+    body: (
+      <>
+        <p>
+          Tab <b>Chuyển Short</b> ở cột trái:
+        </p>
+        <ul>
+          <li>
+            <b>Tối ưu video có thoại bằng AI</b>: chép lời (ElevenLabs), Gemini đọc bản chép lời, rồi tự cắt khoảng lặng dài, tiếng đệm à/ừ/ừm, lặp từ, nói vấp và các câu nói lại (giữ lần nói sau cùng). Bảng{' '}
+            <b>Nhật ký tối ưu</b> ngay dưới nút liệt kê từng đoạn đã cắt; bấm một dòng để nhảy tới chỗ đó. Hoàn tác được.
+          </li>
+          <li>
+            <b>Chuyển Short bằng AI</b>: chọn thời lượng mục tiêu, số phương án; AI chọn đoạn hay nhất, bấm phương án khác để nạp. <b>Tùy chọn AI</b>: Video không lời (không gửi ElevenLabs), Cho phép đảo thứ
+            tự, Phân tích sâu (bấm nút "i" cạnh tùy chọn để xem giải thích).
+          </li>
+          <li>
+            <b>Chuyển Short thủ công</b>: chạy offline, có seed để lặp lại kết quả.
+          </li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    title: 'AI học phong cách',
+    body: (
+      <>
+        <p>
+          Nút <b>AI học phong cách</b> (thanh trên) học "công thức dựng" của một video mẫu:
+        </p>
+        <ol>
+          <li>Dán link YouTube (bản Windows tự tải về thư mục tạm bằng công cụ yt-dlp, lần đầu hỏi tải công cụ), hoặc chọn file video trên máy.</li>
+          <li>App đo: độ dài mỗi cảnh, nhịp cắt, 3 giây hook đầu, kiểu phụ đề, zoom/rung, B-roll, nhạc nền. Có key Gemini thì AI xem ~10 khung hình để đọc kiểu phụ đề và mô tả hook.</li>
+          <li>Xem bảng tóm tắt tiếng Việt, đặt tên rồi <b>Lưu công thức (.style.json)</b>. "Áp dụng kiểu phụ đề vào dự án" dùng ngay cỡ, vị trí, màu, viền, số chữ mỗi dòng.</li>
+        </ol>
+        <p className="hint">Chỉ lưu số liệu và mô tả, không chép hình, chữ hay nhạc. Video tải về bị xóa ngay sau khi phân tích. Chỉ phân tích video bạn được phép dùng.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Xuất video và phím tắt',
+    body: (
+      <>
+        <p>
+          <b>Xuất video</b>: chọn 720p / 1080p / theo vùng cắt, mức chất lượng, nơi lưu. Khoảng trống trên làn video xuất ra màn đen; ảnh, phụ đề, âm thanh thêm vẫn hiện.
+        </p>
+        <table className="help-keys">
+          <tbody>
+            <tr><td><K>Space</K></td><td>Phát / dừng</td></tr>
+            <tr><td><K>←</K> <K>→</K></td><td>Lùi / tiến 1 khung (<K>Shift</K>: 10 khung)</td></tr>
+            <tr><td><K>S</K></td><td>Tách tại kim phát</td></tr>
+            <tr><td><K>Delete</K></td><td>Xóa mục đang chọn</td></tr>
+            <tr><td><K>Ctrl</K>+<K>D</K></td><td>Nhân bản</td></tr>
+            <tr><td><K>Ctrl</K>+<K>G</K> / <K>Ctrl</K>+<K>Shift</K>+<K>G</K></td><td>Nhóm / Bỏ nhóm</td></tr>
+            <tr><td><K>Ctrl</K>+<K>A</K></td><td>Chọn tất cả trong làn</td></tr>
+            <tr><td><K>Ctrl</K>+<K>Z</K> / <K>Ctrl</K>+<K>Y</K></td><td>Hoàn tác / Làm lại</td></tr>
+            <tr><td><K>Ctrl</K>+<K>S</K></td><td>Lưu dự án</td></tr>
+            <tr><td><K>Esc</K></td><td>Bỏ chọn / đóng hộp thoại</td></tr>
+          </tbody>
+        </table>
+      </>
+    ),
+  },
+  {
+    title: 'Cài đặt API và dữ liệu',
+    body: (
+      <>
+        <ul>
+          <li>
+            <b>Cài đặt</b> → nhập API key Gemini (bắt buộc cho các nút AI) và ElevenLabs (chép lời chính xác) → <b>Kiểm tra kết nối</b>. Key chỉ lưu trên máy (bản Windows mã hóa).
+          </li>
+          <li>Google quá tải (HTTP 503) thì app tự thử lại rồi chuyển sang model dự phòng.</li>
+          <li>Lần đầu gửi dữ liệu tới mỗi nhà cung cấp, app hỏi xác nhận và ghi rõ gửi gì, bao nhiêu.</li>
+          <li>Video gốc không rời khỏi máy (trừ khi bật Phân tích sâu: gửi bản 360p).</li>
+        </ul>
+      </>
+    ),
+  },
+];
+
+export function HelpButton() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button className="btn ghost icon" onClick={() => setOpen(true)} title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng" data-testid="help-open">
+        <Info size={17} color="var(--accent)" />
+      </button>
+      {open && <HelpDialog onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+export function HelpDialog({ onClose }: { onClose: () => void }) {
+  const [i, setI] = useState(0);
+  const n = HELP_PAGES.length;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowRight') setI((x) => Math.min(n - 1, x + 1));
+      if (e.key === 'ArrowLeft') setI((x) => Math.max(0, x - 1));
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [n]);
+  const p = HELP_PAGES[i];
+  return (
+    <Modal
+      title={
+        <span className="row">
+          <BookOpen size={18} color="var(--accent)" /> Hướng dẫn sử dụng
+        </span>
+      }
+      onClose={onClose}
+      width={760}
+      testId="help-dialog"
+      footer={
+        <>
+          <span className="author-line grow" data-testid="help-author">
+            {APP_NAME} · {authorLine()}
+          </span>
+          <span className="muted small" data-testid="help-page">
+            Trang {i + 1}/{n}
+          </span>
+          <button className="btn" disabled={i === 0} onClick={() => setI(i - 1)} data-testid="help-prev">
+            <ChevronLeft size={14} /> Trước
+          </button>
+          {i < n - 1 ? (
+            <button className="btn primary" onClick={() => setI(i + 1)} data-testid="help-next">
+              Tiếp <ChevronRight size={14} />
+            </button>
+          ) : (
+            <button className="btn primary" onClick={onClose}>
+              Xong
+            </button>
+          )}
+        </>
+      }
+    >
+      <div className="help-layout">
+        <nav className="help-toc">
+          {HELP_PAGES.map((pg, k) => (
+            <button key={k} className={k === i ? 'on' : ''} onClick={() => setI(k)}>
+              {k + 1}. {pg.title}
+            </button>
+          ))}
+        </nav>
+        <article className="help-body info-body" data-testid="help-body">
+          <h3 className="help-title">{p.title}</h3>
+          {p.body}
+        </article>
+      </div>
+    </Modal>
+  );
+}

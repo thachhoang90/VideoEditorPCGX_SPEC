@@ -2,6 +2,12 @@
 
 export const APP_NAME = 'Video Editor PCGX - thsky';
 
+/** Author mark shown in the user guide and at the bottom of Cài đặt (2.3.6). */
+export const AUTHOR = 'ThachHoang';
+export function authorLine(): string {
+  return `V${__APP_VERSION__} by ${AUTHOR}`;
+}
+
 export const TARGET_DURATIONS = [15, 30, 45, 60, 90, 180];
 
 export const ANALYSIS = {

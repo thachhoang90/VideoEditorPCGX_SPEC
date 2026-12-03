@@ -4,7 +4,9 @@ import { deleteClips, duplicateClips, locate, mainClips, splitAt } from '../core
 import { duplicateItems, itemEnd, items, removeItems, updateItems, withTrack, type FreeKind } from '../core/tracks';
 import { uid } from '../core/timeline';
 import type { AudioClip, ImageClip, SubtitleCue } from '../core/types';
-import { useEditor, toast, select, type SelKind } from '../state/store';
+import { useEditor, toast, select, selectionMap, selectMap, type SelKind } from '../state/store';
+import { deleteSelection, groupSelection, selCount, ungroupSelection } from '../core/groups';
+import { setMagnetic, isMagnetic } from '../core/timeline';
 import { usePlayback } from '../state/playback';
 
 const KIND_LABEL: Record<SelKind, string> = { video: 'đoạn', audio: 'đoạn âm thanh', music: 'đoạn âm thanh thêm', image: 'ảnh', subtitle: 'phụ đề' };
@@ -68,6 +70,14 @@ export function deleteSelected(): void {
   }
   const n = sel.ids.length;
   const ids = sel.ids;
+  const all = selectionMap(sel);
+  if (Object.keys(all).length > 1) {
+    // several lanes (or a group): everything goes in one step
+    st.commit(`Xóa ${selCount(all)} mục`, (d) => deleteSelection(d, all));
+    useEditor.setState({ selection: null });
+    if (all.audio?.length && !all.video?.length) toast('info', 'Âm thanh gốc gắn với hình nên được tắt tiếng thay vì xóa.');
+    return;
+  }
   switch (sel.kind) {
     case 'video':
       st.commit(n > 1 ? `Xóa ${n} đoạn` : 'Xóa đoạn', (d) => deleteClips(d, ids));
@@ -122,4 +132,40 @@ export function updateSelectedFree<K extends FreeKind>(kind: K, label: string, p
   const sel = st.selection;
   if (!sel || sel.kind !== kind) return;
   st.commit(label, (d) => updateItems(d, kind, sel.ids, patch));
+}
+
+/** Ctrl+G: group the selected items (any lanes) so they move and get deleted together. */
+export function groupSelected(): void {
+  const st = useEditor.getState();
+  const all = selectionMap(st.selection);
+  if (selCount(all) < 2) {
+    toast('info', 'Chọn ít nhất 2 mục để nhóm (Ctrl+click để chọn trên nhiều làn: video, ảnh, âm thanh, phụ đề).');
+    return;
+  }
+  const r = groupSelection(st.doc, all);
+  if (!r.groupId) return;
+  st.commit(`Nhóm ${selCount(all)} mục`, () => r.doc);
+  selectMap(all, st.selection?.kind);
+  toast('success', `Đã nhóm ${selCount(all)} mục. Bấm một mục để chọn cả nhóm; Ctrl+Shift+G để bỏ nhóm.`);
+}
+
+/** Ctrl+Shift+G: dissolve the groups of the selection. */
+export function ungroupSelected(): void {
+  const st = useEditor.getState();
+  const all = selectionMap(st.selection);
+  const next = ungroupSelection(st.doc, all);
+  if (next === st.doc) {
+    toast('info', 'Mục đang chọn không thuộc nhóm nào.');
+    return;
+  }
+  st.commit('Bỏ nhóm', () => next);
+  toast('success', 'Đã bỏ nhóm.');
+}
+
+/** "Hút dính": on = close every gap of the video lane and keep clips back to back. */
+export function toggleMagnet(): void {
+  const st = useEditor.getState();
+  const on = !isMagnetic(st.doc);
+  st.commit(on ? 'Bật hút dính' : 'Tắt hút dính', (d) => setMagnetic(d, on));
+  toast('info', on ? 'Hút dính bật: các đoạn video dồn liền nhau, xóa/cắt sẽ tự lấp khoảng trống.' : 'Hút dính tắt: kéo đoạn video tự do, có thể để khoảng trống.');
 }

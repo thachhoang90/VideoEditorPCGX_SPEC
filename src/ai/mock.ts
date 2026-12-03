@@ -69,3 +69,21 @@ export function mockOptionsJson(duration: number, target: number, count: number,
 function round3(v: number): number {
   return Math.round(v * 1000) / 1000;
 }
+
+/**
+ * A talking-head transcript with things to clean (2.3.6 "Tối ưu video có
+ * thoại" tests): a filler, a stutter, a false start then the full take, long
+ * pauses and a long silent tail.
+ */
+export function mockSpeechTranscript(): Transcript {
+  const spec: Array<[string, number]> = [
+    ['Xin', 1.0], ['chào', 1.3], ['các', 1.6], ['bạn.', 1.9],
+    ['ừm', 3.6],
+    ['hôm', 4.3], ['nay', 4.6], ['hôm', 4.9], ['nay', 5.2], ['chúng', 5.5], ['ta', 5.8], ['học.', 6.1],
+    ['Bài', 8.0], ['học', 8.3], ['đầu', 8.6], ['tiên', 8.9],
+    ['Bài', 10.5], ['học', 10.8], ['đầu', 11.1], ['tiên', 11.4], ['là', 11.7], ['giữ', 12.0], ['ấm', 12.3], ['cho', 12.6], ['trẻ.', 12.9],
+    ['Cảm', 15.0], ['ơn', 15.3], ['các', 15.6], ['bạn', 15.9], ['đã', 16.2], ['xem.', 16.5],
+  ];
+  const words: TranscriptWord[] = spec.map(([text, s]) => ({ text, start: round3(s), end: round3(s + 0.26), speaker: 'speaker_0' }));
+  return { provider: 'mock', language: 'vi', approximate: false, createdAt: new Date().toISOString(), words };
+}

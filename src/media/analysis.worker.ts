@@ -108,7 +108,7 @@ async function run(job: AnalysisJob): Promise<void> {
     detector: '',
   };
   const input = openInput(job.source);
-  const duration = Math.max(0.001, job.duration);
+  const duration = Math.max(0.001, job.limit ? Math.min(job.duration, job.limit) : job.duration);
   const audioShare = job.hasAudio && !job.skipAudio ? 0.12 : 0;
 
   // ---------- audio ----------
@@ -121,7 +121,7 @@ async function run(job: AnalysisJob): Promise<void> {
     const acc = new AudioAccumulator(ANALYSIS.audioRate);
     const sink = new AudioSampleSink(aTrack);
     let lastP = 0;
-    for await (const s of sink.samples()) {
+    for await (const s of job.limit ? sink.samples(0, duration) : sink.samples()) {
       try {
         const n = s.numberOfFrames;
         const ch = s.numberOfChannels;
@@ -205,7 +205,7 @@ async function run(job: AnalysisJob): Promise<void> {
   let lastProgress = 0;
 
   const sink = new VideoSampleSink(vTrack);
-  for await (const sample of sink.samples()) {
+  for await (const sample of job.limit ? sink.samples(0, duration) : sink.samples()) {
     timing.wait += performance.now() - tWait;
     try {
       stats.frames++;

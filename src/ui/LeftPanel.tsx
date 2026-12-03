@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Film, Upload, Music, Image as ImageIcon, ScanSearch, CircleCheck, Square } from 'lucide-react';
+import { Film, Upload, Music, Image as ImageIcon, ScanSearch, CircleCheck, Square, Sparkles } from 'lucide-react';
 import { AssetLibrary } from './AssetLibrary';
 import { useEditor } from '../state/store';
 import { importVideo } from '../state/actions';
@@ -9,7 +9,7 @@ import { ShortPanel } from './ShortPanel';
 import { ANALYSIS_TASK_LABEL, ANALYSIS_VERSION, startAnalysis, stopAnalysis } from '../state/analysisActions';
 import { AiOptionsList } from './AiOptionsList';
 
-type Tab = 'video' | 'audio' | 'image';
+type Tab = 'video' | 'audio' | 'image' | 'short';
 
 export function LeftPanel() {
   const [tab, setTab] = useState<Tab>('video');
@@ -28,13 +28,20 @@ export function LeftPanel() {
           <button className={tab === 'image' ? 'on' : ''} onClick={() => setTab('image')} role="tab" data-testid="tab-image">
             <ImageIcon size={14} /> Ảnh{nImage ? ` (${nImage})` : ''}
           </button>
+          <button className={tab === 'short' ? 'on' : ''} onClick={() => setTab('short')} role="tab" data-testid="tab-short" title="Chuyển Short, Tối ưu video có thoại">
+            <Sparkles size={14} /> Chuyển Short
+          </button>
         </div>
         {tab === 'video' && <ImportSection />}
         {tab === 'audio' && <AssetLibrary kind="audio" />}
         {tab === 'image' && <AssetLibrary kind="image" />}
       </div>
-      <ShortPanel />
-      <AiOptionsList />
+      {tab === 'short' && (
+        <>
+          <ShortPanel />
+          <AiOptionsList />
+        </>
+      )}
     </aside>
   );
 }

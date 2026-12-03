@@ -8,3 +8,4 @@ Các file video ở đây được tạo bằng `npm run gen:fixtures` (cần ff
 - `music.mp3`: 30 giây âm thanh (hai tông 330/495 Hz, 44,1 kHz stereo) để thử thư viện âm thanh, thay âm thanh gốc, trộn và chuyển tần số mẫu.
 - `logo.png`: logo 200×100 màu đỏ để thử chèn ảnh.
 - `logo2.png`: ảnh 200×100 màu xanh dương, cùng cỡ với `logo.png`, để thử ảnh nhiều lớp (lớp trên đè lớp dưới).
+- `zoom_12s.mp4`: 12 giây testsrc2 1280×720 có zoom giật 10 % mỗi 2 giây (5 lần) và tiếng 220 Hz, để thử "AI học phong cách".

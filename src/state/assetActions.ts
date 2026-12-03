@@ -1,7 +1,7 @@
 // Media library actions: import audio / image files, put them on the
 // timeline (drag & drop or button), relink missing files, remove.
 import { addAsset, addAudioClip, addImageClip, assetById, items, makeAudioClip, makeImageClip, removeAsset } from '../core/tracks';
-import { timelineDuration } from '../core/timeline';
+import { insertClipAt, makeImageMainClip, timelineDuration } from '../core/timeline';
 import type { MediaAsset, ProjectDoc } from '../core/types';
 import { importAssetFile, isAudioFile, isImageFile, relinkAsset } from '../media/assets';
 import { formatDuration } from '../core/format';
@@ -59,6 +59,10 @@ export function dropAssetOnTimeline(assetId: string, lane: string | null, t: num
     toast('success', replace ? `Đã thay âm thanh nền: tắt tiếng âm thanh gốc, thêm "${asset.name}". Bật lại tiếng gốc ở biểu tượng loa của làn Âm thanh gốc.` : `Đã thêm "${asset.name}" vào làn Âm thanh thêm.`);
     return;
   }
+  if (lane === 'video') {
+    insertImageOnMainTrack(asset, t);
+    return;
+  }
   const total = timelineDuration(st.doc);
   const dur = Math.max(0.5, Math.min(DEFAULT_IMAGE_SECONDS, total > start ? total - start : DEFAULT_IMAGE_SECONDS));
   // Dropped on a row: that layer (or the nearest free one); otherwise the lowest free row.
@@ -67,6 +71,20 @@ export function dropAssetOnTimeline(assetId: string, lane: string | null, t: num
   const placed = items(useEditor.getState().doc, 'image').find((c) => c.id === clip.id);
   if (placed && row !== undefined && placed.row !== row) toast('info', `Đã đặt "${asset.name}" ở lớp ${placed.row + 1} vì lớp kia đang có ảnh trùng thời gian. Lớp trên nằm đè lớp dưới.`);
   select('image', [clip.id]);
+}
+
+/**
+ * Put a picture ON the video lane (2.3.6): it becomes a clip of its own
+ * between video clips (full frame, fit + blurred background), later clips
+ * move right to make room.
+ */
+export function insertImageOnMainTrack(asset: MediaAsset, t: number): void {
+  const st = useEditor.getState();
+  if (asset.kind !== 'image') return;
+  const clip = makeImageMainClip(asset.id, DEFAULT_IMAGE_SECONDS);
+  st.commit(`Chèn ảnh "${asset.name}" vào làn video`, (d) => insertClipAt(d, clip, t));
+  select('video', [clip.id]);
+  toast('success', `Đã chèn "${asset.name}" vào làn video (${DEFAULT_IMAGE_SECONDS} giây). Kéo mép để đổi thời lượng.`);
 }
 
 /** "Thêm" button: put the asset at the playhead. */

@@ -29,6 +29,7 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.screenshot({ path: `${DIR}/03-sau-reframe-khung-goc.png` });
   await page.getByTestId('toggle-source-view').click();
 
+  await page.getByTestId('tab-short').click(); // 2.3.6: Chuyển Short has its own tab
   await page.getByTestId('target-30').click();
   await page.getByTestId('ai-short').click();
   await page.getByTestId('consent-dialog').waitFor();
@@ -94,4 +95,24 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.locator('[data-testid=image-item][data-row="1"]').click();
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${DIR}/09-anh-nhieu-lop.png` });
+
+  // 2.3.6: tab "Chuyển Short" with "Tối ưu video có thoại" and its log
+  await page.getByTestId('tab-short').click();
+  await page.getByTestId('cleanup-run').click();
+  await page.getByTestId('choice-ok').click();
+  await page.getByTestId('cleanup-log').waitFor();
+  await page.evaluate(() => {
+    (window as any).__pcgx.editor.setState({ toasts: [], selection: null });
+    (window as any).__pcgx.engine.seek(1);
+  });
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: `${DIR}/10-toi-uu-video-co-thoai.png` });
+
+  // 2.3.6: "AI học phong cách"
+  await page.getByTestId('style-learn').click();
+  await page.getByTestId('style-name').fill('Zoom mỗi 2 giây');
+  await page.setInputFiles('[data-testid=style-file-input]', 'tests/fixtures/zoom_12s.mp4');
+  await page.getByTestId('style-result').waitFor({ timeout: 120_000 });
+  await page.evaluate(() => (window as any).__pcgx.editor.setState({ toasts: [] }));
+  await page.screenshot({ path: `${DIR}/11-ai-hoc-phong-cach.png` });
 });

@@ -1211,3 +1211,309 @@ textarea {
   display: block;
   height: 20px;
 }
+
+/* ---------- 2.3.6: free video lane, image clips, detached audio, groups ---------- */
+.btn.on {
+  color: var(--accent);
+  background: rgba(34, 211, 197, 0.1);
+}
+.clip.image-clip {
+  background: #3a4a2c;
+  border-color: #6b8f3e;
+}
+.clip .image-clip-fill {
+  position: absolute;
+  inset: 0;
+  background-repeat: repeat-x;
+  background-size: auto 100%;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.clip.grouped,
+.free-item.grouped,
+.audio-clip.grouped {
+  box-shadow: inset 0 -3px 0 #f5a524;
+}
+.group-mark {
+  position: absolute;
+  right: 6px;
+  bottom: 2px;
+  font-size: 10px;
+  color: #f5a524;
+  pointer-events: none;
+}
+.audio-clip.detached {
+  border: 1px dashed #5eeadf;
+  cursor: grab;
+}
+.audio-clip {
+  cursor: grab;
+}
+
+/* ---------- 2.3.6: properties tabs (CapCut-like) ---------- */
+.prop-tabs {
+  display: flex;
+  gap: 0;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--panel);
+}
+.prop-tabs button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 2px 8px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.prop-tabs button.on {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+  font-weight: 600;
+}
+.prop-section {
+  border-top: 1px solid var(--border);
+  padding: 4px 0 6px;
+}
+.prop-section:first-of-type {
+  border-top: none;
+}
+.prop-section-head {
+  display: flex;
+  align-items: center;
+}
+.prop-section-head .btn.tiny {
+  font-weight: 600;
+  color: var(--text);
+  padding-left: 0;
+}
+.prop-section-body {
+  padding-top: 4px;
+}
+.numbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.numbox input {
+  height: 24px;
+  text-align: right;
+}
+.align-row {
+  gap: 4px;
+  margin-top: 4px;
+}
+.align-row .btn.tiny {
+  padding: 0 6px;
+}
+
+/* ---------- 2.3.6: Tối ưu video có thoại ---------- */
+.btn.cleanup {
+  background: linear-gradient(135deg, #0f766e, #22d3c5);
+  border: none;
+  color: #fff;
+  margin-bottom: 2px;
+}
+.btn.cleanup:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.cleanup-box {
+  margin-bottom: 10px;
+}
+.cleanup-log {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px;
+  background: var(--panel-2);
+  margin-top: 6px;
+}
+.cleanup-rows {
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cleanup-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  text-align: left;
+  border: none;
+  border-left: 3px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11px;
+  padding: 3px 6px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+.cleanup-row:hover {
+  background: var(--panel-3);
+}
+.cleanup-row .t {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.cleanup-row .tag {
+  font-weight: 600;
+}
+.cleanup-row .txt {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-style: italic;
+}
+.cleanup-row .by {
+  font-size: 9px;
+  color: #c4b5fd;
+  border: 1px solid #7c3aed;
+  border-radius: 3px;
+  padding: 0 3px;
+}
+.cleanup-row.r-silence { border-left-color: #64748b; }
+.cleanup-row.r-filler { border-left-color: #f5a524; }
+.cleanup-row.r-repeat { border-left-color: #f472b6; }
+.cleanup-row.r-stumble { border-left-color: #fb7185; }
+.cleanup-row.r-retake { border-left-color: #8b5cf6; }
+.panel.left .tabs button {
+  font-size: 11.5px;
+  padding: 5px 2px;
+}
+
+/* ---------- 2.3.6: AI học phong cách ---------- */
+.style-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.style-table th {
+  text-align: left;
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--border-strong);
+  padding: 6px 6px;
+}
+.style-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 6px 6px;
+  vertical-align: top;
+  line-height: 1.45;
+}
+.style-table td:first-child {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text);
+}
+.style-table td:last-child {
+  color: var(--accent);
+}
+.style-tips {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* ---------- 2.3.6: user guide, author line ---------- */
+.author-line {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+.modal footer .author-line {
+  margin: 0;
+  padding: 0;
+  border: none;
+  text-align: left;
+}
+.help-layout {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 16px;
+  min-height: 360px;
+}
+.help-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--border);
+  padding-right: 10px;
+}
+.help-toc button {
+  text-align: left;
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  padding: 5px 6px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.help-toc button.on {
+  background: var(--panel-3);
+  color: var(--accent);
+  font-weight: 600;
+}
+.help-title {
+  margin-top: 0;
+  font-size: 15px;
+  text-transform: none;
+  color: var(--text);
+}
+.help-body {
+  font-size: 13px;
+  line-height: 1.55;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.help-body kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-family: inherit;
+  text-align: center;
+  background: var(--panel-3);
+}
+.help-keys td {
+  padding: 3px 10px 3px 0;
+}
+/* top bar: keep "Xuất video" on screen on narrow windows */
+.topbar .btn {
+  padding: 0 9px;
+}
+@media (max-width: 1600px) {
+  .topbar .tb-label {
+    display: none;
+  }
+  .topbar .sep {
+    margin: 0 2px;
+  }
+}
+@media (max-width: 1400px) {
+  .topbar .tb-label2 {
+    display: none;
+  }
+}
+@media (max-width: 1600px) {
+  .topbar .name {
+    width: 150px;
+  }
+}

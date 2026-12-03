@@ -72,6 +72,7 @@ test('G2 + nghiệm thu: reframe tự động, tách/xóa/undo/redo, Chuyển Sh
   expect(await state<number[]>(page, 's => [s.doc.tracks[0].clips[0].sourceStart, s.doc.tracks[0].clips[0].sourceEnd]')).toEqual([0, 180]);
 
   // ---- Chuyển Short thủ công 20 s, deterministic for a seed ----
+  await page.getByTestId('tab-short').click(); // 2.3.6: Chuyển Short has its own tab
   await page.getByTestId('target-custom').fill('20');
   await page.getByTestId('target-custom').press('Enter');
   expect(await state<number>(page, 's => s.doc.short.targetDuration')).toBe(20);

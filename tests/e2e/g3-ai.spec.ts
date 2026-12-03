@@ -11,6 +11,7 @@ test.describe('G3: Chuyển Short bằng AI (provider giả)', () => {
   test('nút AI mờ khi chưa có key Gemini và gợi ý vào Cài đặt', async ({ page }) => {
     await page.goto('/?norestore');
     await loadFixture(page);
+    await page.getByTestId('tab-short').click(); // 2.3.6: Chuyển Short has its own tab
     await expect(page.getByTestId('ai-short')).toBeDisabled();
     await page.getByTestId('ai-short').locator('..').hover();
     await expect(page.locator('.tooltip')).toContainText('Chưa có API key Gemini');
@@ -20,6 +21,7 @@ test.describe('G3: Chuyển Short bằng AI (provider giả)', () => {
     await page.goto('/?norestore&mockAI=1');
     await loadFixture(page);
     await waitAnalysis(page);
+    await page.getByTestId('tab-short').click(); // 2.3.6: Chuyển Short has its own tab
     await page.getByTestId('target-30').click();
     // with an ElevenLabs key the audio goes to ElevenLabs (fake provider: nothing leaves the machine)
     await page.evaluate(() => (window as any).__pcgx.settings.getState().setKey('elevenlabs', 'sk_test_fake'));
@@ -58,6 +60,7 @@ test.describe('G3: Chuyển Short bằng AI (provider giả)', () => {
     await page.goto('/?norestore&mockAI=bad');
     await page.evaluate(() => (window as any).__pcgx.settings.getState().update({ consent: { elevenlabs: true, google: true } }));
     await loadFixture(page);
+    await page.getByTestId('tab-short').click(); // 2.3.6: Chuyển Short has its own tab
     await page.getByTestId('ai-short').click();
     // not analysed: run without analysis
     await page.getByTestId('choice-skip').click();
@@ -72,8 +75,10 @@ test.describe('G3: Chuyển Short bằng AI (provider giả)', () => {
     await page.getByTestId('key-gemini').fill('AIzaTEST_SECRET_KEY_123456');
     await page.getByRole('button', { name: 'Lưu và đóng' }).click();
     expect(await page.evaluate(() => localStorage.getItem('pcgx.key.gemini'))).toBe('AIzaTEST_SECRET_KEY_123456');
+    await page.getByTestId('tab-short').click(); // 2.3.6: Chuyển Short has its own tab
     await expect(page.getByTestId('ai-short')).toBeDisabled(); // no video yet
     await loadFixture(page);
+    await page.getByTestId('tab-short').click();
     await expect(page.getByTestId('ai-short')).toBeEnabled();
     const json: string = await page.evaluate(() => {
       const s = (window as any).__pcgx.editor.getState();

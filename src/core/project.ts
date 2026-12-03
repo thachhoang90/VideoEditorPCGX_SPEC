@@ -3,7 +3,9 @@ import { DEFAULT_ASPECT } from '../config/aspects';
 import type {
   AnalysisCache,
   AudioClip,
+  CleanupLog,
   Clip,
+  ClipAdjust,
   ClipCrop,
   CropKeyframe,
   ImageClip,
@@ -89,27 +91,51 @@ function parseCrop(v: any): ClipCrop {
   };
 }
 
+function parseAdjust(v: any): ClipAdjust | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const f = (x: unknown) => Math.min(2, Math.max(0, num(x, 'adjust', 1)));
+  const a = { brightness: f(v.brightness), contrast: f(v.contrast), saturation: f(v.saturation) };
+  return a.brightness === 1 && a.contrast === 1 && a.saturation === 1 ? undefined : a;
+}
+
+function optStr(v: unknown): string | undefined {
+  return typeof v === 'string' && v ? v : undefined;
+}
+
 function parseClip(v: any, i: number, duration: number | undefined): Clip {
   if (!v || typeof v !== 'object') throw new ProjectParseError(`Đoạn thứ ${i + 1} không hợp lệ`);
+  const image = v.kind === 'image' && typeof v.assetId === 'string';
   let s = num(v.sourceStart, `clips[${i}].sourceStart`);
   let e = num(v.sourceEnd, `clips[${i}].sourceEnd`);
-  if (duration !== undefined && duration > 0) {
+  if (!image && duration !== undefined && duration > 0) {
     s = Math.max(0, Math.min(s, duration));
     e = Math.max(0, Math.min(e, duration));
   }
   if (e - s < 0.05) throw new ProjectParseError(`Đoạn thứ ${i + 1}: sourceEnd phải lớn hơn sourceStart`);
   const origins = ['user', 'ai', 'auto'];
-  return {
+  const clip: Clip = {
     id: str(v.id) || uid(),
     sourceStart: s,
     sourceEnd: e,
-    start: num(v.start, 'start', 0),
+    start: Math.max(0, num(v.start, 'start', 0)),
     volume: Math.min(2, Math.max(0, num(v.volume, 'volume', 1))),
-    speed: clampSpeed(num(v.speed, 'speed', 1)),
+    speed: image ? 1 : clampSpeed(num(v.speed, 'speed', 1)),
     crop: parseCrop(v.crop),
     origin: origins.includes(v.origin) ? v.origin : 'user',
     reason: typeof v.reason === 'string' ? v.reason : undefined,
   };
+  if (image) {
+    clip.kind = 'image';
+    clip.assetId = v.assetId;
+  }
+  const off = num(v.audioOffset, 'audioOffset', 0);
+  if (!image && off) clip.audioOffset = off;
+  if (v.flipH === true) clip.flipH = true;
+  const adj = parseAdjust(v.adjust);
+  if (adj) clip.adjust = adj;
+  const g = optStr(v.groupId);
+  if (g) clip.groupId = g;
+  return clip;
 }
 
 /** Parse and validate a .timeline.json text. Missing optional fields get defaults. */
@@ -141,7 +167,9 @@ export function parseProject(text: string): ProjectFile {
       const name = str(t?.name);
       switch (t?.kind) {
         case 'video':
-          tracks.push({ id, kind: 'video', name: name || 'Video chính', magnetic: t.magnetic !== false, muted: !!t.muted, clips: list.map((c, ci) => parseClip(c, ci, duration)) });
+          // ≤ 2.2.5 always packed the track ("magnetic: true"): its clips are back to
+          // back anyway, so open it with "Hút dính" off like every new project.
+          tracks.push({ id, kind: 'video', name: name || 'Video chính', magnetic: version >= 3 ? t.magnetic === true : false, muted: !!t.muted, clips: list.map((c, ci) => parseClip(c, ci, duration)) });
           break;
         case 'audio':
           tracks.push({ id, kind: 'audio', name: name || 'Âm thanh gốc', linkedTrackId: typeof t.linkedTrackId === 'string' ? t.linkedTrackId : 'v1', muted: !!t.muted, clips: [] });
@@ -221,6 +249,7 @@ export function parseProject(text: string): ProjectFile {
     manualShort: { ...base.manualShort, ...(typeof migrated.manualShort === 'object' ? migrated.manualShort : {}) },
     aiOptions: Array.isArray(migrated.aiOptions) ? migrated.aiOptions : [],
     activeAiOptionId: typeof migrated.activeAiOptionId === 'string' ? migrated.activeAiOptionId : undefined,
+    cleanupLog: parseCleanupLog(migrated.cleanupLog),
     analysis: migrated.analysis && typeof migrated.analysis === 'object' ? migrated.analysis : undefined,
     transcript: migrated.transcript && Array.isArray(migrated.transcript.words) ? migrated.transcript : undefined,
   };
@@ -230,7 +259,9 @@ export function parseProject(text: string): ProjectFile {
 /**
  * Upgrade older schema versions. v1 → v2: clips gain `speed` (default 1, filled
  * by parseClip), new tracks (music, image, subtitle) and `assets` are added
- * empty by ensureTracks / parseProject.
+ * empty by ensureTracks / parseProject. v2 → v3 (2.3.6): the main track may
+ * have gaps and image clips; clips may carry audioOffset, flipH, adjust,
+ * groupId (all optional, nothing to convert).
  */
 function migrate(raw: any, version: number): any {
   if (version < 2) return { ...raw, assets: raw.assets ?? [] };
@@ -252,6 +283,7 @@ function parseAudioClip(v: any): AudioClip | null {
     speed: clampSpeed(num(v.speed, 'speed', 1)),
     fadeIn: Math.max(0, num(v.fadeIn, 'fadeIn', 0)),
     fadeOut: Math.max(0, num(v.fadeOut, 'fadeOut', 0)),
+    ...(optStr(v.groupId) ? { groupId: v.groupId } : {}),
   };
 }
 
@@ -267,6 +299,7 @@ function parseImageClip(v: any): ImageClip | null {
     w: Math.min(3, Math.max(0.02, num(v.w, 'w', 0.4))),
     opacity: clamp01(num(v.opacity, 'opacity', 1)),
     row: Math.min(MAX_IMAGE_ROWS - 1, Math.max(0, Math.round(num(v.row, 'row', 0)))),
+    ...(optStr(v.groupId) ? { groupId: v.groupId } : {}),
   };
 }
 
@@ -275,7 +308,20 @@ function parseCue(v: any): SubtitleCue | null {
   const start = num(v.start, 'start', NaN);
   const end = num(v.end, 'end', NaN);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
-  return { id: str(v.id) || uid('s'), start: Math.max(0, start), end, text: str(v.text) };
+  return { id: str(v.id) || uid('s'), start: Math.max(0, start), end, text: str(v.text), ...(optStr(v.groupId) ? { groupId: v.groupId } : {}) };
+}
+
+function parseCleanupLog(v: any): CleanupLog | undefined {
+  if (!v || typeof v !== 'object' || !Array.isArray(v.cuts)) return undefined;
+  const reasons = ['silence', 'filler', 'repeat', 'retake', 'stumble'];
+  return {
+    at: str(v.at),
+    source: str(v.source),
+    removed: num(v.removed, 'removed', 0),
+    cuts: v.cuts
+      .filter((c: any) => c && typeof c === 'object' && reasons.includes(c.reason))
+      .map((c: any) => ({ start: num(c.start, 'start', 0), end: num(c.end, 'end', 0), reason: c.reason, text: typeof c.text === 'string' ? c.text : undefined, by: c.by === 'gemini' ? 'gemini' : 'local' })),
+  };
 }
 
 function parseAsset(v: any): MediaAsset | null {

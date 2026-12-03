@@ -12,6 +12,8 @@ export interface AnalysisJob {
   skipAudio: boolean;
   /** Base URL of the app (for /mediapipe and /models). */
   baseUrl: string;
+  /** Only look at the first `limit` seconds ("AI học phong cách" on long videos). */
+  limit?: number;
 }
 
 export type AnalysisOut =

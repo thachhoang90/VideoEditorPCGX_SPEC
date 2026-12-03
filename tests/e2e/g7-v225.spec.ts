@@ -45,6 +45,7 @@ test.describe('2.2.5', () => {
     expect(bg).toBe('rgb(34, 211, 197)');
 
     // manual short without analysis → choice; "run without analysis" works offline
+    await page.getByTestId('tab-short').click(); // 2.3.6: Chuyển Short has its own tab
     await page.getByTestId('manual-short').click();
     await expect(page.getByTestId('analysis-choice')).toBeVisible();
     await page.getByTestId('choice-skip').click();
@@ -52,6 +53,7 @@ test.describe('2.2.5', () => {
     expect(await state<unknown>(page, 's => s.analysis ?? null')).toBeNull();
 
     // start, then stop the analysis
+    await page.getByTestId('tab-video').click();
     await page.getByTestId('run-analysis').click();
     await page.waitForFunction(() => (window as any).__pcgx.editor.getState().tasks.some((t: any) => t.label === 'Đang phân tích video…'));
     await expect(page.getByTestId('run-analysis')).toBeDisabled();
@@ -61,9 +63,11 @@ test.describe('2.2.5', () => {
     await expect(page.getByTestId('run-analysis')).toBeEnabled();
 
     // "Phân tích rồi chạy" starts the analysis; cancelling it does not run the short
+    await page.getByTestId('tab-short').click();
     await page.getByTestId('manual-short').click();
     await page.getByTestId('choice-analyse').click();
     await page.waitForFunction(() => (window as any).__pcgx.editor.getState().tasks.some((t: any) => t.label === 'Đang phân tích video…'));
+    await page.getByTestId('tab-video').click();
     await page.getByTestId('stop-analysis').click();
     await expect(page.getByTestId('toast-info').last()).toContainText('chưa chạy');
   });
@@ -105,11 +109,13 @@ test.describe('2.2.5', () => {
     await loadFixture(page);
     const color = await page.getByTestId('auto-subtitles').evaluate((el) => getComputedStyle(el).color);
     expect(color).toBe('rgb(34, 211, 197)');
+    await page.getByTestId('magnet').click(); // ripple edits (2.3.6: "Hút dính" is off by default)
 
     await splitAt(page, [10, 20]); // [0,10] [10,20] [20,180]
     mkdirSync(OUT_DIR, { recursive: true });
     const srtPath = resolve(OUT_DIR, 'follow.srt');
     writeFileSync(srtPath, '1\n00:00:12,000 --> 00:00:14,000\nTrong đoạn 2\n\n2\n00:00:22,000 --> 00:00:23,000\nTrong đoạn 3\n');
+    await page.getByTestId('prop-tab-subtitle').click(); // 2.3.6: subtitle tools live in the Phụ đề tab
     await page.setInputFiles('[data-testid=srt-input] >> nth=0', srtPath);
     await expect(page.getByTestId('subtitle-item')).toHaveCount(2);
     const cues = () => state<Array<[string, number, number]>>(page, "s => s.doc.tracks.find(t => t.kind === 'subtitle').clips.map(c => [c.text, c.start, c.end])");
@@ -214,6 +220,7 @@ test.describe('2.2.5', () => {
       s.setKey('elevenlabs', 'sk_test_fake');
       s.update({ consent: { elevenlabs: false, google: false } });
     });
+    await page.getByTestId('tab-short').click(); // 2.3.6: Chuyển Short has its own tab
     await page.getByText('Tùy chọn AI').click();
     await page.getByTestId('deep-info').click();
     await expect(page.getByTestId('deep-info-popup')).toContainText('nhánh không lời');

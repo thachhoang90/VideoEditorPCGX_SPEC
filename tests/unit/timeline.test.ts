@@ -14,6 +14,9 @@ import {
   timelineDuration,
   trimClip,
   withMainClips,
+  setMagnetic,
+  isMagnetic,
+  mainGaps,
 } from '../../src/core/timeline';
 import { createHistory, pushEntry, redo, undo } from '../../src/core/history';
 import { setManualKeyframe } from '../../src/core/cropOps';
@@ -57,14 +60,30 @@ describe('timeline', () => {
     expect(splitAt(d, 10).doc).toBe(d);
   });
 
-  it('deletes with ripple (no gap)', () => {
-    const d = docWith([[0, 5], [10, 15], [20, 30]]);
+  it('deletes with ripple (no gap) when "Hút dính" is on', () => {
+    const d = setMagnetic(docWith([[0, 5], [10, 15], [20, 30]]), true);
     const id = mainClips(d)[1].id;
     const r = deleteClips(d, [id]);
     expect(mainClips(r).map((c) => [c.start, clipDuration(c)])).toEqual([
       [0, 5],
       [5, 10],
     ]);
+  });
+
+  it('leaves a gap when "Hút dính" is off (default); turning it on closes the gaps', () => {
+    const d = docWith([[0, 5], [10, 15], [20, 30]]);
+    expect(isMagnetic(d)).toBe(false);
+    const r = deleteClips(d, [mainClips(d)[1].id]);
+    expect(mainClips(r).map((c) => [c.start, clipDuration(c)])).toEqual([
+      [0, 5],
+      [10, 10],
+    ]);
+    expect(timelineDuration(r)).toBe(20);
+    expect(mainGaps(r)).toEqual([{ start: 5, end: 10 }]);
+    expect(locate(r, 7)).toBeNull();
+    expect(splitAt(r, 7).doc).toBe(r);
+    const packed = setMagnetic(r, true);
+    expect(mainClips(packed).map((c) => c.start)).toEqual([0, 5]);
   });
 
   it('trims with clamping and minimum length', () => {

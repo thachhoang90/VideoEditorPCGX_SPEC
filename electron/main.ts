@@ -5,7 +5,9 @@
 // Range support so a project can reopen its source by absolute path.
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, shell, type IpcMainInvokeEvent } from 'electron';
 import { randomUUID } from 'node:crypto';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { createReadStream, promises as fsp } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 
@@ -277,6 +279,7 @@ function registerIpc(): void {
   handle('http:abort', (id: string) => {
     httpAborts.get(id)?.abort();
   });
+  registerStyleIpc();
   ipcMain.on('app:close-ready', () => {
     allowClose = true;
     win?.close();
@@ -291,3 +294,154 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => app.quit());
+// videos downloaded for "AI học phong cách" never outlive the app
+app.on('will-quit', () => {
+  for (const d of styleDirs) void fsp.rm(d, { recursive: true, force: true }).catch(() => {});
+});
+
+// ---------------- "AI học phong cách": download a YouTube video to a temp folder ----------------
+// Uses yt-dlp (open-source command line tool). Order: $PCGX_YTDLP (tests),
+// <userData>/bin/yt-dlp(.exe), then yt-dlp on PATH. The video goes to
+// <tmp>/pcgx-style-*/ and is deleted right after the analysis (or on quit).
+
+const styleDirs = new Set<string>();
+let styleProc: ChildProcess | null = null;
+const YTDLP_NAME = process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp';
+
+function bundledTool(): string {
+  return path.join(app.getPath('userData'), 'bin', YTDLP_NAME);
+}
+
+function runTool(bin: string, args: string[], onLine?: (l: string) => void): Promise<{ code: number; out: string; err: string }> {
+  return new Promise((resolve, reject) => {
+    let out = '';
+    let err = '';
+    let child: ChildProcess;
+    try {
+      child = spawn(bin, args, { windowsHide: true, shell: false });
+    } catch (e) {
+      reject(e);
+      return;
+    }
+    styleProc = child;
+    const lines = (buf: string, chunk: Buffer) => {
+      const text = buf + chunk.toString('utf8');
+      const parts = text.split(/\r?\n|\r/);
+      const rest = parts.pop() ?? '';
+      for (const l of parts) onLine?.(l);
+      return rest;
+    };
+    let lo = '';
+    let le = '';
+    child.stdout?.on('data', (c: Buffer) => {
+      out += c.toString('utf8');
+      lo = lines(lo, c);
+    });
+    child.stderr?.on('data', (c: Buffer) => {
+      err += c.toString('utf8');
+      le = lines(le, c);
+    });
+    child.on('error', reject);
+    child.on('close', (code) => {
+      if (styleProc === child) styleProc = null;
+      resolve({ code: code ?? -1, out, err });
+    });
+  });
+}
+
+async function findTool(): Promise<{ path: string; version: string } | null> {
+  const candidates = [process.env.PCGX_YTDLP, bundledTool(), 'yt-dlp'].filter((x): x is string => !!x);
+  for (const c of candidates) {
+    try {
+      if (c !== 'yt-dlp') await fsp.access(c);
+      const r = await runTool(c, ['--version']);
+      if (r.code === 0) return { path: c, version: r.out.trim().split(/\s+/)[0] ?? '' };
+    } catch {
+      /* try next */
+    }
+  }
+  return null;
+}
+
+function youtubeUrl(raw: string): string {
+  let u: URL;
+  try {
+    u = new URL(String(raw).trim());
+  } catch {
+    throw new Error('Link không hợp lệ.');
+  }
+  const host = u.hostname.replace(/^www\.|^m\.|^music\./, '');
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw new Error('Link phải bắt đầu bằng https://');
+  if (!['youtube.com', 'youtu.be', 'youtube-nocookie.com'].includes(host)) throw new Error('Chỉ hỗ trợ link YouTube (youtube.com, youtu.be).');
+  return u.toString();
+}
+
+function registerStyleIpc(): void {
+  handle('style:tool', () => findTool());
+  handle('style:installTool', async () => {
+    const url = `https://github.com/yt-dlp/yt-dlp/releases/latest/download/${YTDLP_NAME}`;
+    const res = await net.fetch(url);
+    if (!res.ok) throw new Error(`Không tải được yt-dlp (HTTP ${res.status}).`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    const target = bundledTool();
+    await fsp.mkdir(path.dirname(target), { recursive: true });
+    await fsp.writeFile(target, buf);
+    if (process.platform !== 'win32') await fsp.chmod(target, 0o755);
+    const t = await findTool();
+    if (!t) throw new Error('Đã tải yt-dlp nhưng không chạy được.');
+    return t;
+  });
+  handle('style:download', async (rawUrl: string) => {
+    const url = youtubeUrl(rawUrl);
+    const tool = await findTool();
+    if (!tool) return { ok: false, code: 'NO_TOOL', message: 'Chưa có công cụ tải video yt-dlp.' };
+    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'pcgx-style-'));
+    styleDirs.add(dir);
+    const args = [
+      '--no-playlist',
+      '--no-part',
+      '--newline',
+      '-f',
+      'b[ext=mp4][height<=720]/b[ext=mp4]/b[height<=720]/b',
+      '-o',
+      path.join(dir, 'video.%(ext)s'),
+      '--no-simulate',
+      '--print',
+      'title',
+      '--print',
+      'after_move:filepath',
+      url,
+    ];
+    const r = await runTool(tool.path, args, (line) => {
+      const m = /\[download\]\s+([\d.]+)%/.exec(line);
+      if (m) win?.webContents.send('style:progress', { pct: Number(m[1]) / 100 });
+    });
+    if (r.code !== 0) {
+      await fsp.rm(dir, { recursive: true, force: true }).catch(() => {});
+      styleDirs.delete(dir);
+      const msg = (r.err.split(/\r?\n/).reverse().find((l) => /ERROR/i.test(l)) ?? r.err.trim().split(/\r?\n/).pop() ?? '').slice(0, 300);
+      return { ok: false, code: 'FAILED', message: msg || `yt-dlp lỗi (mã ${r.code}).` };
+    }
+    const lines = r.out.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const filePath = [...lines].reverse().find((l) => l.startsWith(dir)) ?? '';
+    const title = lines.find((l) => !l.startsWith(dir) && !l.startsWith('[')) ?? '';
+    try {
+      await fsp.access(filePath);
+    } catch {
+      return { ok: false, code: 'FAILED', message: 'yt-dlp không báo file đã tải.' };
+    }
+    return { ok: true, dir, path: filePath, title };
+  });
+  handle('style:cancel', () => {
+    styleProc?.kill();
+    styleProc = null;
+  });
+  handle('style:cleanup', async (dir: string) => {
+    // only our own temp folders can be removed
+    const full = path.resolve(String(dir));
+    if (path.dirname(full) !== path.resolve(os.tmpdir()) || !path.basename(full).startsWith('pcgx-style-')) throw new Error('Thư mục không hợp lệ');
+    await fsp.rm(full, { recursive: true, force: true });
+    styleDirs.delete(full);
+    return true;
+  });
+}

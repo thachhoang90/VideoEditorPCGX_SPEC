@@ -56,6 +56,15 @@ if [ ! -f "$OUT/logo.png" ]; then
   ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0xff2020:s=200x100:d=1" -frames:v 1 "$OUT/logo.png"
   echo "Đã tạo $OUT/logo.png"
 fi
+# 2.3.6: "AI học phong cách" — a textured clip with a punch-in zoom every 2 s
+# (zoom 1.00 → 1.10 → 1.00 …), 12 s, H.264 + AAC tone with a quieter bed
+if [ ! -f "$OUT/zoom_12s.mp4" ]; then
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=s=1280x720:r=30:d=12" \
+    -f lavfi -i "sine=f=220:d=12:sample_rate=48000" \
+    -vf "scale=w='trunc(1280*(1+0.1*mod(floor(t/2),2))/2)*2':h=-2:eval=frame,crop=1280:720" \
+    -c:v libx264 -pix_fmt yuv420p -preset veryfast -c:a aac -b:a 96k -shortest "$OUT/zoom_12s.mp4"
+  echo "Đã tạo $OUT/zoom_12s.mp4"
+fi
 # 2.2.5: a second (blue) picture of the same size, to test image layers
 if [ ! -f "$OUT/logo2.png" ]; then
   ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0x2040ff:s=200x100:d=1" -frames:v 1 "$OUT/logo2.png"

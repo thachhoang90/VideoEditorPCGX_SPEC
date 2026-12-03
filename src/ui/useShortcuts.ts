@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { engine } from '../media/player';
 import { useEditor } from '../state/store';
 import { saveProject } from '../state/actions';
-import { deleteSelected, duplicateSelected, selectAll, splitAtPlayhead } from './editActions';
+import { deleteSelected, duplicateSelected, groupSelected, selectAll, splitAtPlayhead, ungroupSelected } from './editActions';
 
 function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
@@ -33,6 +33,11 @@ export function useShortcuts(): void {
       } else if (ctrl && k === 'a') {
         e.preventDefault();
         selectAll();
+      } else if (ctrl && k === 'g') {
+        // Ctrl+G group, Ctrl+Shift+G ungroup (like CapCut)
+        e.preventDefault();
+        if (e.shiftKey) ungroupSelected();
+        else groupSelected();
       } else if (ctrl && k === 'd') {
         e.preventDefault();
         duplicateSelected();

@@ -123,6 +123,22 @@ export type DrawFn = (
   dh: number,
 ) => void;
 
+/** Per-clip picture effects (2.3.6): mirror and colour adjustments. */
+export interface FrameFx {
+  flipH?: boolean;
+  adjust?: { brightness: number; contrast: number; saturation: number };
+}
+
+/** CSS filter for the colour adjustments ('' when unchanged). */
+export function adjustFilter(a: FrameFx['adjust']): string {
+  if (!a) return '';
+  const parts: string[] = [];
+  if (Math.abs(a.brightness - 1) > 1e-3) parts.push(`brightness(${a.brightness.toFixed(3)})`);
+  if (Math.abs(a.contrast - 1) > 1e-3) parts.push(`contrast(${a.contrast.toFixed(3)})`);
+  if (Math.abs(a.saturation - 1) > 1e-3) parts.push(`saturate(${a.saturation.toFixed(3)})`);
+  return parts.join(' ');
+}
+
 /** Paint a frame using a layout. */
 export function paintFrame(
   ctx: Ctx2D,
@@ -132,10 +148,19 @@ export function paintFrame(
   outH: number,
   srcW: number,
   srcH: number,
+  fx?: FrameFx,
 ): void {
+  const color = adjustFilter(fx?.adjust);
+  ctx.save();
+  if (fx?.flipH) {
+    ctx.translate(outW, 0);
+    ctx.scale(-1, 1);
+  }
   if (layout.kind === 'crop') {
+    if (color) ctx.filter = color;
     const { x, y, w, h } = layout.src;
     draw(ctx, x, y, w, h, 0, 0, outW, outH);
+    ctx.restore();
     return;
   }
   const { bg, fg } = layout;
@@ -143,12 +168,14 @@ export function paintFrame(
   ctx.fillRect(0, 0, outW, outH);
   ctx.save();
   const blur = Math.max(8, Math.round(Math.min(outW, outH) / 30));
-  ctx.filter = `blur(${blur}px) brightness(0.7)`;
+  ctx.filter = `blur(${blur}px) brightness(0.7)${color ? ` ${color}` : ''}`;
   // Overdraw a little so the blurred edges don't fade to transparent.
   const pad = blur * 2;
   draw(ctx, bg.x, bg.y, bg.w, bg.h, -pad, -pad, outW + pad * 2, outH + pad * 2);
   ctx.restore();
+  if (color) ctx.filter = color;
   draw(ctx, 0, 0, srcW, srcH, fg.x, fg.y, fg.w, fg.h);
+  ctx.restore();
 }
 
 /** Round to the nearest even integer (encoders need even dimensions). */

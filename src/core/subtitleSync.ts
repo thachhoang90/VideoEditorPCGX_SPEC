@@ -20,14 +20,20 @@ interface Placed {
   end: number;
 }
 
+/** Where each clip's speech is heard: its audio may be dragged away from the picture. */
+function speechStart(c: Clip): number {
+  return c.start + (c.kind === 'image' ? 0 : c.audioOffset ?? 0);
+}
+
 function place(clips: Clip[]): Placed[] {
-  let t = 0;
-  return clips.map((clip) => {
-    const d = clipDuration(clip);
-    const p = { clip, start: t, end: t + d };
-    t += d;
-    return p;
-  });
+  return clips
+    .map((clip) => ({ clip, start: speechStart(clip), end: speechStart(clip) + clipDuration(clip) }))
+    .sort((a, b) => a.start - b.start);
+}
+
+/** What a clip shows: the source video, or one picture of the library. Cues only follow the same media. */
+function mediaKey(c: Clip): string {
+  return c.kind === 'image' ? `img:${c.assetId}` : 'src';
 }
 
 /** Same clips, same order, same source ranges and speeds → cue times are still valid. */
@@ -38,13 +44,21 @@ export function sameLayout(a: Clip[], b: Clip[]): boolean {
     const x = a[i];
     const y = b[i];
     if (x === y) continue;
-    if (x.id !== y.id || Math.abs(x.sourceStart - y.sourceStart) > EPS || Math.abs(x.sourceEnd - y.sourceEnd) > EPS || (x.speed || 1) !== (y.speed || 1)) return false;
+    if (
+      x.id !== y.id ||
+      Math.abs(speechStart(x) - speechStart(y)) > EPS ||
+      Math.abs(x.sourceStart - y.sourceStart) > EPS ||
+      Math.abs(x.sourceEnd - y.sourceEnd) > EPS ||
+      (x.speed || 1) !== (y.speed || 1)
+    )
+      return false;
   }
   return true;
 }
 
 interface Piece {
   clipId: string;
+  media: string;
   /** Source interval inside that clip. */
   a: number;
   b: number;
@@ -58,7 +72,7 @@ function sourcePieces(layout: Placed[], t0: number, t1: number): Piece[] {
     const e = Math.min(t1, p.end);
     if (e - s <= EPS) continue;
     const sp = p.clip.speed || 1;
-    out.push({ clipId: p.clip.id, a: p.clip.sourceStart + (s - p.start) * sp, b: p.clip.sourceStart + (e - p.start) * sp });
+    out.push({ clipId: p.clip.id, media: mediaKey(p.clip), a: p.clip.sourceStart + (s - p.start) * sp, b: p.clip.sourceStart + (e - p.start) * sp });
   }
   return out;
 }
@@ -72,6 +86,7 @@ function projectPiece(piece: Piece, layout: Placed[], oldIds: Set<string>): Arra
   const out: Array<{ start: number; end: number }> = [];
   for (const p of layout) {
     if (p.clip.id !== piece.clipId && oldIds.has(p.clip.id)) continue;
+    if (mediaKey(p.clip) !== piece.media) continue;
     const a = Math.max(piece.a, p.clip.sourceStart);
     const b = Math.min(piece.b, p.clip.sourceEnd);
     if (b - a <= EPS) continue;
@@ -89,7 +104,7 @@ function r3(v: number): number {
 export function remapCues(cues: SubtitleCue[], oldClips: Clip[], newClips: Clip[]): SubtitleCue[] {
   const oldLayout = place(oldClips);
   const newLayout = place(newClips);
-  const oldEnd = oldLayout.length ? oldLayout[oldLayout.length - 1].end : 0;
+  const oldEnd = oldLayout.reduce((m, p) => Math.max(m, p.end), 0);
   const oldIds = new Set(oldClips.map((c) => c.id));
   const out: SubtitleCue[] = [];
   const seen = new Set<string>();
@@ -106,8 +121,14 @@ export function remapCues(cues: SubtitleCue[], oldClips: Clip[], newClips: Clip[
       push(cue);
       continue;
     }
+    const pieces = sourcePieces(oldLayout, cue.start, Math.min(cue.end, oldEnd));
+    // A cue over a gap only (e.g. a title on black) is not tied to any speech: keep it.
+    if (!pieces.length) {
+      push(cue);
+      continue;
+    }
     const spans: Array<{ start: number; end: number }> = [];
-    for (const piece of sourcePieces(oldLayout, cue.start, Math.min(cue.end, oldEnd))) spans.push(...projectPiece(piece, newLayout, oldIds));
+    for (const piece of pieces) spans.push(...projectPiece(piece, newLayout, oldIds));
     spans.sort((x, y) => x.start - y.start);
     const merged: Array<{ start: number; end: number }> = [];
     for (const s of spans) {

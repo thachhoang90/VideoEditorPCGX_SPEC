@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Captions, Download, FilePlus2, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
+import { Captions, Download, FilePlus2, FolderOpen, GraduationCap, Redo2, Save, Settings, Undo2 } from 'lucide-react';
+import { openStyleLearn } from '../state/styleActions';
+import { HelpButton } from './HelpDialog';
 import { autoSubtitles, subtitlesAvailable } from '../state/subtitleActions';
 import { useSettings } from '../storage/settings';
 import { hideTip, showTip } from './tooltip';
@@ -49,7 +51,7 @@ export function TopBar() {
       {dirty && <span className="muted small" title="Có thay đổi chưa lưu ra file">●</span>}
       <div className="sep" />
       <button className="btn ghost" onClick={() => void openProjectDialog()} title="Mở file .timeline.json">
-        <FolderOpen size={16} /> Mở dự án
+        <FolderOpen size={16} /> <span className="tb-label2">Mở dự án</span>
       </button>
       <button className="btn ghost" onClick={() => void saveProject()} title="Lưu dự án (Ctrl+S)">
         <Save size={16} /> Lưu
@@ -64,7 +66,7 @@ export function TopBar() {
         onClick={() => useEditor.getState().undo()}
         title={canUndo ? `Hoàn tác: ${undoLabel} (Ctrl+Z)` : 'Hoàn tác (Ctrl+Z)'}
       >
-        <Undo2 size={16} /> Hoàn tác
+        <Undo2 size={16} /> <span className="tb-label">Hoàn tác</span>
       </button>
       <button
         className="btn ghost"
@@ -72,10 +74,14 @@ export function TopBar() {
         onClick={() => useEditor.getState().redo()}
         title={canRedo ? `Làm lại: ${redoLabel} (Ctrl+Y)` : 'Làm lại (Ctrl+Y)'}
       >
-        <Redo2 size={16} /> Làm lại
+        <Redo2 size={16} /> <span className="tb-label">Làm lại</span>
       </button>
       <div className="spacer" />
       <SubtitleButton />
+      <button className="btn ghost accent-text" onClick={openStyleLearn} title="Học công thức dựng (nhịp cắt, hook, phụ đề, zoom, B-roll, nhạc) từ một video YouTube hoặc file mẫu" data-testid="style-learn">
+        <GraduationCap size={16} /> AI học phong cách
+      </button>
+      <HelpButton />
       <button className="btn ghost" onClick={() => setDialog('settings', true)} title="Cài đặt API và tùy chọn">
         <Settings size={16} /> Cài đặt
       </button>

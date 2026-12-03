@@ -2,7 +2,7 @@
 // elements (one playing, one cued at the next cut) and paints every frame onto
 // a canvas with the current crop. Lives outside React.
 import { frameLayout, paintFrame, cropRect, cropCenter, type DrawFn } from '../core/crop';
-import { clipDuration, clipTimelineStart, locate, mainClips, mainTrack, timelineDuration } from '../core/timeline';
+import { clipDuration, clipEnd, isImageClip, locate, mainClips, mainTrack, nextClipIndex, timelineDuration } from '../core/timeline';
 import type { Clip, ProjectDoc } from '../core/types';
 import { cueAt, getTrack, imagesInDrawOrder, items, subtitleStyle } from '../core/tracks';
 import { drawImageClip, drawSubtitle } from '../core/overlays';
@@ -36,6 +36,8 @@ class PreviewEngine {
   private unsub: (() => void) | null = null;
   private lastDoc: ProjectDoc | null = null;
   private pendingDraw = false;
+  /** Gap or image clip: the playhead runs on the wall clock from t0 (s) at wall0 (ms). */
+  private clock: { t0: number; wall0: number } | null = null;
 
   init(): void {
     if (this.videos.length) return;
@@ -114,11 +116,19 @@ class PreviewEngine {
     }
   }
 
+  /** The active clip, if it is a video clip played by the <video> element. */
+  private activeVideoClip(): Clip | null {
+    if (this.clock) return null;
+    const c = mainClips(useEditor.getState().doc)[this.activeIdx];
+    return c && !isImageClip(c) ? c : null;
+  }
+
   private applyVolume(): void {
     const doc = useEditor.getState().doc;
-    const clip = mainClips(doc)[this.activeIdx];
+    const clip = this.activeVideoClip();
     const audioTrack = doc.tracks.find((t) => t.kind === 'audio');
-    const vol = clip && !audioTrack?.muted ? clip.volume : 0;
+    // audio dragged away from the picture is played by its own element (syncMusic)
+    const vol = clip && !audioTrack?.muted && !clip.audioOffset ? clip.volume : 0;
     const rate = clip?.speed || 1;
     this.videos.forEach((v, i) => {
       const isActive = i === this.active;
@@ -146,24 +156,45 @@ class PreviewEngine {
     const dur = timelineDuration(doc);
     let t = usePlayback.getState().time;
     if (t >= dur - 0.02) t = 0;
-    const loc = locate(doc, t);
-    if (!loc) return;
-    this.activeIdx = loc.index;
-    const v = this.video;
-    if (Math.abs(v.currentTime - loc.sourceTime) > 0.05) v.currentTime = loc.sourceTime;
-    this.applyVolume();
-    void v.play().catch(() => {});
     usePlayback.setState({ playing: true, time: t });
-    this.syncMusic(t, true);
-    this.prepareStandby();
+    this.startAt(t);
     cancelAnimationFrame(this.raf);
     this.raf = requestAnimationFrame(this.tick);
+  }
+
+  /**
+   * Start playing from timeline time t: a video clip plays from its <video>
+   * element; a gap (black) or an image clip runs on the wall clock.
+   */
+  private startAt(t: number): void {
+    const doc = useEditor.getState().doc;
+    const loc = locate(doc, t);
+    if (loc && !isImageClip(loc.clip)) {
+      this.clock = null;
+      this.activeIdx = loc.index;
+      const v = this.video;
+      if (Math.abs(v.currentTime - loc.sourceTime) > 0.05) v.currentTime = loc.sourceTime;
+      this.applyVolume();
+      void v.play().catch(() => {});
+    } else {
+      this.enterClock(t, loc ? loc.index : -1);
+    }
+    this.syncMusic(t, true);
+    this.prepareStandby();
+  }
+
+  private enterClock(t: number, idx: number): void {
+    for (const v of this.videos) v.pause();
+    this.clock = { t0: t, wall0: performance.now() };
+    this.activeIdx = idx;
+    this.applyVolume();
   }
 
   pause(): void {
     cancelAnimationFrame(this.raf);
     for (const v of this.videos) v.pause();
     for (const m of this.music.values()) m.el.pause();
+    this.clock = null;
     if (usePlayback.getState().playing) usePlayback.setState({ playing: false });
   }
 
@@ -178,9 +209,21 @@ class PreviewEngine {
     const doc = useEditor.getState().doc;
     const dur = timelineDuration(doc);
     const tt = Math.max(0, Math.min(t, dur));
-    const loc = locate(doc, tt);
     usePlayback.setState({ time: tt });
-    if (!loc || !this.url) {
+    if (!this.url) {
+      this.requestDraw();
+      return;
+    }
+    if (usePlayback.getState().playing) {
+      this.startAt(tt);
+      this.requestDraw();
+      return;
+    }
+    const loc = locate(doc, tt);
+    this.clock = null;
+    if (!loc || isImageClip(loc.clip)) {
+      this.activeIdx = loc ? loc.index : -1;
+      this.prepareStandby();
       this.requestDraw();
       return;
     }
@@ -206,11 +249,18 @@ class PreviewEngine {
     if (time > dur) usePlayback.setState({ time: dur });
     if (!this.url) return;
     if (playing) {
-      const loc = locate(doc, Math.min(time, dur));
-      if (!loc) return this.pause();
-      if (loc.index !== this.activeIdx) {
+      const t = Math.min(time, dur);
+      const loc = locate(doc, t);
+      const wantsVideo = !!loc && !isImageClip(loc.clip);
+      if (wantsVideo !== !this.clock) {
+        this.startAt(t);
+        return;
+      }
+      if (loc && wantsVideo && loc.index !== this.activeIdx) {
         this.activeIdx = loc.index;
         this.video.currentTime = loc.sourceTime;
+      } else if (this.clock) {
+        this.activeIdx = loc ? loc.index : -1;
       }
       this.applyVolume();
       this.standbyIdx = -1;
@@ -220,16 +270,20 @@ class PreviewEngine {
     }
   }
 
+  /** Two video clips that play as one stretch (no seek): back to back on the timeline and in the source. */
   private isContiguous(a: Clip, b: Clip): boolean {
-    return Math.abs(b.sourceStart - a.sourceEnd) < CONTIGUOUS;
+    return !isImageClip(a) && !isImageClip(b) && Math.abs(b.sourceStart - a.sourceEnd) < CONTIGUOUS && Math.abs(b.start - clipEnd(a)) < CONTIGUOUS;
   }
 
+  /** Cue the next video clip that needs a seek on the standby element. */
   private prepareStandby(): void {
     const clips = mainClips(useEditor.getState().doc);
     let j = this.activeIdx + 1;
-    while (j < clips.length && this.isContiguous(clips[j - 1], clips[j])) j++;
+    if (this.activeIdx < 0) j = Math.max(0, nextClipIndex(useEditor.getState().doc, usePlayback.getState().time));
+    while (j > 0 && j < clips.length && !isImageClip(clips[j]) && this.isContiguous(clips[j - 1], clips[j])) j++;
+    while (j >= 0 && j < clips.length && isImageClip(clips[j])) j++;
     const sb = this.videos[1 - this.active];
-    if (j >= clips.length) {
+    if (j < 0 || j >= clips.length) {
       this.standbyIdx = -1;
       return;
     }
@@ -240,20 +294,10 @@ class PreviewEngine {
     this.standbyIdx = j;
   }
 
-  private advance(clips: Clip[]): void {
-    const cur = clips[this.activeIdx];
-    const next = this.activeIdx + 1;
-    if (next >= clips.length) {
-      this.pause();
-      usePlayback.setState({ time: timelineDuration(useEditor.getState().doc) });
-      return;
-    }
+  /** Switch to video clip `next` (standby element if it is cued there). */
+  private enterVideo(clips: Clip[], next: number): void {
     const nc = clips[next];
-    if (cur && this.isContiguous(cur, nc)) {
-      this.activeIdx = next;
-      this.applyVolume();
-      return;
-    }
+    this.clock = null;
     const sbIndex = 1 - this.active;
     const sb = this.videos[sbIndex];
     const old = this.video;
@@ -268,8 +312,34 @@ class PreviewEngine {
       this.activeIdx = next;
       old.currentTime = nc.sourceStart;
       this.applyVolume();
+      void old.play().catch(() => {});
     }
     this.prepareStandby();
+  }
+
+  /** The active video clip reached its end. */
+  private advance(clips: Clip[]): void {
+    const cur = clips[this.activeIdx];
+    const next = this.activeIdx + 1;
+    const endT = cur ? clipEnd(cur) : usePlayback.getState().time;
+    if (next >= clips.length) {
+      this.pause();
+      usePlayback.setState({ time: timelineDuration(useEditor.getState().doc) });
+      return;
+    }
+    const nc = clips[next];
+    if (cur && this.isContiguous(cur, nc)) {
+      this.activeIdx = next;
+      this.applyVolume();
+      return;
+    }
+    // a gap or a picture comes next: run on the clock until the next video clip
+    if (isImageClip(nc) || nc.start - endT > CONTIGUOUS) {
+      this.enterClock(endT, nc.start - endT <= CONTIGUOUS ? next : -1);
+      this.prepareStandby();
+      return;
+    }
+    this.enterVideo(clips, next);
   }
 
   private tick = (): void => {
@@ -277,20 +347,49 @@ class PreviewEngine {
     const doc = useEditor.getState().doc;
     const clips = mainClips(doc);
     const fps = doc.source?.fps ?? 30;
+    const dur = timelineDuration(doc);
+    if (this.clock) {
+      const t = this.clock.t0 + (performance.now() - this.clock.wall0) / 1000;
+      if (t >= dur) {
+        this.pause();
+        usePlayback.setState({ time: dur });
+        this.requestDraw();
+        return;
+      }
+      const loc = locate(doc, t);
+      if (loc && !isImageClip(loc.clip)) {
+        // reached a video clip
+        if (this.standbyIdx === loc.index && loc.offset < 0.1) this.enterVideo(clips, loc.index);
+        else this.startAt(t);
+      } else {
+        this.activeIdx = loc ? loc.index : -1;
+      }
+      usePlayback.setState({ time: t });
+      this.syncMusic(t, true);
+      this.draw();
+      this.raf = requestAnimationFrame(this.tick);
+      return;
+    }
     let clip = clips[this.activeIdx];
-    if (!clip) {
-      this.pause();
+    if (!clip || isImageClip(clip)) {
+      this.startAt(usePlayback.getState().time);
+      this.raf = requestAnimationFrame(this.tick);
       return;
     }
     const v = this.video;
     if (v.currentTime >= clip.sourceEnd - (0.5 / fps) * (clip.speed || 1) || v.ended) {
       this.advance(clips);
+      if (!usePlayback.getState().playing) return;
+      if (this.clock) {
+        this.raf = requestAnimationFrame(this.tick);
+        return;
+      }
       clip = clips[this.activeIdx];
-      if (!usePlayback.getState().playing || !clip) return;
+      if (!clip) return;
     }
     const st = Math.min(Math.max(this.video.currentTime, clip.sourceStart), clip.sourceEnd);
-    const t = clipTimelineStart(doc, this.activeIdx) + (st - clip.sourceStart) / (clip.speed || 1);
-    usePlayback.setState({ time: Math.min(t, timelineDuration(doc)) });
+    const t = clip.start + (st - clip.sourceStart) / (clip.speed || 1);
+    usePlayback.setState({ time: Math.min(t, dur) });
     this.syncMusic(t, true);
     this.draw();
     this.raf = requestAnimationFrame(this.tick);
@@ -317,11 +416,37 @@ class PreviewEngine {
     const src = doc.source;
     const v = this.video;
     const clips = mainClips(doc);
-    const clip = clips[this.activeIdx] ?? clips[0];
-    if (!src || !v || v.readyState < 2 || !clip || !mainTrack(doc)) {
+    const time = usePlayback.getState().time;
+    const black = () => {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, W, H);
+    };
+    if (!src || !v || !mainTrack(doc) || clips.length === 0) {
+      black();
       if (clips.length === 0 && src && viewMode === 'output') usePlayback.setState({ crop: null, clipId: null });
+      return;
+    }
+    const videoClip = this.activeVideoClip();
+    if (!videoClip) {
+      // gap or picture under the playhead
+      const loc = locate(doc, time);
+      black();
+      if (loc && isImageClip(loc.clip) && viewMode === 'output') {
+        const img = loc.clip.assetId ? assetRuntime(loc.clip.assetId)?.image : undefined;
+        if (img && img.complete && img.naturalWidth) {
+          const iw = img.naturalWidth;
+          const ih = img.naturalHeight;
+          const layout = frameLayout(iw, ih, doc.aspect, loc.clip, 0, [], W, H);
+          paintFrame(ctx, (c, a, b, cw, ch, dx, dy, dw, dh) => c.drawImage(img, a, b, cw, ch, dx, dy, dw, dh), layout, W, H, iw, ih, { flipH: loc.clip.flipH, adjust: loc.clip.adjust });
+        }
+      }
+      if (viewMode === 'output') this.drawOverlays(ctx, doc, time, W, H);
+      usePlayback.setState({ crop: null, clipId: loc ? loc.clip.id : null });
+      return;
+    }
+    const clip = videoClip;
+    if (v.readyState < 2) {
+      black();
       return;
     }
     const vw = v.videoWidth || src.width;
@@ -343,9 +468,8 @@ class PreviewEngine {
       usePlayback.setState({ crop: rect, sourceTime: st, clipId: clip.id });
     } else {
       const layout = frameLayout(src.width, src.height, doc.aspect, clip, st, autoKfs, W, H);
-      paintFrame(ctx, draw, layout, W, H, src.width, src.height);
-      const ci = clips.indexOf(clip);
-      const tl = clipTimelineStart(doc, Math.max(0, ci)) + (st - clip.sourceStart) / (clip.speed || 1);
+      paintFrame(ctx, draw, layout, W, H, src.width, src.height, { flipH: clip.flipH, adjust: clip.adjust });
+      const tl = clip.start + (st - clip.sourceStart) / (clip.speed || 1);
       this.drawOverlays(ctx, doc, tl, W, H);
       usePlayback.setState({ crop: layout.kind === 'crop' ? layout.src : null, sourceTime: st, clipId: clip.id });
     }
@@ -371,12 +495,47 @@ class PreviewEngine {
 
   private music = new Map<string, { el: HTMLAudioElement; gain: GainNode | null; url: string }>();
 
-  /** Keep one <audio> per added-audio clip in step with the timeline. */
+  /**
+   * Keep one <audio> per sounding item in step with the timeline: the added
+   * audio clips, and the original audio of video clips that was dragged away
+   * from its picture on the audio lane (played from the source file).
+   */
   private syncMusic(t: number, playing: boolean): void {
     const doc = useEditor.getState().doc;
     const track = getTrack(doc, 'music');
-    const clips = items(doc, 'music');
-    const alive = new Set(clips.map((c) => c.id));
+    const audioTrack = doc.tracks.find((x) => x.kind === 'audio');
+    interface Voice {
+      id: string;
+      url: string | undefined;
+      ready: boolean;
+      start: number;
+      sourceStart: number;
+      sourceEnd: number;
+      speed: number;
+      volume: number;
+      fadeIn: number;
+      fadeOut: number;
+    }
+    const voices: Voice[] = items(doc, 'music').map((c) => {
+      const rt = assetRuntime(c.assetId);
+      return { ...c, url: rt?.url, ready: rt?.status === 'ready' && !!rt.url, volume: track?.muted ? 0 : c.volume };
+    });
+    for (const c of mainClips(doc)) {
+      if (!c.audioOffset || isImageClip(c) || !this.url) continue;
+      voices.push({
+        id: `det_${c.id}`,
+        url: this.url,
+        ready: true,
+        start: c.start + c.audioOffset,
+        sourceStart: c.sourceStart,
+        sourceEnd: c.sourceEnd,
+        speed: c.speed || 1,
+        volume: audioTrack?.muted ? 0 : c.volume,
+        fadeIn: 0,
+        fadeOut: 0,
+      });
+    }
+    const alive = new Set(voices.map((c) => c.id));
     for (const [id, m] of this.music) {
       if (!alive.has(id)) {
         m.el.pause();
@@ -384,21 +543,20 @@ class PreviewEngine {
         this.music.delete(id);
       }
     }
-    for (const c of clips) {
+    for (const c of voices) {
       const end = c.start + (c.sourceEnd - c.sourceStart) / c.speed;
-      const rt = assetRuntime(c.assetId);
       let m = this.music.get(c.id);
-      const active = playing && t >= c.start && t < end && rt?.status === 'ready' && !!rt.url;
+      const active = playing && t >= c.start && t < end && c.ready;
       if (!active) {
         if (m && !m.el.paused) m.el.pause();
         continue;
       }
-      if (!m || m.url !== rt!.url) {
+      if (!m || m.url !== c.url) {
         m?.el.pause();
         const el = new Audio();
         el.preload = 'auto';
         el.crossOrigin = 'anonymous';
-        el.src = rt!.url!;
+        el.src = c.url!;
         let gain: GainNode | null = null;
         try {
           if (this.audioCtx) {
@@ -409,11 +567,11 @@ class PreviewEngine {
         } catch {
           gain = null;
         }
-        m = { el, gain, url: rt!.url! };
+        m = { el, gain, url: c.url! };
         this.music.set(c.id, m);
       }
       const local = t - c.start;
-      let g = track?.muted ? 0 : c.volume;
+      let g = c.volume;
       if (c.fadeIn > 0 && local < c.fadeIn) g *= local / c.fadeIn;
       if (c.fadeOut > 0 && end - t < c.fadeOut) g *= (end - t) / c.fadeOut;
       if (m.gain) m.gain.gain.value = g;

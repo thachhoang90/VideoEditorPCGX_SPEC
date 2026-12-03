@@ -8,7 +8,8 @@ const fs = require('fs');
 
 (async () => {
   const exe = path.resolve('release/linux-unpacked/video-editor-pcgx');
-  const app = await _electron.launch({ executablePath: exe, args: ['--no-sandbox', '--password-store=basic'], env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' } });
+  // 2.3.6: a fake yt-dlp (copies a fixture) for "AI học phong cách"
+  const app = await _electron.launch({ executablePath: exe, args: ['--no-sandbox', '--password-store=basic'], env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1', PCGX_YTDLP: path.resolve('tests/fake-yt-dlp.cjs') } });
   const win = await app.firstWindow();
   win.on('console', (m) => { if (m.type() === 'error') console.log('renderer error:', m.text().slice(0, 200)); });
   await win.waitForLoadState('domcontentloaded');
@@ -38,7 +39,8 @@ const fs = require('fs');
   });
   // 2.2.5: the analysis starts from the "Chạy phân tích video" button (worker + MediaPipe from app://)
   out.autoAnalysis = await win.evaluate(() => !!window.__pcgx.editor.getState().analysis);
-  await win.click('[data-testid=run-analysis]');
+  // (a cached analysis from an earlier run shows "Đã phân tích" instead of the button)
+  if (await win.locator('[data-testid=run-analysis]').count()) await win.click('[data-testid=run-analysis]');
   await win.waitForFunction(() => window.__pcgx.editor.getState().analysis?.done?.video, null, { timeout: 300000, polling: 2000 });
   out.analysis = await win.evaluate(() => ({ scenes: window.__pcgx.editor.getState().analysis.scenes.length, detector: window.__pcgx.analysis.lastAnalysisStats?.detector }));
   // export through the IPC file writer (save dialog replaced by a fixed path)
@@ -60,6 +62,29 @@ const fs = require('fs');
     const a = window.__pcgx.editor.getState().doc.assets[0];
     return { name: a.name, hasPath: !!a.path, duration: Math.round(a.duration) };
   });
+  // 2.3.6: "AI học phong cách" — download to a temp folder (fake yt-dlp), analyse, delete
+  out.styleIpc = await win.evaluate(async () => {
+    const tool = await window.pcgx.styleTool();
+    let bad = '';
+    try {
+      await window.pcgx.styleDownload('https://example.com/video');
+    } catch (e) {
+      bad = String(e.message || e);
+    }
+    return { tool: tool && tool.version, rejectsOtherSites: /YouTube/.test(bad) };
+  });
+  await win.getByTestId('style-learn').click();
+  await win.getByTestId('style-url').fill('https://www.youtube.com/watch?v=abcdefghijk');
+  await win.getByTestId('style-name').fill('Mẫu Electron');
+  await win.getByTestId('style-run-url').click();
+  await win.getByTestId('style-result').waitFor({ timeout: 180000 });
+  out.style = await win.evaluate(() => {
+    const rows = Array.from(document.querySelectorAll('[data-testid=style-table] tbody tr')).map((r) => r.textContent);
+    return { rows: rows.length, zoom: rows.find((r) => r.startsWith('Zoom')), note: document.querySelector('[data-testid=style-cleanup-note]')?.textContent };
+  });
+  out.styleTmpLeft = fs.readdirSync(require('os').tmpdir()).filter((d) => d.startsWith('pcgx-style-')).length;
+  await win.screenshot({ path: 'test-results/electron-style.png' });
+  await win.keyboard.press('Escape');
   await win.screenshot({ path: 'test-results/electron.png' });
   console.log(JSON.stringify(out, null, 1));
   await app.close();

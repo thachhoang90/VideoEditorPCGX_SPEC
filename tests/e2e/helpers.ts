@@ -20,12 +20,15 @@ export async function mockSavePicker(page: Page): Promise<void> {
 }
 
 export async function loadFixture(page: Page, file = FIXTURE): Promise<void> {
+  // the file input lives in the Video tab of the left panel
+  if (!(await page.locator('[data-testid=file-input]').count())) await page.getByTestId('tab-video').click();
   await page.setInputFiles('[data-testid=file-input]', file);
   await page.waitForFunction(() => (window as any).__pcgx?.editor.getState().sourceStatus === 'ready', null, { timeout: 60_000 });
 }
 
 /** 2.2.5: analysis no longer starts on import — press "Chạy phân tích video" and wait. */
 export async function runAnalysis(page: Page, timeout = 12 * 60 * 1000): Promise<void> {
+  if (!(await page.locator('[data-testid=run-analysis]').count())) await page.getByTestId('tab-video').click();
   await page.getByTestId('run-analysis').click();
   await page.waitForFunction(() => (window as any).__pcgx.editor.getState().analysis?.done?.video === true, null, { timeout });
 }

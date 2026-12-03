@@ -1,5 +1,39 @@
 # Báo cáo kiểm thử
 
+## Bản 2.3.6 (2026-12-03)
+
+Môi trường như các bản trước: container Linux 4 nhân, không GPU, Node 22, Chromium headless (Playwright 1.63), ffmpeg/ffprobe.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | **115/115 đạt** (15 file) |
+| E2E (Playwright, Chromium) | **27/27 đạt** (3,6 phút) |
+| Smoke test Electron đóng gói (Linux) | Đạt: nạp, `media://` Range, safeStorage, mở lại theo đường dẫn, phân tích, xuất 1080×1920 4,01 s có audio, âm thanh tải lên giữ đường dẫn; **AI học phong cách** qua yt-dlp giả lập: nhận công cụ, từ chối link không phải YouTube, tải → phân tích qua `media://` → 5 zoom giật đúng → thư mục tạm đã xóa (còn 0 thư mục `pcgx-style-*`) |
+
+Bài mới:
+
+| Test | Kết quả |
+|---|---|
+| Unit timeline: Hút dính tắt mặc định, xóa để lại khoảng trống, `locate` trả rỗng trong khoảng trống, bật Hút dính dồn lại; cắt mép / đổi thứ tự / nhân bản theo hai chế độ | Đạt |
+| Unit `subtitleSync` (thêm 3): làn tự do (xóa, cắt mép đầu, kéo đoạn, chèn ảnh đẩy đoạn sau), âm thanh kéo lệch thì phụ đề theo tiếng, dòng phụ đề trên khoảng trống giữ nguyên | Đạt |
+| Unit `speechCleanup.test.ts` (6): khoảng lặng (giữ 0,15 s quanh lời, cắt đầu/cuối), tiếng đệm "ừm" và "à" đứng riêng, lặp 1–3 từ, câu nói lại / bắt đầu hỏng (giữ lần sau), gộp giữ lý do cụ thể, kéo mốc về mép từ, cắt trong từng đoạn và dồn phần sau (giữ khoảng trống cũ) | Đạt |
+| Unit `styleMath.test.ts` (7): ước tính zoom 4 % và dịch 2 px; khối màu chạy trên nền phẳng không bị coi là zoom; phân loại zoom giật / zoom chậm / rung; nhịp cắt; nhạc nền thấp hơn giọng ~18 dB; B-roll trong video người nói; bảng tóm tắt 7 hạng mục; áp dụng kiểu phụ đề | Đạt |
+| E2E làn video tự do: kéo đoạn thứ hai sang phải 3 s (khoảng trống 4–7 s), chèn ảnh vào khoảng trống ở 4,5 s (đoạn sau bị đẩy), xuất → ffprobe **11,5 s**; điểm ảnh giữa khung lúc 4,25 s **đen**, lúc 6 s **xanh** (ảnh); bật Hút dính → [0, 4, 7]; Ctrl+Z | Đạt |
+| E2E kéo tách âm thanh: kéo đoạn âm thanh gốc +4 s (đoạn có viền nét đứt, tab Âm thanh tự mở), đặt đúng 4 s bằng ô số, xuất 10 s: **0,2–3,7 s im lặng (< −50 dB)**, 5–9 s có tiếng beep (> −30 dB); "Gắn lại với hình" | Đạt |
+| E2E nhóm: Ctrl+click đoạn video + ảnh phủ (2 mục, nhiều làn) → Ctrl+G cùng `groupId`; bấm ảnh chọn cả nhóm; kéo ảnh 1 s → đoạn video dịch theo; Ctrl+Shift+G; xóa riêng ảnh | Đạt |
+| E2E tab Thuộc tính: chọn đoạn → tab Video; Tỷ lệ 150 % (`zoom 1,5`), Lật ngang, Độ sáng 1,3, Vị trí X = 20 %; chọn âm thanh gốc → tab Âm thanh; tab Phụ đề có Nhập .srt | Đạt |
+| E2E Tối ưu video có thoại (provider giả): nút nằm trên "Chuyển Short bằng AI"; Hủy không đổi gì; Xác nhận → hộp gửi dữ liệu ghi ElevenLabs; nhật ký có đủ khoảng lặng, "ừm", lặp từ, "Bài học đầu tiên" (nói lại); còn 7–12 s; phụ đề tạo từ bản chép lời không còn "ừm"; Ctrl+Z khôi phục | Đạt |
+| E2E AI học phong cách (file `zoom_12s.mp4`, provider giả): ô link YouTube khóa trên bản web; bảng 7 hạng mục; **4–5 zoom giật** (đúng là 5); lưu `Zoom mỗi 2 giây.style.json` (kind `style-formula`, không có ảnh/base64); áp dụng kiểu phụ đề → `posY 0,72` | Đạt |
+| E2E hướng dẫn sử dụng: trang 1/11, Tiếp / Trước, dòng "V2.3.6 by ThachHoang" ở chân hướng dẫn và cuối Cài đặt | Đạt |
+| E2E cũ cập nhật theo giao diện mới (bật Hút dính ở bài cần dồn đoạn, mở tab Chuyển Short / Phụ đề trước khi bấm) | Đạt |
+
+Đo thêm: AI học phong cách trên video 3 phút 1080p mất ~50–57 giây trong container (phân tích ~45 s + đo chuyển động); video 12 s mất ~6 s. Trên video tổng hợp khối màu chạy: 0 zoom báo nhầm.
+
+Ảnh chụp mới: `10-toi-uu-video-co-thoai.png`, `11-ai-hoc-phong-cach.png` (toàn bộ ảnh chụp lại theo giao diện 2.3.6). Chưa kiểm thử được: YouTube thật (proxy chặn), ElevenLabs/Gemini thật, `.exe` 2.3.6 trên Windows thật.
+
+---
+
 ## Bản 2.2.5 (2026-12-02)
 
 Môi trường như các bản trước: container Linux 4 nhân, không GPU, Node 22, Chromium headless (Playwright 1.63), ffmpeg/ffprobe.
@@ -141,7 +175,7 @@ Chi tiết và giải thích ở README mục "Thời gian phân tích".
 
 ## Ảnh chụp màn hình
 
-`docs/screenshots/`: `01-man-hinh-trong.png`, `02-sau-khi-nap.png`, `03-sau-reframe-khung-goc.png`, `04-xac-nhan-gui-du-lieu.png`, `05-danh-sach-phuong-an-ai.png`, `06-hop-thoai-xuat.png`, `07-cai-dat.png`. (từ 1.2.3: `08-chon-nhieu-thu-vien-phu-de.png`; từ 2.2.5: `09-anh-nhieu-lop.png`).
+`docs/screenshots/`: `01-man-hinh-trong.png`, `02-sau-khi-nap.png`, `03-sau-reframe-khung-goc.png`, `04-xac-nhan-gui-du-lieu.png`, `05-danh-sach-phuong-an-ai.png`, `06-hop-thoai-xuat.png`, `07-cai-dat.png`. (từ 1.2.3: `08-chon-nhieu-thu-vien-phu-de.png`; từ 2.2.5: `09-anh-nhieu-lop.png`; từ 2.3.6: `10-toi-uu-video-co-thoai.png`, `11-ai-hoc-phong-cach.png`).
 
 ## Chưa kiểm thử được
 

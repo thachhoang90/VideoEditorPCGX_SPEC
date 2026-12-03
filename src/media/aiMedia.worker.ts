@@ -91,12 +91,13 @@ async function handle(m: AiMediaIn): Promise<void> {
       if (!a) throw new Error('Video không có âm thanh');
       const sr = await a.getSampleRate();
       await ensureAac(1, sr);
-      const duration = m.clips.reduce((acc, c) => acc + clipDuration(c), 0);
+      // the timeline's end (gaps included); detached audio may reach a little further
+      const duration = m.clips.reduce((acc, c) => Math.max(acc, c.start + Math.max(0, c.audioOffset ?? 0) + clipDuration(c)), 0);
       const output = new Output({ format: new AdtsOutputFormat(), target: new BufferTarget() });
       const src = new AudioSampleSource({ codec: 'aac', quality: new Quality({ bitrate: 64_000 }) });
       output.addAudioTrack(src);
       await output.start();
-      const clips = m.clips.map((c) => ({ ...c, volume: 1 }));
+      const clips = m.clips.map((c) => ({ ...c, volume: c.kind === 'image' ? 0 : 1 }));
       for await (const block of renderMix({ main: m.source, clips, mainMuted: false, music: [], musicMuted: true, outRate: sr, channels: 1, duration })) {
         const sample = new AudioSample({ data: packPlanar(block.planes), format: 'f32-planar', numberOfChannels: 1, sampleRate: sr, timestamp: block.start });
         await src.add(sample);

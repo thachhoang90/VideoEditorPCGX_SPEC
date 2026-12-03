@@ -1,4 +1,10 @@
 // Pure timeline operations on ProjectDoc (immutable updates).
+//
+// The main video track holds video clips (ranges of the source) and, since
+// 2.3.6, image clips. Clips are always kept sorted by `start` and never
+// overlap. With "Hút dính" (track.magnetic) on they are packed back to back;
+// off (the default since 2.3.6) gaps are allowed and moving a clip onto
+// another pushes the later ones to the right.
 import type { Clip, ClipCrop, ProjectDoc, VideoTrack } from './types';
 
 export const MIN_CLIP = 0.1; // seconds
@@ -29,6 +35,15 @@ export function makeClip(sourceStart: number, sourceEnd: number, extra: Partial<
   };
 }
 
+/** A still picture on the main track (shown full frame, "fit + blurred background" by default). */
+export function makeImageMainClip(assetId: string, duration: number, extra: Partial<Clip> = {}): Clip {
+  return makeClip(0, Math.max(MIN_CLIP, duration), { kind: 'image', assetId, crop: { mode: 'fit-blur', zoom: 1, keyframes: [] }, volume: 0, ...extra, speed: 1 });
+}
+
+export function isImageClip(c: Clip): boolean {
+  return c.kind === 'image';
+}
+
 export const MIN_SPEED = 0.25;
 export const MAX_SPEED = 4;
 
@@ -41,6 +56,10 @@ export function clipDuration(c: Clip): number {
   return Math.max(0, c.sourceEnd - c.sourceStart) / (c.speed || 1);
 }
 
+export function clipEnd(c: Clip): number {
+  return c.start + clipDuration(c);
+}
+
 export function mainTrack(doc: ProjectDoc): VideoTrack {
   const t = doc.tracks.find((tr): tr is VideoTrack => tr.kind === 'video');
   if (!t) throw new Error('Dự án không có track video chính');
@@ -51,30 +70,78 @@ export function mainClips(doc: ProjectDoc): Clip[] {
   return mainTrack(doc).clips;
 }
 
-/** Re-pack magnetic tracks so clip.start values are contiguous. */
-export function packTrack<T extends { kind: string; magnetic?: boolean; clips: unknown[] }>(track: T): T {
-  if (track.kind !== 'video' || !track.magnetic) return track;
-  const vt = track as unknown as VideoTrack;
-  let t = 0;
-  let changed = false;
-  const clips = vt.clips.map((c) => {
-    if (Math.abs(c.start - t) > EPS) changed = true;
-    const nc = Math.abs(c.start - t) > EPS ? { ...c, start: t } : c;
-    t += clipDuration(c);
-    return nc;
-  });
-  return changed ? ({ ...vt, clips } as unknown as T) : track;
+export function isMagnetic(doc: ProjectDoc): boolean {
+  return !!mainTrack(doc).magnetic;
 }
 
-export function withMainClips(doc: ProjectDoc, clips: Clip[]): ProjectDoc {
+/**
+ * Bring a clip list into a valid state.
+ * - magnetic: pack back to back in list order;
+ * - free: sort by start (start ≥ 0) and remove overlaps. Clips in `fixed`
+ *   (the ones the user just moved or inserted) keep their place; any other
+ *   clip that would overlap is pushed to the right.
+ */
+export function normalizeClips(clips: Clip[], magnetic: boolean, fixed?: Set<string>): Clip[] {
+  if (magnetic) {
+    let t = 0;
+    let changed = false;
+    const out = clips.map((c) => {
+      const moved = Math.abs(c.start - t) > EPS;
+      if (moved) changed = true;
+      const nc = moved ? { ...c, start: t } : c;
+      t += clipDuration(c);
+      return nc;
+    });
+    return changed ? out : clips;
+  }
+  const order = new Map(clips.map((c, i) => [c.id, i]));
+  const byStart = (a: Clip, b: Clip) => a.start - b.start || order.get(a.id)! - order.get(b.id)!;
+  const pinned = clips.filter((c) => fixed?.has(c.id)).sort(byStart);
+  const minPinned = pinned.length ? Math.min(...pinned.map((c) => c.start)) : 0;
+  const shift = minPinned < 0 ? -minPinned : 0;
+  const placed: Clip[] = pinned.map((c) => (shift ? { ...c, start: c.start + shift } : c));
+  const rest = clips.filter((c) => !fixed?.has(c.id)).sort(byStart);
+  for (const c of rest) {
+    let s = Math.max(0, c.start);
+    const d = clipDuration(c);
+    // push right until it fits (placed clips never overlap each other)
+    for (let guard = 0; guard < placed.length + 1; guard++) {
+      const hit = placed.find((p) => s < clipEnd(p) - EPS && p.start < s + d - EPS);
+      if (!hit) break;
+      s = clipEnd(hit);
+    }
+    placed.push(Math.abs(s - c.start) > EPS ? { ...c, start: s } : c);
+  }
+  const out = placed.sort(byStart);
+  return out.length === clips.length && out.every((c, i) => c === clips[i]) ? clips : out;
+}
+
+/** Re-pack magnetic tracks so clip.start values are contiguous. */
+export function packTrack<T extends { kind: string; magnetic?: boolean; clips: unknown[] }>(track: T): T {
+  if (track.kind !== 'video') return track;
+  const vt = track as unknown as VideoTrack;
+  const clips = normalizeClips(vt.clips, !!vt.magnetic);
+  return clips === vt.clips ? track : ({ ...vt, clips } as unknown as T);
+}
+
+export function withMainClips(doc: ProjectDoc, clips: Clip[], fixed?: Set<string>): ProjectDoc {
+  const main = mainTrack(doc);
   return {
     ...doc,
-    tracks: doc.tracks.map((tr) => (tr.kind === 'video' && tr === mainTrack(doc) ? packTrack({ ...tr, clips } as VideoTrack) : tr)),
+    tracks: doc.tracks.map((tr) => (tr === main ? { ...main, clips: normalizeClips(clips, !!main.magnetic, fixed) } : tr)),
   };
 }
 
+/** "Hút dính": on = pack the main track now and keep it packed. */
+export function setMagnetic(doc: ProjectDoc, on: boolean): ProjectDoc {
+  const main = mainTrack(doc);
+  if (!!main.magnetic === on) return doc;
+  return { ...doc, tracks: doc.tracks.map((tr) => (tr === main ? { ...main, magnetic: on, clips: normalizeClips(main.clips, on) } : tr)) };
+}
+
+/** End of the last clip (gaps included). */
 export function timelineDuration(doc: ProjectDoc): number {
-  return mainClips(doc).reduce((s, c) => s + clipDuration(c), 0);
+  return mainClips(doc).reduce((m, c) => Math.max(m, clipEnd(c)), 0);
 }
 
 export interface Located {
@@ -86,31 +153,37 @@ export interface Located {
   offset: number;
 }
 
-/** Find the clip under timeline time t. Times past the end map to the last frame. */
+/**
+ * The clip under timeline time t, or null when t falls in a gap. Times past
+ * the end map to the last frame of the last clip.
+ */
 export function locate(doc: ProjectDoc, t: number): Located | null {
   const clips = mainClips(doc);
   if (clips.length === 0) return null;
-  let acc = 0;
+  const last = clips.length - 1;
   for (let i = 0; i < clips.length; i++) {
     const c = clips[i];
     const d = clipDuration(c);
-    if (t < acc + d - EPS || i === clips.length - 1) {
-      const offset = Math.min(Math.max(0, t - acc), d);
+    const inside = t >= c.start - EPS && (t < c.start + d - EPS || (i === last && t >= c.start));
+    if (inside) {
+      const offset = Math.min(Math.max(0, t - c.start), d);
       return { index: i, clip: c, sourceTime: Math.min(c.sourceEnd, c.sourceStart + offset * (c.speed || 1)), offset };
     }
-    acc += d;
   }
   return null;
 }
 
-export function clipTimelineStart(doc: ProjectDoc, index: number): number {
+/** Next clip starting at or after t (gaps: what comes next). */
+export function nextClipIndex(doc: ProjectDoc, t: number): number {
   const clips = mainClips(doc);
-  let acc = 0;
-  for (let i = 0; i < index && i < clips.length; i++) acc += clipDuration(clips[i]);
-  return acc;
+  return clips.findIndex((c) => c.start >= t - EPS);
 }
 
-/** Split the clip under timeline time t. Returns doc unchanged if t is on an edge. */
+export function clipTimelineStart(doc: ProjectDoc, index: number): number {
+  return mainClips(doc)[index]?.start ?? 0;
+}
+
+/** Split the clip under timeline time t. Returns doc unchanged if t is on an edge or in a gap. */
 export function splitAt(doc: ProjectDoc, t: number): { doc: ProjectDoc; newId?: string } {
   const loc = locate(doc, t);
   if (!loc) return { doc };
@@ -122,6 +195,7 @@ export function splitAt(doc: ProjectDoc, t: number): { doc: ProjectDoc; newId?: 
     ...clip,
     id: uid(),
     sourceStart: cut,
+    start: clip.start + offset,
     crop: splitCrop(clip.crop, cut, clip.sourceEnd),
   };
   const clips = mainClips(doc).slice();
@@ -140,6 +214,7 @@ function splitCrop(crop: ClipCrop, a: number, b: number): ClipCrop {
   return { ...crop, keyframes: out };
 }
 
+/** Delete clips. Magnetic: later clips close the gap; free: the gap stays. */
 export function deleteClips(doc: ProjectDoc, ids: string[]): ProjectDoc {
   const set = new Set(ids);
   return withMainClips(
@@ -150,55 +225,56 @@ export function deleteClips(doc: ProjectDoc, ids: string[]): ProjectDoc {
 
 /**
  * Trim a clip edge. `sourceTime` is the requested new source in/out point.
- * The result is clamped to the source duration and a minimum clip length.
+ * Clamped to the source duration and a minimum length; on a free track the
+ * clip cannot grow over its neighbours (the opposite edge stays in place).
  */
-export function trimClip(
-  doc: ProjectDoc,
-  id: string,
-  edge: 'start' | 'end',
-  sourceTime: number,
-): ProjectDoc {
-  const maxT = doc.source?.duration ?? Infinity;
-  const clips = mainClips(doc).map((c) => {
-    if (c.id !== id) return c;
-    if (edge === 'start') {
-      const s = clamp(sourceTime, 0, c.sourceEnd - MIN_CLIP);
-      return { ...c, sourceStart: s };
-    }
-    const e = clamp(sourceTime, c.sourceStart + MIN_CLIP, maxT);
-    return { ...c, sourceEnd: e };
-  });
-  return withMainClips(doc, clips);
+export function trimClip(doc: ProjectDoc, id: string, edge: 'start' | 'end', sourceTime: number): ProjectDoc {
+  const all = mainClips(doc);
+  const i = all.findIndex((c) => c.id === id);
+  if (i < 0) return doc;
+  const c = all[i];
+  const sp = c.speed || 1;
+  const magnetic = isMagnetic(doc);
+  const prevEnd = magnetic || i === 0 ? 0 : clipEnd(all[i - 1]);
+  const nextStart = magnetic || i === all.length - 1 ? Infinity : all[i + 1].start;
+  const image = isImageClip(c);
+  const maxT = image ? Infinity : doc.source?.duration ?? Infinity;
+  let next: Clip;
+  if (edge === 'start') {
+    const minS = image ? -Infinity : 0;
+    const s = clamp(sourceTime, minS, c.sourceEnd - MIN_CLIP * sp);
+    // Free track: the left edge moves on the timeline but stops at 0 / the
+    // previous clip; beyond that the clip grows to the right instead.
+    const start = magnetic ? c.start : Math.max(prevEnd, c.start + (s - c.sourceStart) / sp);
+    next = image ? { ...c, start, sourceStart: 0, sourceEnd: c.sourceEnd - s } : { ...c, sourceStart: s, start };
+  } else {
+    let e = clamp(sourceTime, c.sourceStart + MIN_CLIP * sp, maxT);
+    if (c.start + (e - c.sourceStart) / sp > nextStart) e = c.sourceStart + (nextStart - c.start) * sp;
+    next = { ...c, sourceEnd: e };
+  }
+  const clips = all.slice();
+  clips[i] = next;
+  return withMainClips(doc, clips, new Set([id]));
 }
 
+/** Move one clip to another position in the order. */
 export function moveClip(doc: ProjectDoc, id: string, toIndex: number): ProjectDoc {
-  const clips = mainClips(doc).slice();
-  const from = clips.findIndex((c) => c.id === id);
-  if (from < 0) return doc;
-  const [c] = clips.splice(from, 1);
-  const idx = clamp(Math.round(toIndex), 0, clips.length);
-  clips.splice(idx, 0, c);
-  return withMainClips(doc, clips);
+  return moveClips(doc, [id], toIndex);
 }
 
 export function duplicateClip(doc: ProjectDoc, id: string): { doc: ProjectDoc; newId?: string } {
-  const clips = mainClips(doc).slice();
-  const i = clips.findIndex((c) => c.id === id);
-  if (i < 0) return { doc };
-  const copy: Clip = { ...clips[i], id: uid(), crop: { ...clips[i].crop, keyframes: [...clips[i].crop.keyframes] } };
-  clips.splice(i + 1, 0, copy);
-  return { doc: withMainClips(doc, clips), newId: copy.id };
+  const r = duplicateClips(doc, [id]);
+  return { doc: r.doc, newId: r.newIds[0] };
 }
 
 export function updateClip(doc: ProjectDoc, id: string, patch: Partial<Clip>): ProjectDoc {
-  return withMainClips(
-    doc,
-    mainClips(doc).map((c) => (c.id === id ? { ...c, ...patch } : c)),
-  );
+  return updateClips(doc, [id], patch);
 }
 
-/** Move a group of clips (kept in their current order) so the group starts at
- * position `toIndex` among the remaining clips. */
+/**
+ * Magnetic track: move a group of clips (kept in their current order) so the
+ * group starts at position `toIndex` among the remaining clips.
+ */
 export function moveClips(doc: ProjectDoc, ids: string[], toIndex: number): ProjectDoc {
   const set = new Set(ids);
   const all = mainClips(doc);
@@ -208,28 +284,99 @@ export function moveClips(doc: ProjectDoc, ids: string[], toIndex: number): Proj
   const idx = clamp(Math.round(toIndex), 0, rest.length);
   const next = [...rest.slice(0, idx), ...moving, ...rest.slice(idx)];
   if (next.every((c, i) => c === all[i])) return doc;
-  return withMainClips(doc, next);
+  if (isMagnetic(doc)) return withMainClips(doc, next);
+  // Free track: the reordered stretch (from the first to the last position
+  // that changed) is laid out back to back from where it began; clips after
+  // it keep their places (pushed only if they would be covered).
+  let lo = 0;
+  while (lo < all.length && next[lo] === all[lo]) lo++;
+  let hi = all.length - 1;
+  while (hi > lo && next[hi] === all[hi]) hi--;
+  let t = all[lo].start;
+  const laid = next.map((c, i) => {
+    if (i < lo || i > hi) return c;
+    const nc = Math.abs(c.start - t) > EPS ? { ...c, start: t } : c;
+    t += clipDuration(c);
+    return nc;
+  });
+  return withMainClips(doc, laid, new Set(laid.slice(lo, hi + 1).map((c) => c.id)));
 }
 
-/** Duplicate the given clips; the copies (in order) go right after the last selected clip. */
+/** Free track: shift clips in time by dt (they keep their place, other clips are pushed). */
+export function shiftClips(doc: ProjectDoc, ids: string[], dt: number): ProjectDoc {
+  const set = new Set(ids);
+  const all = mainClips(doc);
+  const moving = all.filter((c) => set.has(c.id));
+  if (!moving.length || Math.abs(dt) < EPS) return doc;
+  const d = Math.max(dt, -Math.min(...moving.map((c) => c.start)));
+  return withMainClips(
+    doc,
+    all.map((c) => (set.has(c.id) ? { ...c, start: c.start + d } : c)),
+    set,
+  );
+}
+
+/** Duplicate the given clips; the copies go right after the last selected clip (later clips are pushed). */
 export function duplicateClips(doc: ProjectDoc, ids: string[]): { doc: ProjectDoc; newIds: string[] } {
   const set = new Set(ids);
   const all = mainClips(doc);
   const picked = all.filter((c) => set.has(c.id));
   if (!picked.length) return { doc, newIds: [] };
   const lastIdx = Math.max(...picked.map((c) => all.indexOf(c)));
-  const copies = picked.map((c) => ({ ...c, id: uid(), crop: { ...c.crop, keyframes: [...c.crop.keyframes] } }));
+  const from = Math.min(...picked.map((c) => c.start));
+  const to = Math.max(...picked.map(clipEnd));
+  const copies = picked.map((c) => ({ ...c, id: uid(), groupId: undefined, start: c.start - from + to, crop: { ...c.crop, keyframes: [...c.crop.keyframes] } }));
   const next = [...all.slice(0, lastIdx + 1), ...copies, ...all.slice(lastIdx + 1)];
-  return { doc: withMainClips(doc, next), newIds: copies.map((c) => c.id) };
+  // later clips first move right by the copies' length so the gap pattern is kept
+  const shift = to - from;
+  const moved = next.map((c, i) => (i > lastIdx + copies.length && c.start >= to - EPS ? { ...c, start: c.start + shift } : c));
+  return { doc: withMainClips(doc, moved, new Set(copies.map((c) => c.id))), newIds: copies.map((c) => c.id) };
 }
 
-/** Apply a patch (or an updater) to several clips at once. */
+/**
+ * Apply a patch (or an updater) to several clips at once. On a free track,
+ * when a clip gets longer or shorter (speed), the clips stuck right after it
+ * follow (a gap before a clip ends that chain).
+ */
 export function updateClips(doc: ProjectDoc, ids: string[], patch: Partial<Clip> | ((c: Clip) => Clip)): ProjectDoc {
   const set = new Set(ids);
-  return withMainClips(
-    doc,
-    mainClips(doc).map((c) => (set.has(c.id) ? (typeof patch === 'function' ? patch(c) : { ...c, ...patch }) : c)),
-  );
+  const all = mainClips(doc);
+  const changed = all.map((c) => (set.has(c.id) ? (typeof patch === 'function' ? patch(c) : { ...c, ...patch }) : c));
+  if (isMagnetic(doc)) return withMainClips(doc, changed);
+  let shift = 0;
+  const out = changed.map((c, i) => {
+    const old = all[i];
+    if (i > 0 && old.start - clipEnd(all[i - 1]) > 1e-3) shift = 0; // a gap: the chain stops here
+    const nc = shift ? { ...c, start: c.start + shift } : c;
+    shift += clipDuration(c) - clipDuration(old);
+    return nc;
+  });
+  return withMainClips(doc, out);
+}
+
+/**
+ * Insert a clip at timeline time t ("chèn vào giữa video"): on a clip, it
+ * goes to the nearer edge of that clip; in a gap, exactly at t. Later clips
+ * are pushed right to make room.
+ */
+export function insertClipAt(doc: ProjectDoc, clip: Clip, t: number): ProjectDoc {
+  const all = mainClips(doc);
+  let at = Math.max(0, t);
+  let idx = all.findIndex((c) => c.start >= at - EPS);
+  const loc = locate(doc, at);
+  if (loc && at < timelineDuration(doc) - EPS) {
+    const before = loc.offset < clipDuration(loc.clip) / 2;
+    at = before ? loc.clip.start : clipEnd(loc.clip);
+    idx = before ? loc.index : loc.index + 1;
+  } else if (at >= timelineDuration(doc) - EPS) {
+    if (isMagnetic(doc)) at = timelineDuration(doc);
+    idx = all.length;
+  }
+  if (idx < 0) idx = all.length;
+  const placed = { ...clip, start: at };
+  if (isMagnetic(doc)) return withMainClips(doc, [...all.slice(0, idx), placed, ...all.slice(idx)]);
+  // free track: the new clip keeps its place, clips it would cover are pushed right
+  return withMainClips(doc, [...all, placed], new Set([clip.id]));
 }
 
 export interface SegmentInput {
@@ -238,11 +385,16 @@ export interface SegmentInput {
   reason?: string;
 }
 
-/** Replace the main track with the given source segments. */
+/** Replace the main track with the given source segments (back to back). */
 export function replaceWithSegments(doc: ProjectDoc, segs: SegmentInput[], origin: Clip['origin']): ProjectDoc {
+  let t = 0;
   const clips = segs
     .filter((s) => s.end - s.start >= MIN_CLIP)
-    .map((s) => makeClip(s.start, s.end, { origin, reason: s.reason }));
+    .map((s) => {
+      const c = makeClip(s.start, s.end, { origin, reason: s.reason, start: t });
+      t += s.end - s.start;
+      return c;
+    });
   return withMainClips(doc, clips);
 }
 
@@ -266,11 +418,19 @@ export function snapTime(t: number, candidates: number[], threshold: number): { 
 /** Timeline-time edges of all clips (for snapping). */
 export function clipEdges(doc: ProjectDoc, excludeId?: string): number[] {
   const out: number[] = [];
-  let acc = 0;
   for (const c of mainClips(doc)) {
-    const d = clipDuration(c);
-    if (c.id !== excludeId) out.push(acc, acc + d);
-    acc += d;
+    if (c.id !== excludeId) out.push(c.start, clipEnd(c));
+  }
+  return out;
+}
+
+/** Gaps (empty stretches) of the main track, up to its end. */
+export function mainGaps(doc: ProjectDoc): Array<{ start: number; end: number }> {
+  const out: Array<{ start: number; end: number }> = [];
+  let t = 0;
+  for (const c of mainClips(doc)) {
+    if (c.start - t > EPS) out.push({ start: t, end: c.start });
+    t = Math.max(t, clipEnd(c));
   }
   return out;
 }

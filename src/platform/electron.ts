@@ -35,6 +35,13 @@ export interface PcgxBridge {
   http(req: ElectronHttpRequest): Promise<ElectronHttpResponse>;
   httpAbort(id: string): Promise<void>;
   onBeforeClose(cb: () => Promise<void> | void): void;
+  /** "AI học phong cách" (2.3.6): yt-dlp helpers. */
+  styleTool(): Promise<{ path: string; version: string } | null>;
+  styleInstallTool(): Promise<{ path: string; version: string }>;
+  styleDownload(url: string): Promise<{ ok: true; dir: string; path: string; title: string } | { ok: false; code: 'NO_TOOL' | 'FAILED'; message: string }>;
+  styleCancel(): Promise<void>;
+  styleCleanup(dir: string): Promise<boolean>;
+  onStyleProgress(cb: (p: { pct: number }) => void): void;
 }
 
 declare global {

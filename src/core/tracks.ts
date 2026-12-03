@@ -22,7 +22,8 @@ export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
 
 export function defaultTracks(): Track[] {
   return [
-    { id: 'v1', kind: 'video', name: 'Video chính', magnetic: true, clips: [] },
+    // "Hút dính" off by default (2.3.6): clips can be dragged apart, gaps allowed
+    { id: 'v1', kind: 'video', name: 'Video chính', magnetic: false, clips: [] },
     { id: 'a1', kind: 'audio', name: 'Âm thanh gốc', linkedTrackId: 'v1', clips: [] },
     { id: 'm1', kind: 'music', name: 'Âm thanh thêm', clips: [] },
     { id: 'i1', kind: 'image', name: 'Ảnh', clips: [] },

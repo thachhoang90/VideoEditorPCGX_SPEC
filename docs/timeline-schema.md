@@ -1,11 +1,11 @@
-# Schema file dự án `.timeline.json` (version 2)
+# Schema file dự án `.timeline.json` (version 3)
 
 Tài liệu này mô tả đầy đủ file dự án của Video Editor PCGX - thsky, để có thể nhờ AI (hoặc tự viết tay) tạo/sửa file rồi mở vào app sửa tiếp.
 
 Nguyên tắc chung:
 
 - File là JSON UTF-8. Mọi thời gian tính bằng **giây** (số thực). Tọa độ khung cắt **chuẩn hóa 0..1** theo khung hình gốc.
-- Trường `version` nên có; app hiện ghi `2` và đọc được cả `1` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app.
+- Trường `version` nên có; app hiện ghi `3` và đọc được `1`, `2` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản ≤ 2.2.5 không mở được file 2.3.6).
 - Trường không bắt buộc có thể bỏ; app tự điền mặc định khi mở. Trường lạ bị bỏ qua.
 - **Không bao giờ** chứa API key.
 - Khi mở trên bản web, app yêu cầu chọn lại video nguồn và kiểm tra khớp bằng `source.name` + `source.size` + `source.hash1mb`. Bản Electron dùng `source.path` để tự mở.
@@ -15,7 +15,7 @@ Nguyên tắc chung:
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `app` | `"video-editor-pcgx"` | không | Dấu nhận diện file |
-| `version` | số nguyên | nên có | Phiên bản schema, hiện là `2` |
+| `version` | số nguyên | nên có | Phiên bản schema, hiện là `3` |
 | `name` | chuỗi | không | Tên dự án (dùng cho tên file xuất) |
 | `savedAt` | chuỗi ISO 8601 | không | Thời điểm lưu |
 | `source` | object \| null | không | Thông tin video nguồn (xem dưới) |
@@ -55,7 +55,7 @@ Nguyên tắc chung:
 | `id` | chuỗi | Mã track |
 | `kind` | `"video"` \| `"audio"` \| `"music"` \| `"image"` \| `"subtitle"` | Loại track (mỗi loại một track; thiếu thì app tự thêm track rỗng) |
 | `name` | chuỗi | Tên hiển thị |
-| `magnetic` | boolean | Track video chính: các đoạn xếp liền nhau, `start` tự tính lại |
+| `magnetic` | boolean | Track video chính: nút "Hút dính". `true` = các đoạn xếp liền nhau theo thứ tự mảng, `start` tự tính lại; `false` (mặc định từ 2.3.6) = mỗi đoạn ở đúng `start` của nó, cho phép khoảng trống |
 | `linkedTrackId` | chuỗi | Track âm thanh đi kèm trỏ tới track video (âm thanh lấy theo đoạn của track đó) |
 | `muted` | boolean | Tắt tiếng track (`audio`, `music`) |
 | `hidden` | boolean | Ẩn track (`image`, `subtitle`) |
@@ -69,14 +69,20 @@ Nguyên tắc chung:
 | `id` | chuỗi | không | Tự sinh nếu thiếu |
 | `sourceStart` | số | có | Điểm vào trong video gốc (giây) |
 | `sourceEnd` | số | có | Điểm ra trong video gốc (giây), phải lớn hơn `sourceStart` |
-| `start` | số | không | Vị trí trên timeline. Track magnetic tự tính lại, có thể bỏ |
+| `start` | số | không | Vị trí trên timeline (giây). Track magnetic tự tính lại; track tự do: đoạn chồng lên đoạn trước sẽ bị đẩy sang phải. Bỏ trống = xếp liền sau đoạn trước |
 | `volume` | số | không | 0..2 (0–200 %), mặc định 1 |
 | `speed` | số | không | Tốc độ 0,25..4 (mặc định 1), áp cho cả hình và âm thanh gốc của đoạn, giữ cao độ. Thời lượng trên timeline = (`sourceEnd` − `sourceStart`) / `speed` |
 | `crop` | object | không | Khung cắt của đoạn (xem dưới) |
 | `origin` | `"user"` \| `"ai"` \| `"auto"` | không | Ai tạo đoạn: cắt tay / AI / thuật toán thủ công |
 | `reason` | chuỗi | không | Lý do chọn đoạn (hiện khi rê chuột) |
+| `kind` | `"video"` \| `"image"` | không | *(2.3.6)* `"image"` = ảnh đặt trên làn video (cần `assetId`); `sourceStart`..`sourceEnd` chỉ là 0..thời lượng, `speed` luôn 1, không có âm thanh |
+| `assetId` | chuỗi | khi `kind: "image"` | `id` của ảnh trong `assets[]` |
+| `audioOffset` | số | không | *(2.3.6)* Âm thanh gốc bị kéo lệch so với hình (giây, âm = sớm hơn). Bỏ trống = đi liền với hình |
+| `flipH` | boolean | không | *(2.3.6)* Lật ngang hình |
+| `adjust` | object | không | *(2.3.6)* `{ "brightness": 1, "contrast": 1, "saturation": 1 }` (0..2, 1 = giữ nguyên) |
+| `groupId` | chuỗi | không | *(2.3.6)* Mục cùng `groupId` (ở mọi track) là một nhóm: chọn, kéo, xóa cùng nhau. Đoạn âm thanh thêm, ảnh, dòng phụ đề cũng có trường này |
 
-Thứ tự phát = thứ tự trong mảng. Có thể dùng một đoạn nguồn nhiều lần hoặc đảo thứ tự.
+Thứ tự phát = thứ tự thời gian (`start`). Có thể dùng một đoạn nguồn nhiều lần hoặc đảo thứ tự. Chỗ trống giữa các đoạn (khi `magnetic: false`) xuất ra màn đen; ảnh, phụ đề, âm thanh thêm vẫn hiện.
 
 ### `clips[].crop`
 
@@ -136,7 +142,11 @@ File âm thanh không nhúng vào dự án. Bản web tự lấy lại từ bộ
 
 ### `short`
 
-`{ "targetDuration": 30, "topic": "", "optionCount": 3, "noSpeech": false, "allowReorder": false, "deepAnalysis": false }`
+`{ "targetDuration": 30, "topic": "", "optionCount": 3, "noSpeech": false, "allowReorder": false, "deepAnalysis": false, "cleanup": { "silence": true, "fillers": true, "repeats": true, "retakes": true, "maxPause": 0.6, "pad": 0.15 } }` — `cleanup` *(2.3.6, không bắt buộc)*: tùy chọn "Tối ưu video có thoại".
+
+### `cleanupLog` *(2.3.6, không bắt buộc)*
+
+Nhật ký lần "Tối ưu video có thoại" gần nhất: `{ "at": "ISO time", "source": "ElevenLabs Scribe v2 + Gemini", "removed": 41.2, "cuts": [{ "start", "end", "reason": "silence" | "filler" | "repeat" | "retake" | "stumble", "text", "by": "local" | "gemini" }] }` — mốc theo thời gian video gốc.
 
 ### `manualShort`
 
@@ -165,7 +175,7 @@ File âm thanh không nhúng vào dự án. Bản web tự lấy lại từ bộ
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "name": "Bai giang so 3",
   "aspect": { "preset": "9:16", "w": 9, "h": 16 },
   "tracks": [
@@ -206,7 +216,7 @@ Mở file này trong app: bấm **Mở dự án**, chọn file, rồi chọn vid
 ```json
 {
   "app": "video-editor-pcgx",
-  "version": 2,
+  "version": 3,
   "name": "Phong van BS Lan",
   "savedAt": "2026-12-01T08:00:00.000Z",
   "source": {

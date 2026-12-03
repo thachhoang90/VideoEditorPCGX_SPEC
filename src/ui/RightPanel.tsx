@@ -1,15 +1,15 @@
 // Properties of the selection. One item: full editor. Several items: the
 // controls apply to all of them at once (speed, volume, crop, zoom, …).
 import { useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal, Info, Gauge, Music, Image as ImageIcon, Captions, Trash, Upload, Download, Sparkles, BringToFront, SendToBack } from 'lucide-react';
-import { useEditor, select, toast, type Selection } from '../state/store';
+import { SlidersHorizontal, Info, Gauge, Music, Image as ImageIcon, Captions, Trash, Upload, Download, Sparkles, BringToFront, SendToBack, Film, RotateCcw, FlipHorizontal2, Link2, Sun, Contrast, Droplet } from 'lucide-react';
+import { useEditor, select, toast, type Selection, type SelKind } from '../state/store';
 import { usePlayback } from '../state/playback';
-import { clampSpeed, clipDuration, mainClips, trimClip, updateClips } from '../core/timeline';
+import { clampSpeed, clipDuration, isImageClip, mainClips, trimClip, updateClips } from '../core/timeline';
 import { setClipCrop } from '../core/cropOps';
 import { cropCenter } from '../core/crop';
 import { formatTime } from '../core/format';
 import { assetById, items, itemEnd, MAX_IMAGE_ROWS, resolveImageRows, setSubtitleStyle, shiftImageRows, subtitleStyle, updateItems } from '../core/tracks';
-import type { AudioClip, Clip, CropMode, ImageClip, SubtitleCue } from '../core/types';
+import type { AudioClip, Clip, ClipAdjust, CropMode, ImageClip, SubtitleCue } from '../core/types';
 import { deleteSelected } from './editActions';
 import { autoSubtitles, exportSrtFile, importSrtFile } from '../state/subtitleActions';
 
@@ -23,28 +23,91 @@ const MODES: Array<{ id: CropMode; label: string; hint: string }> = [
 const SPEEDS = [0.5, 1, 1.5, 2, 3];
 const NO_INTERVALS: Array<{ start: number; end: number }> = [];
 
+type PTab = 'video' | 'audio' | 'image' | 'subtitle';
+
+function tabFor(kind: SelKind): PTab {
+  return kind === 'video' ? 'video' : kind === 'audio' || kind === 'music' ? 'audio' : kind === 'image' ? 'image' : 'subtitle';
+}
+
+const PTABS: Array<{ id: PTab; label: string; icon: React.ReactNode }> = [
+  { id: 'video', label: 'Video', icon: <Film size={13} /> },
+  { id: 'audio', label: 'Âm thanh', icon: <Music size={13} /> },
+  { id: 'image', label: 'Ảnh', icon: <ImageIcon size={13} /> },
+  { id: 'subtitle', label: 'Phụ đề', icon: <Captions size={13} /> },
+];
+
+/**
+ * Properties panel with tabs (like CapCut): Video (scale, position, mirror,
+ * frame mode, speed, colour), Âm thanh (volume, detached audio, added audio),
+ * Ảnh (overlay pictures), Phụ đề (cue text + style). The tab follows the
+ * selection; the user can switch freely.
+ */
 export function RightPanel() {
   const selection = useEditor((s) => s.selection);
   const playheadClipId = usePlayback((s) => s.clipId);
   const fallback = useEditor((s) => (s.selection ? null : mainClips(s.doc).find((c) => c.id === playheadClipId) ?? null));
+  const [tab, setTab] = useState<PTab>('video');
+  const selKey = selection ? `${selection.kind}:${selection.ids[0]}` : '';
+  useEffect(() => {
+    if (selection) setTab(tabFor(selection.kind));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selKey]);
+  const clipIds = selection?.kind === 'video' || selection?.kind === 'audio' ? selection.ids : fallback ? [fallback.id] : [];
+  const implicit = !selection && !!fallback;
   let body: React.ReactNode;
-  if (!selection) {
-    body = fallback ? <VideoEditor ids={[fallback.id]} implicit /> : <div className="hint">Chọn một hoặc nhiều đoạn trên timeline (Ctrl/Shift+click hoặc kéo vùng trống) để chỉnh.</div>;
-  } else if (selection.kind === 'video') body = <VideoEditor ids={selection.ids} />;
-  else if (selection.kind === 'audio') body = <AudioSegEditor ids={selection.ids} />;
-  else if (selection.kind === 'music') body = <MusicEditor sel={selection} />;
-  else if (selection.kind === 'image') body = <ImageEditor sel={selection} />;
-  else body = <SubtitleEditor sel={selection} />;
+  if (tab === 'video') {
+    body = clipIds.length ? <VideoEditor ids={clipIds} implicit={implicit} /> : <div className="hint">Chọn một hoặc nhiều đoạn trên làn Video (Ctrl/Shift+click hoặc kéo vùng trống) để chỉnh.</div>;
+  } else if (tab === 'audio') {
+    if (selection?.kind === 'music') body = <MusicEditor sel={selection} />;
+    else if (clipIds.length) body = <AudioSegEditor ids={clipIds} />;
+    else body = <div className="hint">Chọn một đoạn âm thanh gốc (làn Âm thanh gốc) hoặc âm thanh tải lên (làn Âm thanh thêm) để chỉnh âm lượng.</div>;
+  } else if (tab === 'image') {
+    body = selection?.kind === 'image' ? <ImageEditor sel={selection} /> : <div className="hint">Chọn một ảnh trên làn Ảnh để chỉnh vị trí, cỡ, độ đậm, lớp. Ảnh nằm trên làn Video thì chỉnh ở tab Video.</div>;
+  } else {
+    body = (
+      <>
+        {selection?.kind === 'subtitle' && <SubtitleEditor sel={selection} />}
+        <SubtitleTools />
+      </>
+    );
+  }
   return (
     <aside className="panel right" data-testid="clip-props">
+      <div className="prop-tabs" role="tablist">
+        {PTABS.map((t) => (
+          <button key={t.id} role="tab" className={tab === t.id ? 'on' : ''} onClick={() => setTab(t.id)} data-testid={`prop-tab-${t.id}`} aria-selected={tab === t.id}>
+            {t.icon} {t.label}
+          </button>
+        ))}
+      </div>
       <div className="section">
         <h3>
           <SlidersHorizontal size={14} /> Thuộc tính
         </h3>
         {body}
       </div>
-      {selection?.kind !== 'subtitle' && <SubtitleTools compact />}
     </aside>
+  );
+}
+
+/** Collapsible group of controls with an optional reset button (CapCut "Cơ bản", "Điều chỉnh"…). */
+function PropSection({ title, children, onReset, testId }: { title: string; children: React.ReactNode; onReset?: () => void; testId?: string }) {
+  const [open, setOpen] = useState(true);
+  return (
+    <div className="prop-section" data-testid={testId}>
+      <div className="prop-section-head">
+        <button className="btn ghost tiny" onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? '▾' : '▸'} {title}
+        </button>
+        <div className="grow" />
+        {onReset && (
+          <button className="btn ghost icon tiny" onClick={onReset} title="Đặt lại">
+            <RotateCcw size={12} />
+          </button>
+        )}
+      </div>
+      {open && <div className="prop-section-body">{children}</div>}
+    </div>
   );
 }
 
@@ -142,25 +205,71 @@ function originLabel(o: Clip['origin']): string {
 
 // ---------------- video clips ----------------
 
+const IMAGE_MODES: Array<{ id: CropMode; label: string; hint: string }> = [
+  { id: 'fit-blur', label: 'Vừa khung + nền mờ', hint: 'Giữ trọn ảnh, nền phía sau làm mờ' },
+  { id: 'center', label: 'Lấp đầy khung', hint: 'Phóng ảnh phủ kín khung dọc, cắt phần thừa ở giữa' },
+  { id: 'manual', label: 'Lấp đầy, chọn vị trí', hint: 'Phủ kín khung, đặt vị trí bằng Vị trí X/Y' },
+];
+
+/** Number box that commits on blur / Enter. */
+function NumBox({ value, onCommit, min, max, step = 1, suffix, testId, width = 64, disabled }: { value: number; onCommit: (v: number) => void; min: number; max: number; step?: number; suffix?: string; testId?: string; width?: number; disabled?: boolean }) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => setDraft(String(value)), [value]);
+  const commit = () => {
+    const v = Number(draft.replace(',', '.'));
+    if (!Number.isFinite(v)) setDraft(String(value));
+    else {
+      const c = Math.min(max, Math.max(min, v));
+      if (c !== value) onCommit(c);
+      else setDraft(String(value));
+    }
+  };
+  return (
+    <span className="numbox">
+      <input type="text" inputMode="decimal" style={{ width }} value={draft} disabled={disabled} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} data-testid={testId} step={step} />
+      {suffix && <span className="muted small">{suffix}</span>}
+    </span>
+  );
+}
+
+const ADJ: Array<{ key: keyof ClipAdjust; label: string; icon: React.ReactNode }> = [
+  { key: 'brightness', label: 'Độ sáng', icon: <Sun size={12} /> },
+  { key: 'contrast', label: 'Tương phản', icon: <Contrast size={12} /> },
+  { key: 'saturation', label: 'Độ bão hòa', icon: <Droplet size={12} /> },
+];
+const NO_ADJ: ClipAdjust = { brightness: 1, contrast: 1, saturation: 1 };
+
 function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
   const st = useEditor.getState;
   const fps = useEditor((s) => s.doc.source?.fps ?? 30);
   const all = useEditor((s) => mainClips(s.doc));
+  const assets = useEditor((s) => s.doc.assets);
   const auto = useEditor((s) => s.analysis?.reframe?.keyframes);
   const wideAny = useEditor((s) => s.analysis?.reframe?.wideIntervals) ?? NO_INTERVALS;
   const clips = all.filter((c) => ids.includes(c.id));
   if (!clips.length) return <div className="hint">Không còn đoạn nào được chọn.</div>;
   const c0 = clips[0];
   const multi = clips.length > 1;
+  const allImages = clips.every(isImageClip);
+  const anyImage = clips.some(isImageClip);
   const idx = all.findIndex((c) => c.id === c0.id);
   const total = clips.reduce((a, c) => a + clipDuration(c), 0);
   const label = (s: string) => (multi ? `${s} (${clips.length} đoạn)` : s);
-  const center = cropCenter(c0, c0.crop.mode === 'manual' ? c0.crop.keyframes[0]?.t ?? c0.sourceStart : c0.sourceStart, auto);
-  const wide = clips.some((c) => wideAny.some((w) => w.start < c.sourceEnd && w.end > c.sourceStart));
-  const setPos = (x: number, y: number) => {
+  const center = cropCenter(c0, c0.crop.mode === 'manual' ? c0.crop.keyframes[0]?.t ?? c0.sourceStart : c0.sourceStart, isImageClip(c0) ? [] : auto);
+  const wide = clips.some((c) => !isImageClip(c) && wideAny.some((w) => w.start < c.sourceEnd && w.end > c.sourceStart));
+  const live = (fn: (c: Clip) => Clip) => {
     if (!st().gestureBase) st().beginGesture();
-    st().liveUpdate((d) => updateClips(d, ids, (c) => ({ ...c, crop: { ...c.crop, mode: c.crop.mode === 'fit-blur' ? 'fit-blur' : 'manual', keyframes: [{ t: c.sourceStart, x, y }] } })));
+    st().liveUpdate((d) => updateClips(d, ids, fn));
   };
+  const commit = (l: string, fn: (c: Clip) => Clip) => st().commit(label(l), (d) => updateClips(d, ids, fn));
+  const posFn = (x: number, y: number) => (c: Clip): Clip => ({ ...c, crop: { ...c.crop, mode: c.crop.mode === 'fit-blur' ? 'fit-blur' : 'manual', keyframes: [{ t: c.sourceStart, x, y }] } });
+  const setPos = (x: number, y: number) => live(posFn(x, y));
+  const fitBlur = c0.crop.mode === 'fit-blur';
+  const adj = c0.adjust ?? NO_ADJ;
+  const modes = allImages ? IMAGE_MODES : MODES;
+  const asset = isImageClip(c0) && c0.assetId ? assets.find((a) => a.id === c0.assetId) : undefined;
+  const resetBasic = () =>
+    commit('Đặt lại thu phóng / vị trí', (c) => ({ ...c, flipH: undefined, crop: { mode: isImageClip(c) ? 'fit-blur' : 'track', zoom: 1, keyframes: [] } }));
 
   return (
     <div data-testid="video-editor">
@@ -170,142 +279,181 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
           <span className="sel-badge">
             {clips.length} đoạn đã chọn · tổng {total.toFixed(1).replace('.', ',')} giây
           </span>
+        ) : isImageClip(c0) ? (
+          <span className="sel-badge">
+            <ImageIcon size={12} /> Ảnh trên làn video · {asset?.name ?? '?'}
+          </span>
         ) : (
           <>
             Đoạn #{idx + 1} · {originLabel(c0.origin)}
           </>
         )}
       </div>
-      {!multi && (
-        <>
-          <div className="row">
-            <TimeField label="Điểm vào" value={c0.sourceStart} fps={fps} onCommit={(v) => st().commit('Sửa điểm vào', (d) => trimClip(d, c0.id, 'start', v))} />
-            <TimeField label="Điểm ra" value={c0.sourceEnd} fps={fps} onCommit={(v) => st().commit('Sửa điểm ra', (d) => trimClip(d, c0.id, 'end', v))} />
-          </div>
-          <div className="field">
-            <span className="field-label">Thời lượng trên timeline</span>
-            <span>{clipDuration(c0).toFixed(2).replace('.', ',')} giây</span>
-          </div>
-        </>
-      )}
-      <SpeedControl
-        value={c0.speed}
-        mixed={!same(clips.map((c) => c.speed))}
-        note="Đổi tốc độ cả hình và âm thanh gốc của đoạn, giữ nguyên cao độ giọng."
-        onCommit={(v, live) => (live ? st().liveUpdate((d) => updateClips(d, ids, { speed: clampSpeed(v) })) : st().commit(label('Đổi tốc độ'), (d) => updateClips(d, ids, { speed: clampSpeed(v) })))}
-      />
-      <SliderField
-        label={`Âm lượng: ${same(clips.map((c) => c.volume)) ? `${Math.round(c0.volume * 100)}%` : 'khác nhau'}`}
-        min={0}
-        max={2}
-        step={0.01}
-        value={c0.volume}
-        onLive={(v) => st().liveUpdate((d) => updateClips(d, ids, { volume: v }))}
-        commitLabel={label('Đổi âm lượng')}
-        testId="volume-slider"
-      />
-      <div className="field">
-        <span className="field-label">Chế độ khung</span>
-        <select
-          value={same(clips.map((c) => c.crop.mode)) ? c0.crop.mode : ''}
-          onChange={(e) => {
-            const mode = e.target.value as CropMode;
-            if (mode) st().commit(label('Đổi chế độ khung'), (d) => updateClips(d, ids, (c) => ({ ...c, crop: { ...c.crop, mode } })));
-          }}
-          data-testid="crop-mode"
-        >
-          {!same(clips.map((c) => c.crop.mode)) && <option value="">— khác nhau —</option>}
-          {MODES.map((m) => (
-            <option key={m.id} value={m.id} title={m.hint}>
-              {m.label}
-            </option>
-          ))}
-        </select>
-        <span className="hint">{MODES.find((m) => m.id === c0.crop.mode)?.hint}</span>
-      </div>
-      {wide && !clips.every((c) => c.crop.mode === 'fit-blur') && (
-        <div className="banner" style={{ borderRadius: 6, marginBottom: 10 }}>
-          Có đoạn chứa hai người ở xa nhau trong thời gian dài, khung dọc không chứa đủ cả hai.
-          <div style={{ marginTop: 6 }}>
-            <button className="btn" onClick={() => st().commit(label('Chuyển sang Vừa khung + nền mờ'), (d) => updateClips(d, ids, (c) => ({ ...c, crop: { ...c.crop, mode: 'fit-blur' } })))}>
-              Dùng "Vừa khung + nền mờ"
-            </button>
-          </div>
-        </div>
-      )}
-      <SliderField
-        label={`Mức zoom: ${same(clips.map((c) => c.crop.zoom)) ? `${c0.crop.zoom.toFixed(2).replace('.', ',')}×` : 'khác nhau'}`}
-        min={1}
-        max={4}
-        step={0.01}
-        value={c0.crop.zoom}
-        onLive={(v) => st().liveUpdate((d) => updateClips(d, ids, (c) => ({ ...c, crop: { ...c.crop, zoom: v } })))}
-        commitLabel={label('Đổi mức zoom')}
-      />
-      {c0.crop.mode !== 'fit-blur' && (
-        <div className="field">
-          <span className="field-label">Vị trí khung cắt (cố định){multi ? ' — áp cho tất cả đoạn đã chọn' : ''}</span>
-          <div className="row">
-            <span className="small muted" style={{ width: 34 }}>Ngang</span>
-            <input
-              className="grow"
-              type="range"
-              min={0}
-              max={1}
-              step={0.005}
-              value={center.x}
-              data-testid="crop-x"
-              onPointerDown={() => st().beginGesture()}
-              onPointerUp={() => st().endGesture(label('Đặt vị trí khung'))}
-              onChange={(e) => setPos(Number(e.target.value), center.y)}
-              onBlur={() => st().endGesture(label('Đặt vị trí khung'))}
-            />
-          </div>
-          <div className="row">
-            <span className="small muted" style={{ width: 34 }}>Dọc</span>
-            <input
-              className="grow"
-              type="range"
-              min={0}
-              max={1}
-              step={0.005}
-              value={center.y}
-              onPointerDown={() => st().beginGesture()}
-              onPointerUp={() => st().endGesture(label('Đặt vị trí khung'))}
-              onChange={(e) => setPos(center.x, Number(e.target.value))}
-              onBlur={() => st().endGesture(label('Đặt vị trí khung'))}
-            />
-          </div>
-          <span className="hint">
-            Hoặc bật "Xem khung gốc" rồi kéo hộp cắt{multi ? ': vị trí mới áp cho cả nhóm đang chọn' : ' (tạo keyframe tại kim phát)'}. Chọn "Theo chủ thể" để quay lại khung tự động.
-          </span>
-        </div>
-      )}
-      {!multi && (
-        <div className="field">
-          <span className="field-label">Keyframe thủ công</span>
-          <div className="row">
-            <span className="grow">{c0.crop.keyframes.length} keyframe</span>
-            <button
-              className="btn"
-              disabled={c0.crop.keyframes.length === 0}
-              onClick={() => st().commit('Xóa keyframe thủ công', (d) => setClipCrop(d, c0.id, { keyframes: [], mode: c0.crop.mode === 'manual' ? 'track' : c0.crop.mode }))}
-            >
-              Xóa hết
-            </button>
-          </div>
-        </div>
-      )}
-      {!multi && c0.reason && (
+
+      <PropSection title="Cơ bản" onReset={resetBasic} testId="sec-basic">
         <div className="field">
           <span className="field-label row">
-            <Info size={13} /> Lý do chọn đoạn
+            Tỷ lệ (thu phóng)
+            <span className="grow" />
+            <NumBox value={Math.round(c0.crop.zoom * 100)} min={100} max={400} suffix="%" testId="scale-input" onCommit={(v) => commit('Đổi tỷ lệ', (c) => ({ ...c, crop: { ...c.crop, zoom: v / 100 } }))} />
           </span>
-          <div className="hint" style={{ color: 'var(--text-2)', userSelect: 'text' }} data-testid="clip-reason">
-            {c0.reason}
-          </div>
+          <input
+            type="range"
+            min={1}
+            max={4}
+            step={0.01}
+            value={c0.crop.zoom}
+            data-testid="scale-slider"
+            onPointerDown={() => st().beginGesture()}
+            onPointerUp={() => st().endGesture(label('Đổi tỷ lệ'))}
+            onBlur={() => st().endGesture(label('Đổi tỷ lệ'))}
+            onChange={(e) => live((c) => ({ ...c, crop: { ...c.crop, zoom: Number(e.target.value) } }))}
+          />
         </div>
+        <div className="field">
+          <span className="field-label">Vị trí (0–100 %, 50 = giữa){multi ? ' — áp cho tất cả đoạn đã chọn' : ''}</span>
+          {fitBlur ? (
+            <span className="hint">Chế độ "Vừa khung + nền mờ" luôn đặt hình ở giữa. Đổi chế độ khung để chỉnh vị trí.</span>
+          ) : (
+            <>
+              <div className="row">
+                <span className="small muted" style={{ width: 14 }}>X</span>
+                <input className="grow" type="range" min={0} max={1} step={0.005} value={center.x} data-testid="crop-x" onPointerDown={() => st().beginGesture()} onPointerUp={() => st().endGesture(label('Đặt vị trí khung'))} onChange={(e) => setPos(Number(e.target.value), center.y)} onBlur={() => st().endGesture(label('Đặt vị trí khung'))} />
+                <NumBox value={Math.round(center.x * 100)} min={0} max={100} width={46} testId="pos-x" onCommit={(v) => commit('Đặt vị trí khung', posFn(v / 100, center.y))} />
+              </div>
+              <div className="row">
+                <span className="small muted" style={{ width: 14 }}>Y</span>
+                <input className="grow" type="range" min={0} max={1} step={0.005} value={center.y} data-testid="crop-y" onPointerDown={() => st().beginGesture()} onPointerUp={() => st().endGesture(label('Đặt vị trí khung'))} onChange={(e) => setPos(center.x, Number(e.target.value))} onBlur={() => st().endGesture(label('Đặt vị trí khung'))} />
+                <NumBox value={Math.round(center.y * 100)} min={0} max={100} width={46} testId="pos-y" onCommit={(v) => commit('Đặt vị trí khung', posFn(center.x, v / 100))} />
+              </div>
+              <div className="row wrap align-row" title="Căn khung cắt">
+                <button className="btn tiny" onClick={() => commit('Căn trái', posFn(0, center.y))} data-testid="align-left">⇤ Trái</button>
+                <button className="btn tiny" onClick={() => commit('Căn giữa ngang', posFn(0.5, center.y))} data-testid="align-hcenter">Giữa ngang</button>
+                <button className="btn tiny" onClick={() => commit('Căn phải', posFn(1, center.y))}>Phải ⇥</button>
+                <button className="btn tiny" onClick={() => commit('Căn trên', posFn(center.x, 0))}>Trên</button>
+                <button className="btn tiny" onClick={() => commit('Căn giữa dọc', posFn(center.x, 0.5))}>Giữa dọc</button>
+                <button className="btn tiny" onClick={() => commit('Căn dưới', posFn(center.x, 1))}>Dưới</button>
+              </div>
+            </>
+          )}
+        </div>
+        <label className="row" style={{ marginBottom: 4 }}>
+          <input type="checkbox" checked={clips.every((c) => c.flipH)} onChange={(e) => commit(e.target.checked ? 'Lật ngang' : 'Bỏ lật ngang', (c) => ({ ...c, flipH: e.target.checked || undefined }))} data-testid="flip-h" />
+          <FlipHorizontal2 size={13} /> Lật ngang (soi gương)
+        </label>
+      </PropSection>
+
+      <PropSection title="Khung hình" testId="sec-frame">
+        <div className="field">
+          <span className="field-label">Chế độ khung</span>
+          <select
+            value={same(clips.map((c) => c.crop.mode)) ? c0.crop.mode : ''}
+            onChange={(e) => {
+              const mode = e.target.value as CropMode;
+              if (mode) commit('Đổi chế độ khung', (c) => ({ ...c, crop: { ...c.crop, mode: isImageClip(c) && mode === 'track' ? 'center' : mode } }));
+            }}
+            data-testid="crop-mode"
+          >
+            {!same(clips.map((c) => c.crop.mode)) && <option value="">— khác nhau —</option>}
+            {modes.map((m) => (
+              <option key={m.id} value={m.id} title={m.hint}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          <span className="hint">{modes.find((m) => m.id === c0.crop.mode)?.hint}</span>
+        </div>
+        {wide && !clips.every((c) => c.crop.mode === 'fit-blur') && (
+          <div className="banner" style={{ borderRadius: 6, marginBottom: 10 }}>
+            Có đoạn chứa hai người ở xa nhau trong thời gian dài, khung dọc không chứa đủ cả hai.
+            <div style={{ marginTop: 6 }}>
+              <button className="btn" onClick={() => commit('Chuyển sang Vừa khung + nền mờ', (c) => ({ ...c, crop: { ...c.crop, mode: 'fit-blur' } }))}>
+                Dùng "Vừa khung + nền mờ"
+              </button>
+            </div>
+          </div>
+        )}
+        {!multi && !isImageClip(c0) && (
+          <div className="field">
+            <span className="field-label">Keyframe thủ công</span>
+            <div className="row">
+              <span className="grow">{c0.crop.keyframes.length} keyframe</span>
+              <button
+                className="btn"
+                disabled={c0.crop.keyframes.length === 0}
+                onClick={() => st().commit('Xóa keyframe thủ công', (d) => setClipCrop(d, c0.id, { keyframes: [], mode: c0.crop.mode === 'manual' ? 'track' : c0.crop.mode }))}
+              >
+                Xóa hết
+              </button>
+            </div>
+            <span className="hint">Bật "Xem khung gốc" rồi kéo hộp cắt để đặt khung theo thời gian (tạo keyframe tại kim phát).</span>
+          </div>
+        )}
+      </PropSection>
+
+      {!anyImage && (
+        <PropSection title="Tốc độ" testId="sec-speed">
+          <SpeedControl
+            value={c0.speed}
+            mixed={!same(clips.map((c) => c.speed))}
+            note="Đổi tốc độ cả hình và âm thanh gốc của đoạn, giữ nguyên cao độ giọng."
+            onCommit={(v, lv) => (lv ? st().liveUpdate((d) => updateClips(d, ids, { speed: clampSpeed(v) })) : st().commit(label('Đổi tốc độ'), (d) => updateClips(d, ids, { speed: clampSpeed(v) })))}
+          />
+        </PropSection>
       )}
+
+      <PropSection title="Điều chỉnh màu" testId="sec-adjust" onReset={() => commit('Đặt lại màu', (c) => ({ ...c, adjust: undefined }))}>
+        {ADJ.map((a) => (
+          <div className="field" key={a.key}>
+            <span className="field-label row">
+              {a.icon} {a.label}: {Math.round((adj[a.key] - 1) * 100) > 0 ? '+' : ''}
+              {Math.round((adj[a.key] - 1) * 100)}
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={2}
+              step={0.01}
+              value={adj[a.key]}
+              data-testid={`adj-${a.key}`}
+              onPointerDown={() => st().beginGesture()}
+              onPointerUp={() => st().endGesture(label(`Đổi ${a.label.toLowerCase()}`))}
+              onBlur={() => st().endGesture(label(`Đổi ${a.label.toLowerCase()}`))}
+              onChange={(e) => live((c) => ({ ...c, adjust: cleanAdjust({ ...(c.adjust ?? NO_ADJ), [a.key]: Number(e.target.value) }) }))}
+            />
+          </div>
+        ))}
+      </PropSection>
+
+      <PropSection title="Thông tin" testId="sec-info">
+        {!multi && !isImageClip(c0) && (
+          <>
+            <div className="row">
+              <TimeField label="Điểm vào" value={c0.sourceStart} fps={fps} onCommit={(v) => st().commit('Sửa điểm vào', (d) => trimClip(d, c0.id, 'start', v))} />
+              <TimeField label="Điểm ra" value={c0.sourceEnd} fps={fps} onCommit={(v) => st().commit('Sửa điểm ra', (d) => trimClip(d, c0.id, 'end', v))} />
+            </div>
+            <div className="field">
+              <span className="field-label">Thời lượng trên timeline</span>
+              <span>{clipDuration(c0).toFixed(2).replace('.', ',')} giây · bắt đầu ở {c0.start.toFixed(2).replace('.', ',')} giây</span>
+            </div>
+          </>
+        )}
+        {!multi && isImageClip(c0) && (
+          <div className="row">
+            <TimeField label="Thời lượng" value={clipDuration(c0)} fps={fps} testId="image-clip-duration" onCommit={(v) => st().commit('Đổi thời lượng ảnh', (d) => trimClip(d, c0.id, 'end', Math.max(0.2, v)))} />
+          </div>
+        )}
+        {!multi && c0.reason && (
+          <div className="field">
+            <span className="field-label row">
+              <Info size={13} /> Lý do chọn đoạn
+            </span>
+            <div className="hint" style={{ color: 'var(--text-2)', userSelect: 'text' }} data-testid="clip-reason">
+              {c0.reason}
+            </div>
+          </div>
+        )}
+      </PropSection>
       {!implicit && (
         <button className="btn" onClick={deleteSelected}>
           <Trash size={14} /> Xóa {multi ? `${clips.length} đoạn` : 'đoạn'}
@@ -315,12 +463,17 @@ function VideoEditor({ ids, implicit }: { ids: string[]; implicit?: boolean }) {
   );
 }
 
+function cleanAdjust(a: ClipAdjust): ClipAdjust | undefined {
+  return Math.abs(a.brightness - 1) < 0.005 && Math.abs(a.contrast - 1) < 0.005 && Math.abs(a.saturation - 1) < 0.005 ? undefined : a;
+}
+
 // ---------------- original audio segments ----------------
 
-function AudioSegEditor({ ids }: { ids: string[] }) {
+function AudioSegEditor({ ids: idsIn }: { ids: string[] }) {
   const st = useEditor.getState;
   const allClips = useEditor((s) => mainClips(s.doc));
-  const clips = allClips.filter((c) => ids.includes(c.id));
+  const clips = allClips.filter((c) => idsIn.includes(c.id) && !isImageClip(c));
+  const ids = clips.map((c) => c.id);
   const muted = useEditor((s) => !!s.doc.tracks.find((t) => t.kind === 'audio')?.muted);
   if (!clips.length) return <div className="hint">Không còn đoạn nào được chọn.</div>;
   const c0 = clips[0];
@@ -358,6 +511,25 @@ function AudioSegEditor({ ids }: { ids: string[] }) {
         note="Âm thanh gốc gắn với hình: đổi tốc độ áp cho cả đoạn (hình + tiếng) để không lệch tiếng. Âm thanh tải lên ở làn Âm thanh thêm có tốc độ riêng."
         onCommit={(v, live) => (live ? st().liveUpdate((d) => updateClips(d, ids, { speed: clampSpeed(v) })) : st().commit(label('Đổi tốc độ'), (d) => updateClips(d, ids, { speed: clampSpeed(v) })))}
       />
+      <div className="field" data-testid="audio-offset-box">
+        <span className="field-label row">
+          <Link2 size={13} /> Vị trí âm thanh so với hình
+        </span>
+        <div className="row">
+          <span className="grow small">
+            {clips.some((c) => c.audioOffset)
+              ? same(clips.map((c) => c.audioOffset ?? 0))
+                ? `Lệch ${(c0.audioOffset ?? 0) > 0 ? '+' : ''}${(c0.audioOffset ?? 0).toFixed(2).replace('.', ',')} giây`
+                : 'Lệch khác nhau'
+              : 'Đi liền với hình'}
+          </span>
+          {!multi && <NumBox value={Math.round((c0.audioOffset ?? 0) * 100) / 100} min={-600} max={600} suffix="giây" width={56} testId="audio-offset" onCommit={(v) => st().commit('Đặt độ lệch âm thanh', (d) => updateClips(d, ids, { audioOffset: v || undefined }))} />}
+        </div>
+        <button className="btn small" disabled={!clips.some((c) => c.audioOffset)} onClick={() => st().commit(label('Gắn lại âm thanh với hình'), (d) => updateClips(d, ids, { audioOffset: undefined }))} data-testid="audio-reattach">
+          Gắn lại với hình
+        </button>
+        <span className="hint">Kéo đoạn trên làn Âm thanh gốc sang trái/phải để tách tiếng khỏi hình (chỗ cũ thành khoảng lặng). Phụ đề đi theo tiếng.</span>
+      </div>
       <button className="btn ghost small" onClick={() => select('video', ids)}>
         Chọn các đoạn hình tương ứng
       </button>
@@ -536,7 +708,6 @@ function SubtitleEditor({ sel }: { sel: Selection }) {
       <button className="btn" onClick={deleteSelected}>
         <Trash size={14} /> Xóa {multi ? `${list.length} dòng` : 'dòng này'}
       </button>
-      <SubtitleTools />
     </div>
   );
 }

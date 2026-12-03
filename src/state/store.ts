@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { createHistory, pushEntry, redo as hRedo, undo as hUndo, type History } from '../core/history';
 import { newProject } from '../core/project';
 import { syncSubtitles, syncSubtitlesInGesture } from '../core/subtitleSync';
+import { expandGroups, groupMembers, itemGroup, LANE_KINDS, type SelMap } from '../core/groups';
 import type { AnalysisCache, ProjectDoc, Transcript } from '../core/types';
 import type { SourceRef } from '../media/source';
 
@@ -29,10 +30,13 @@ export type SourceStatus = 'none' | 'loading' | 'ready' | 'missing' | 'error';
 export type SelKind = 'video' | 'audio' | 'music' | 'image' | 'subtitle';
 
 export interface Selection {
+  /** Lane shown in the properties panel. */
   kind: SelKind;
   ids: string[];
   /** Last clicked item (Shift+click range start). */
   anchor?: string;
+  /** Items also selected on other lanes (Ctrl+click on another lane, groups). */
+  more?: SelMap;
 }
 
 export interface EditorState {
@@ -201,8 +205,48 @@ export function setDialog(name: keyof EditorState['dialogs'], open: boolean): vo
 
 // ---- selection helpers ----
 
-export function select(kind: SelKind, ids: string[], anchor?: string): void {
-  useEditor.setState({ selection: ids.length ? { kind, ids: Array.from(new Set(ids)), anchor: anchor ?? ids[ids.length - 1] } : null });
+export function select(kind: SelKind, ids: string[], anchor?: string, more?: SelMap): void {
+  const m = more && Object.keys(more).some((k) => (more as Record<string, string[]>)[k]?.length) ? more : undefined;
+  useEditor.setState({ selection: ids.length ? { kind, ids: Array.from(new Set(ids)), anchor: anchor ?? ids[ids.length - 1], more: m } : null });
+}
+
+/** Plain click without drag: the item alone, or its whole group. */
+export function selectItem(kind: SelKind, id: string): void {
+  const doc = useEditor.getState().doc;
+  const g = itemGroup(doc, kind, id);
+  if (!g) {
+    select(kind, [id], id);
+    return;
+  }
+  const gm = groupMembers(doc, g);
+  if (kind === 'audio') {
+    gm.audio = gm.video;
+    delete gm.video;
+  }
+  selectMap(gm, kind);
+}
+
+/** Every selected item by lane (primary lane + other lanes). */
+export function selectionMap(sel: Selection | null | undefined): SelMap {
+  if (!sel) return {};
+  const out: SelMap = {};
+  for (const k of LANE_KINDS) {
+    const ids = [...(k === sel.kind ? sel.ids : []), ...(sel.more?.[k] ?? [])];
+    if (ids.length) out[k] = Array.from(new Set(ids));
+  }
+  return out;
+}
+
+/** Select a whole map (primary lane = the one given, else the first non-empty). */
+export function selectMap(m: SelMap, primary?: SelKind): void {
+  const kind = primary && m[primary]?.length ? primary : LANE_KINDS.find((k) => m[k]?.length);
+  if (!kind) {
+    useEditor.setState({ selection: null });
+    return;
+  }
+  const more: SelMap = {};
+  for (const k of LANE_KINDS) if (k !== kind && m[k]?.length) more[k] = m[k];
+  select(kind, m[kind]!, undefined, more);
 }
 
 export function clearSelection(): void {
@@ -210,8 +254,7 @@ export function clearSelection(): void {
 }
 
 export function selectedIds(kind: SelKind): string[] {
-  const sel = useEditor.getState().selection;
-  return sel && sel.kind === kind ? sel.ids : [];
+  return selectionMap(useEditor.getState().selection)[kind] ?? [];
 }
 
 /**
@@ -221,6 +264,14 @@ export function selectedIds(kind: SelKind): string[] {
 export function clickSelect(kind: SelKind, id: string, order: string[], mods: { ctrl: boolean; shift: boolean }): void {
   const sel = useEditor.getState().selection;
   const same = sel && sel.kind === kind ? sel : null;
+  // Ctrl+click on another lane: add to (or remove from) a multi-lane selection
+  if (mods.ctrl && !mods.shift && sel && sel.kind !== kind) {
+    const more = { ...(sel.more ?? {}) };
+    const cur = more[kind] ?? [];
+    more[kind] = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    select(sel.kind, sel.ids, sel.anchor, expandGroups(useEditor.getState().doc, more));
+    return;
+  }
   if (mods.shift && same?.anchor && order.includes(same.anchor)) {
     const a = order.indexOf(same.anchor);
     const b = order.indexOf(id);
@@ -233,7 +284,20 @@ export function clickSelect(kind: SelKind, id: string, order: string[], mods: { 
     select(kind, ids, id);
     return;
   }
-  if (same && same.ids.includes(id) && same.ids.length > 1) return; // keep group for dragging
+  const all = selectionMap(sel);
+  if ((all[kind] ?? []).includes(id) && LANE_KINDS.reduce((n, k) => n + (all[k]?.length ?? 0), 0) > 1) return; // keep group for dragging
+  // a grouped item selects its whole group
+  const doc = useEditor.getState().doc;
+  const g = itemGroup(doc, kind, id);
+  if (g) {
+    const gm = groupMembers(doc, g);
+    if (kind === 'audio') {
+      gm.audio = gm.video;
+      delete gm.video;
+    }
+    selectMap(gm, kind);
+    return;
+  }
   select(kind, [id], id);
 }
 

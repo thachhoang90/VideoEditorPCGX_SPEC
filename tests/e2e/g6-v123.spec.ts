@@ -118,6 +118,7 @@ test.describe('1.2.3', () => {
   test('tốc độ 2× + thay âm thanh nền + logo + phụ đề gắn vào hình, xuất 1080×1920', async ({ page }) => {
     await page.goto('/?norestore');
     await loadFixture(page);
+    await page.getByTestId('magnet').click(); // keep [10, 18] at the start of the timeline
     // keep [10, 18] at 2× → 4 s
     await splitAt(page, [10, 18]);
     await page.evaluate(() => {
@@ -150,6 +151,7 @@ test.describe('1.2.3', () => {
     mkdirSync(OUT_DIR, { recursive: true });
     const srtPath = resolve(OUT_DIR, 'in.srt');
     writeFileSync(srtPath, '1\n00:00:00,500 --> 00:00:03,500\nXin chào các bạn\n\n2\n00:00:03,500 --> 00:00:04,000\nHẹn gặp lại\n');
+    await page.getByTestId('prop-tab-subtitle').click(); // 2.3.6: subtitle tools live in the Phụ đề tab
     await page.setInputFiles('[data-testid=srt-input] >> nth=0', srtPath);
     await expect(page.getByTestId('subtitle-item')).toHaveCount(2);
     const out = await exportNow(page, 'v123_speed_music_logo_subs.mp4');

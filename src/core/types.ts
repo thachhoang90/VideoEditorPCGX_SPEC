@@ -1,7 +1,7 @@
 // Core data model. Everything here is plain JSON-serialisable data.
 // See docs/timeline-schema.md for the on-disk (.timeline.json) description.
 
-export const PROJECT_SCHEMA_VERSION = 2;
+export const PROJECT_SCHEMA_VERSION = 3;
 
 export type AspectPresetId = '9:16' | '3:4' | 'free' | (string & {});
 
@@ -51,14 +51,29 @@ export interface ClipCrop {
 
 export type ClipOrigin = 'user' | 'ai' | 'auto';
 
+/** Colour adjustments of a main-track clip (1 = unchanged). */
+export interface ClipAdjust {
+  brightness: number;
+  contrast: number;
+  saturation: number;
+}
+
 export interface Clip {
   id: string;
+  /**
+   * "video" (default): a range of the source video. "image": a still picture
+   * from the media library placed on the main track (2.3.6); its "source"
+   * range is just 0..duration.
+   */
+  kind?: 'video' | 'image';
+  /** Image clips: the media library asset. */
+  assetId?: string;
   /** Source in/out points in seconds. */
   sourceStart: number;
   sourceEnd: number;
   /**
-   * Timeline position in seconds. For the magnetic main video track this is
-   * derived (sum of previous clip durations) and kept in sync by normalise().
+   * Timeline position in seconds. With "Hút dính" (magnetic track) on, clips
+   * are packed back to back; off (default since 2.3.6), gaps are allowed.
    */
   start: number;
   /** Linear gain 0..2 (0–200 %). */
@@ -69,6 +84,13 @@ export interface Clip {
   origin: ClipOrigin;
   /** Why the AI / algorithm picked this clip (shown on hover). */
   reason?: string;
+  /** Original audio dragged away from its picture on the audio lane (s). 0 / undefined = under the clip. */
+  audioOffset?: number;
+  /** Mirror the picture horizontally. */
+  flipH?: boolean;
+  adjust?: ClipAdjust;
+  /** Items with the same group id are selected, moved and deleted together (Ctrl+G). */
+  groupId?: string;
 }
 
 interface TrackBase {
@@ -106,6 +128,7 @@ export interface AudioClip {
   /** Fade lengths (s). */
   fadeIn: number;
   fadeOut: number;
+  groupId?: string;
 }
 
 export interface MusicTrack extends TrackBase {
@@ -131,6 +154,7 @@ export interface ImageClip {
    * drawn on top. Two images of the same row never overlap in time.
    */
   row: number;
+  groupId?: string;
 }
 
 export interface ImageTrack extends TrackBase {
@@ -144,6 +168,7 @@ export interface SubtitleCue {
   start: number;
   end: number;
   text: string;
+  groupId?: string;
 }
 
 export interface SubtitleStyle {
@@ -315,6 +340,17 @@ export interface ShortSettings {
   noSpeech: boolean;
   allowReorder: boolean;
   deepAnalysis: boolean;
+  /** "Tối ưu video có thoại" options (2.3.6); missing fields use the defaults. */
+  cleanup?: Partial<{ silence: boolean; fillers: boolean; repeats: boolean; retakes: boolean; maxPause: number; pad: number }>;
+}
+
+/** Result of "Tối ưu video có thoại" (shown under the button, saved with the project). */
+export interface CleanupLog {
+  at: string;
+  /** Where the transcript / suggestions came from. */
+  source: string;
+  removed: number;
+  cuts: Array<{ start: number; end: number; reason: 'silence' | 'filler' | 'repeat' | 'retake' | 'stumble'; text?: string; by?: 'local' | 'gemini' }>;
 }
 
 export interface ProjectDoc {
@@ -329,6 +365,7 @@ export interface ProjectDoc {
   manualShort: ManualShortParams;
   aiOptions: AiOption[];
   activeAiOptionId?: string;
+  cleanupLog?: CleanupLog;
 }
 
 /** Full project file content (doc + caches). */

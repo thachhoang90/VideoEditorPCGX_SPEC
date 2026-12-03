@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { KeyRound, PlugZap } from 'lucide-react';
 import { Modal } from './Modal';
+import { APP_NAME, authorLine } from '../config/app';
 import { setDialog, toast } from '../state/store';
 import { DEFAULT_SETTINGS, maskSecrets, useSettings, type KeyName } from '../storage/settings';
 import { testElevenLabsKey } from '../ai/elevenlabs';
@@ -173,6 +174,9 @@ export function SettingsDialog() {
         >
           Hỏi lại xác nhận gửi dữ liệu
         </button>
+      </div>
+      <div className="author-line" data-testid="settings-author">
+        {APP_NAME} · {authorLine()}
       </div>
     </Modal>
   );

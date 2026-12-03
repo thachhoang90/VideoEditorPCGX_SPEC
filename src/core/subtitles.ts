@@ -1,7 +1,6 @@
 // Subtitles: SRT parse/serialize, words → cues segmentation, line wrapping,
 // and mapping a source-time transcript onto the edited timeline.
 import type { Clip, SubtitleCue, TranscriptWord } from './types';
-import { clipDuration } from './timeline';
 
 export interface CueInput {
   start: number;
@@ -146,8 +145,10 @@ export function wrapLines(text: string, maxChars: number, maxLines = 2): string 
  */
 export function mapWordsToTimeline(words: TranscriptWord[], clips: Clip[]): TranscriptWord[] {
   const out: TranscriptWord[] = [];
-  let acc = 0;
   for (const c of clips) {
+    if (c.kind === 'image') continue;
+    // the words are heard where the clip's audio is (it may be dragged away from the picture)
+    const acc = c.start + (c.audioOffset ?? 0);
     const sp = c.speed || 1;
     for (const w of words) {
       const mid = (w.start + w.end) / 2;
@@ -156,9 +157,8 @@ export function mapWordsToTimeline(words: TranscriptWord[], clips: Clip[]): Tran
       const e = Math.min(w.end, c.sourceEnd);
       out.push({ ...w, start: r3(acc + (s - c.sourceStart) / sp), end: r3(acc + (e - c.sourceStart) / sp) });
     }
-    acc += clipDuration(c);
   }
-  return out;
+  return out.sort((x, y) => x.start - y.start);
 }
 
 function r3(v: number): number {

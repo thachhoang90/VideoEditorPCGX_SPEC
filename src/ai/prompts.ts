@@ -143,3 +143,84 @@ export function transcribePrompt(language: string): string {
     'Không bỏ sót, không tóm tắt. Chỉ trả về JSON đúng schema.',
   ].join('\n');
 }
+
+// ---------------- 2.3.6: Tối ưu video có thoại ----------------
+
+export const CLEANUP_SCHEMA = {
+  type: 'object',
+  properties: {
+    cuts: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          start: { type: 'number', description: 'Giây bắt đầu đoạn cần bỏ (theo mốc trong bản chép lời)' },
+          end: { type: 'number', description: 'Giây kết thúc đoạn cần bỏ' },
+          reason: { type: 'string', enum: ['retake', 'stumble', 'filler', 'repeat'], description: 'retake = câu/ý nói lại (bỏ lần trước, giữ lần sau cùng); stumble = nói vấp, nói hỏng giữa chừng; filler = à, ừ, ừm, ờ...; repeat = lặp từ' },
+          text: { type: 'string', description: 'Phần lời bị bỏ' },
+        },
+        required: ['start', 'end', 'reason'],
+      },
+    },
+  },
+  required: ['cuts'],
+} as const;
+
+export const SYSTEM_CLEANUP = `Bạn là biên tập viên dựng video nói chuyện (vlog, bài giảng, review) chuyên làm sạch lời.
+Nhiệm vụ: đọc bản chép lời có mốc thời gian và chỉ ra các đoạn cần CẮT BỎ để video gọn, liền mạch:
+- retake: người nói nói lại cùng một câu/ý (thu lại vì nói chưa tốt). Bỏ các lần trước, GIỮ lần nói sau cùng vì thường chuẩn nhất.
+- stumble: nói vấp, nói hỏng nửa chừng rồi sửa lại, câu bỏ dở.
+- filler: tiếng đệm vô nghĩa (à, ừ, ừm, ờ, ơ, kiểu như...) khi đứng riêng.
+- repeat: lặp từ liền nhau ("tôi tôi", "cái này cái này") — bỏ lần đầu.
+Quy tắc: không cắt nội dung có ý nghĩa; không cắt giữa một từ; start/end lấy đúng mốc đầu/cuối từ trong dữ liệu; không liệt kê khoảng lặng (app tự xử lý); nếu không có gì cần cắt thì trả mảng rỗng. Chỉ trả về JSON đúng schema.`;
+
+export function cleanupPrompt(lines: string): string {
+  return ['Bản chép lời theo cụm từ, mỗi dòng: [bắt đầu-kết thúc] nội dung (mốc tính bằng giây từ đầu video).', '', lines].join('\n');
+}
+
+// ---------------- 2.3.6: AI học phong cách ----------------
+
+export const STYLE_SCHEMA = {
+  type: 'object',
+  properties: {
+    subtitles: {
+      type: 'object',
+      properties: {
+        found: { type: 'boolean', description: 'Video có phụ đề / chữ chạy theo lời nói không' },
+        position: { type: 'string', enum: ['trên', 'giữa', 'dưới'] },
+        posY: { type: 'number', description: 'Tâm khối chữ theo chiều dọc, 0 = mép trên, 1 = mép dưới' },
+        sizePct: { type: 'number', description: 'Chiều cao chữ (một dòng) / chiều cao khung, ví dụ 0.05' },
+        color: { type: 'string', description: 'Màu chữ chính dạng #RRGGBB' },
+        outline: { type: 'boolean' },
+        outlineColor: { type: 'string', description: '#RRGGBB' },
+        box: { type: 'boolean', description: 'Có nền/khung màu sau chữ' },
+        wordsPerLine: { type: 'number', description: 'Số chữ (từ) trung bình mỗi dòng' },
+        linesPerCue: { type: 'number', description: 'Số dòng mỗi lần hiện' },
+        uppercase: { type: 'boolean' },
+        emphasis: { type: 'string', description: 'Cách nhấn từ khóa, ví dụ "đổi màu vàng", "phóng to", "không nhấn"' },
+        emphasisColor: { type: 'string', description: '#RRGGBB nếu có' },
+        fontStyle: { type: 'string', description: 'Kiểu chữ: đậm/mảnh, có chân/không chân, bo tròn…' },
+        animation: { type: 'string', description: 'Hiệu ứng xuất hiện nếu đoán được (bật lên, karaoke, gõ chữ…)' },
+      },
+      required: ['found'],
+    },
+    hook: { type: 'string', description: 'Vài giây đầu làm gì để giữ người xem (mô tả cách làm, không chép lời)' },
+    broll: { type: 'string', description: 'Kiểu cảnh xen (B-roll) nếu có: ảnh minh họa, cận cảnh, chữ to…' },
+    overall: { type: 'string', description: 'Một câu tóm tắt phong cách dựng' },
+    tips: { type: 'array', items: { type: 'string' }, description: '3-5 gợi ý ngắn để dựng video mới theo phong cách này' },
+  },
+  required: ['subtitles', 'hook', 'overall', 'tips'],
+} as const;
+
+export const SYSTEM_STYLE = `Bạn là biên tập viên video ngắn. Nhiệm vụ: nhìn các khung hình của một video mẫu (kèm số liệu đo sẵn) và mô tả PHONG CÁCH DỰNG để người dùng áp dụng cho video của họ.
+Chỉ mô tả cách làm (vị trí, cỡ, màu, nhịp, kiểu hiệu ứng). TUYỆT ĐỐI không chép lại nguyên văn chữ, lời thoại, tên riêng hay nội dung của video mẫu.
+Mốc posY, sizePct là tỉ lệ theo khung hình (0-1). Màu dạng #RRGGBB. Viết tiếng Việt, ngắn gọn. Chỉ trả về JSON đúng schema.`;
+
+export function stylePrompt(o: { frames: Array<{ t: number }>; seconds: number; numbers: string }): string {
+  return [
+    `Video mẫu dài ${o.seconds.toFixed(0)} giây (đã xem). Số liệu đo được:`,
+    o.numbers,
+    '',
+    `Các khung hình đính kèm lần lượt tại giây: ${o.frames.map((f) => f.t.toFixed(1)).join(', ')} (3 khung đầu thuộc phần hook).`,
+  ].join('\n');
+}

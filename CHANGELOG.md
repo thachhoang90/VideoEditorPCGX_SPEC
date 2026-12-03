@@ -86,3 +86,23 @@
 - Schema dự án vẫn là version 2; ảnh có thêm trường `row` (không có thì app tự xếp lớp).
 
 **Kiểm thử**: 98 unit test (thêm `subtitleSync.test.ts`, `imageRows.test.ts`), E2E thêm `g7-v225.spec.ts` (5 bài); các bài cũ chuyển sang bấm nút "Chạy phân tích video".
+
+## 2.3.6 — Tab thuộc tính, nhóm, làn video tự do, tối ưu video có thoại, AI học phong cách
+
+**Thay đổi theo yêu cầu**
+- **Cột Thuộc tính chia tab như CapCut**: Video / Âm thanh / Ảnh / Phụ đề, tự chuyển theo mục đang chọn. Tab Video có nhóm *Cơ bản* (Tỷ lệ thu phóng 100–400 %, Vị trí X/Y bằng thanh trượt hoặc ô số, nút căn trái/giữa/phải/trên/dưới, **Lật ngang**), *Khung hình* (chế độ khung, keyframe), *Tốc độ*, **Điều chỉnh màu** (độ sáng, tương phản, độ bão hòa — áp cả khi xem trước và khi xuất), *Thông tin*; mỗi nhóm có nút đặt lại. Âm lượng chuyển sang tab Âm thanh.
+- **Nhóm (Ctrl+G) / Bỏ nhóm (Ctrl+Shift+G)** trên mọi làn (video, âm thanh, ảnh, phụ đề): Ctrl+click trên làn khác để chọn nhiều làn; bấm một mục là chọn cả nhóm; kéo, xóa cả nhóm. Nút Nhóm / Bỏ nhóm trên thanh timeline; mục trong nhóm có vạch cam.
+- **Làn video tự do**: nút **Hút dính** giờ là "nam châm" của làn video, **mặc định tắt** — kéo đoạn video tự do, để khoảng trống (xuất ra màn đen, ảnh/phụ đề/âm thanh thêm vẫn hiện); xóa không dồn đoạn; kéo đè lên đoạn khác thì đẩy đoạn đó sang phải. Bật Hút dính thì dồn liền các đoạn lại và hoạt động như trước (xóa/cắt tự lấp, kéo = đổi thứ tự). Thêm nút **Bắt điểm** (hút mép khi kéo, bật sẵn).
+- **Kéo tách âm thanh gốc**: kéo một đoạn trên làn Âm thanh gốc sang trái/phải để tách tiếng khỏi hình (chỗ cũ thành khoảng lặng). Tab Âm thanh có ô "Lệch (giây)" và nút **Gắn lại với hình**. Phụ đề đi theo tiếng.
+- **Ảnh trên làn video**: thả ảnh từ thư viện vào làn Video (hoặc nút phim ở dòng ảnh) để chèn ảnh giữa video như một đoạn riêng (mặc định 3 giây, "Vừa khung + nền mờ" hoặc "Lấp đầy khung"); kéo mép đổi thời lượng. Ảnh làm lớp phủ vẫn thả vào làn Ảnh như cũ.
+- **Tab "Chuyển Short"** ở cột trái (bên phải Video / Âm thanh / Ảnh) chứa toàn bộ khối Chuyển Short. Thêm nút **Tối ưu video có thoại bằng AI** ở trên nút Chuyển Short bằng AI: hỏi *Xác nhận tối ưu video* / *Hủy, quay lại*; chép lời bằng ElevenLabs (dùng lại bản chép lời đã có nếu có), Gemini đọc bản chép lời tìm đoạn nói lại / nói vấp, quy tắc cục bộ tìm khoảng lặng dài (> 0,6 giây, giữ 0,15 giây quanh lời), tiếng đệm (ừm, ờ, à…), lặp từ, câu nói lại (giữ lần sau cùng), rồi tự cắt. **Nhật ký tối ưu** ngay dưới nút ghi từng đoạn đã cắt (mốc thời gian, lý do, lời bị bỏ; bấm để nhảy tới). Dự án chưa có phụ đề thì tạo luôn phụ đề từ bản chép lời. Có tùy chọn bật/tắt từng loại và ngưỡng khoảng lặng; Hoàn tác được.
+- **AI học phong cách** (nút cạnh "Tạo phụ đề tự động AI"): dán link YouTube (bản Windows tải về thư mục tạm bằng công cụ yt-dlp — lần đầu hỏi tải yt-dlp từ GitHub chính thức) hoặc chọn file video trên máy (cả bản web). App đo độ dài mỗi cảnh, nhịp cắt, 3 giây hook đầu, zoom giật / zoom chậm / rung, B-roll, nhạc nền to nhỏ; nếu có key Gemini thì AI xem ~10 khung hình để đọc kiểu phụ đề (vị trí, cỡ, màu, viền, số chữ mỗi dòng, cách nhấn từ) và mô tả hook. Kết quả: bảng tóm tắt tiếng Việt + gợi ý áp dụng, **lưu thành `<tên>.style.json`**, nút "Áp dụng kiểu phụ đề vào dự án". Video tải về bị xóa ngay sau khi phân tích (và khi đóng app); chỉ lưu số liệu và mô tả, không lưu hình, chữ hay nhạc của video gốc.
+- **Nút "i" Hướng dẫn sử dụng** (thanh trên): 11 trang có mục lục, nút Trước/Tiếp, phím ←/→.
+- **Dòng tác giả** "V2.3.6 by ThachHoang" ở cuối hướng dẫn và cuối cửa sổ Cài đặt.
+
+**Khác**
+- Schema dự án lên version 3 (đoạn ảnh trên làn video, khoảng trống, `audioOffset`, `flipH`, `adjust`, `groupId`, nhật ký tối ưu). Dự án cũ mở được (mở với Hút dính tắt; các đoạn vẫn liền nhau). Bản ≤ 2.2.5 sẽ báo cần cập nhật khi mở file 2.3.6.
+- Thanh trên gọn hơn trên màn hình hẹp (Hoàn tác/Làm lại chỉ còn biểu tượng dưới 1600 px) để nút Xuất video luôn hiện.
+- Xem trước phát liền qua khoảng trống và đoạn ảnh (chạy theo đồng hồ khi không có video).
+
+**Kiểm thử**: 115 unit test (thêm làn tự do, chèn ảnh, âm thanh lệch + phụ đề, tối ưu lời thoại, đo phong cách), E2E thêm `g8-v236.spec.ts` (7 bài, có kiểm tra file xuất bằng ffprobe/ffmpeg), smoke test Electron thêm luồng AI học phong cách với yt-dlp giả lập.

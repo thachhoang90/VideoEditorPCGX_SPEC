@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 // Export worker: decodes the source with Mediabunny, paints each output frame
-// (crop / fit+blur, speed-aware) plus image overlays and subtitles on an
+// (crop / fit+blur, speed-aware, mirror + colour adjust; black in gaps, still
+// pictures for image clips) plus image overlays and subtitles on an
 // OffscreenCanvas, renders the audio mix (original audio + added audio) and
 // encodes H.264 + AAC into MP4. Bytes are streamed to the main thread.
 import {
@@ -114,7 +115,8 @@ async function run(job: ExportJob): Promise<void> {
   await output.start();
 
   const fps = job.fps;
-  const total = job.clips.reduce((s, c) => s + clipDuration(c), 0);
+  // end of the last clip: gaps count as black frames
+  const total = job.clips.reduce((m, c) => Math.max(m, c.start + clipDuration(c)), 0);
   const totalFrames = Math.max(1, Math.round(total * fps));
 
   // ---- audio mix, pumped a little ahead of the video (keeps muxing memory low) ----
@@ -148,10 +150,9 @@ async function run(job: ExportJob): Promise<void> {
   };
 
   const vSink = new VideoSampleSink(vTrack);
-  // bottom row first: images on a higher row are drawn on top
   const images = job.images.slice().sort((a, b) => (a.clip.row ?? 0) - (b.clip.row ?? 0) || a.clip.start - b.clip.start);
+  const mainImages = new Map(job.mainImages.map((m) => [m.assetId, m.bitmap]));
   let frameIndex = 0;
-  let outStart = 0;
   let lastProgress = 0;
 
   const drawOverlays = (t: number) => {
@@ -163,54 +164,86 @@ async function run(job: ExportJob): Promise<void> {
       if (cue) drawSubtitle(ctx, cue.text, job.subtitles.style, job.outW, job.outH);
     }
   };
+  const black = () => {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, job.outW, job.outH);
+  };
+  /** Overlays + audio pump + encode for output frame k (the picture is already painted). */
+  const emit = async (k: number) => {
+    drawOverlays(k / fps);
+    await pumpAudio(k / fps + 1);
+    await videoSource.add(k / fps, 1 / fps);
+    frameIndex++;
+    const p = frameIndex / totalFrames;
+    if (p - lastProgress > 0.005) {
+      lastProgress = p;
+      post({ type: 'progress', value: p * 0.98, detail: `Khung ${frameIndex}/${totalFrames}` });
+    }
+  };
 
+  // Clips are sorted by start and never overlap; gaps between them are black
+  // (overlays and subtitles still show), image clips show their picture.
+  let k = 0;
   for (let ci = 0; ci < job.clips.length; ci++) {
     const clip = job.clips[ci];
     const dur = clipDuration(clip);
     const sp = clip.speed || 1;
-    const outEnd = outStart + dur;
-    const firstFrame = Math.round(outStart * fps);
-    const endFrame = ci === job.clips.length - 1 ? totalFrames : Math.round(outEnd * fps);
+    const firstFrame = Math.min(totalFrames, Math.max(k, Math.round(clip.start * fps)));
+    const endFrame = ci === job.clips.length - 1 ? totalFrames : Math.min(totalFrames, Math.round((clip.start + dur) * fps));
+    for (; k < firstFrame; k++) {
+      black();
+      await emit(k);
+    }
+    if (endFrame <= k) continue;
+    const fx = { flipH: clip.flipH, adjust: clip.adjust };
+    if (clip.kind === 'image') {
+      const bmp = clip.assetId ? mainImages.get(clip.assetId) : undefined;
+      const layout = bmp ? frameLayout(bmp.width, bmp.height, job.aspect, clip, 0, [], job.outW, job.outH) : null;
+      const draw: DrawFn = (c, sx, sy, sw, sh, dx, dy, dw, dh) => c.drawImage(bmp!, sx, sy, sw, sh, dx, dy, dw, dh);
+      for (; k < endFrame; k++) {
+        if (bmp && layout) paintFrame(ctx, draw, layout, job.outW, job.outH, bmp.width, bmp.height, fx);
+        else black();
+        await emit(k);
+      }
+      continue;
+    }
+    const first = k;
     const times: number[] = [];
-    for (let k = firstFrame; k < endFrame; k++) {
-      const ts = clip.sourceStart + (k / fps - outStart) * sp;
+    for (let j = first; j < endFrame; j++) {
+      const ts = clip.sourceStart + (j / fps - clip.start) * sp;
       times.push(Math.min(Math.max(ts, clip.sourceStart), clip.sourceEnd - 1e-4));
     }
-    let k = firstFrame;
     let lastSample: VideoSample | null = null;
     for await (const sample of vSink.samplesAtTimestamps(times)) {
-      const st = times[k - firstFrame];
+      if (k >= endFrame) {
+        sample?.close();
+        continue;
+      }
+      const st = times[k - first];
       const use = sample ?? lastSample;
       if (use) {
         const draw: DrawFn = (c, sx, sy, sw, sh, dx, dy, dw, dh) => use.draw(c, sx, sy, sw, sh, dx, dy, dw, dh);
         const layout = frameLayout(job.srcW, job.srcH, job.aspect, clip, st, job.autoKeyframes, job.outW, job.outH);
-        paintFrame(ctx, draw, layout, job.outW, job.outH, job.srcW, job.srcH);
+        paintFrame(ctx, draw, layout, job.outW, job.outH, job.srcW, job.srcH, fx);
       } else {
-        ctx.fillStyle = '#000';
-        ctx.fillRect(0, 0, job.outW, job.outH);
+        black();
       }
-      drawOverlays(k / fps);
-      await pumpAudio(k / fps + 1);
-      await videoSource.add(k / fps, 1 / fps);
+      await emit(k);
       if (sample && sample !== lastSample) {
         lastSample?.close();
         lastSample = sample;
       }
       k++;
-      frameIndex++;
-      const p = frameIndex / totalFrames;
-      if (p - lastProgress > 0.005) {
-        lastProgress = p;
-        post({ type: 'progress', value: p * 0.98, detail: `Khung ${frameIndex}/${totalFrames}` });
-      }
     }
     lastSample?.close();
-    while (k < endFrame) {
+    for (; k < endFrame; k++) {
       await videoSource.add(k / fps, 1 / fps);
-      k++;
       frameIndex++;
     }
-    outStart = outEnd;
+  }
+  for (; k < totalFrames; k++) {
+    black();
+    await emit(k);
   }
   await pumpAudio(Infinity);
   videoSource.close();
@@ -219,5 +252,6 @@ async function run(job: ExportJob): Promise<void> {
   await output.finalize();
   input.dispose();
   for (const im of job.images) im.bitmap.close();
+  for (const m of job.mainImages) m.bitmap.close();
   post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder });
 }

@@ -1,9 +1,10 @@
 // Media library tab (audio or images): import, list, drag to the timeline.
 import { useRef, useState } from 'react';
-import { Upload, Plus, Trash, Play, Square, Replace, AlertTriangle } from 'lucide-react';
+import { Upload, Plus, Trash, Play, Square, Replace, AlertTriangle, Film } from 'lucide-react';
 import { useEditor } from '../state/store';
+import { usePlayback } from '../state/playback';
 import { useAssets, AUDIO_ACCEPT, IMAGE_ACCEPT } from '../media/assets';
-import { ASSET_DND_TYPE, addAssetAtPlayhead, importAssets, relinkAssetWithFile, removeAssetFromProject } from '../state/assetActions';
+import { ASSET_DND_TYPE, addAssetAtPlayhead, importAssets, insertImageOnMainTrack, relinkAssetWithFile, removeAssetFromProject } from '../state/assetActions';
 import { formatBytes, formatDuration } from '../core/format';
 import type { MediaAsset } from '../core/types';
 
@@ -69,7 +70,7 @@ export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
         <div style={{ fontWeight: 600, marginTop: 4 }}>{isAudio ? 'Tải âm thanh lên' : 'Tải ảnh lên'}</div>
         <div className="hint">{isAudio ? 'MP3, WAV, M4A/AAC, OGG/Opus, FLAC' : 'PNG, JPG, WebP, GIF, SVG (logo, hình minh họa)'}</div>
       </div>
-      {assets.length > 0 && <div className="hint" style={{ margin: '8px 0 4px' }}>Kéo xuống timeline{isAudio ? ' (thả vào làn Âm thanh gốc để thay thế, làn Âm thanh thêm để trộn chung)' : ''} hoặc bấm "Thêm".</div>}
+      {assets.length > 0 && <div className="hint" style={{ margin: '8px 0 4px' }}>Kéo xuống timeline{isAudio ? ' (thả vào làn Âm thanh gốc để thay thế, làn Âm thanh thêm để trộn chung)' : ' (thả vào làn Video để chèn giữa video, làn Ảnh để phủ lên hình)'} hoặc bấm "+".</div>}
       <div className={isAudio ? 'asset-list' : 'asset-grid'}>
         {assets.map((a) => {
           const rt = rts[a.id];
@@ -110,6 +111,16 @@ export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
                     {isAudio && (
                       <button className="btn ghost icon tiny" onClick={() => addAssetAtPlayhead(a.id, true)} title="Thay âm thanh gốc (tắt tiếng gốc, thêm âm thanh này)" data-testid="asset-replace">
                         <Replace size={13} />
+                      </button>
+                    )}
+                    {!isAudio && (
+                      <button
+                        className="btn ghost icon tiny"
+                        onClick={() => insertImageOnMainTrack(a, usePlayback.getState().time)}
+                        title="Chèn vào làn video tại kim phát (ảnh thành một đoạn giữa video)"
+                        data-testid="asset-insert-main"
+                      >
+                        <Film size={13} />
                       </button>
                     )}
                   </>

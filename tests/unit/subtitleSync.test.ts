@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { newProject } from '../../src/core/project';
-import { deleteClips, duplicateClips, mainClips, makeClip, moveClips, replaceWithSegments, splitAt, trimClip, updateClips, withMainClips } from '../../src/core/timeline';
+import { deleteClips, duplicateClips, mainClips, makeClip, makeImageMainClip, moveClips, replaceWithSegments, setMagnetic, shiftClips, splitAt, trimClip, updateClips, withMainClips, insertClipAt } from '../../src/core/timeline';
 import { addCue, items, setCues } from '../../src/core/tracks';
 import { syncSubtitles, syncSubtitlesInGesture } from '../../src/core/subtitleSync';
 import type { ProjectDoc } from '../../src/core/types';
 
 // Two clips: A = source 10–20 (timeline 0–10), B = source 50–60 (timeline 10–20).
-function base(): ProjectDoc {
-  let d = newProject('t');
+// "Hút dính" on (magnetic track): later clips close gaps.
+function base(magnetic = true): ProjectDoc {
+  let d = setMagnetic(newProject('t'), magnetic);
   d.source = { name: 'a.mp4', size: 1, duration: 100, hash1mb: 'x', width: 1920, height: 1080, fps: 30, videoCodec: 'avc', audioCodec: 'aac', hasAudio: true };
   d = withMainClips(d, [makeClip(10, 20, { id: 'A' }), makeClip(50, 60, { id: 'B' })]);
   return setCues(d, [
@@ -99,6 +100,52 @@ describe('subtitles follow the video', () => {
     expect(cues(otherVideo)).toEqual(cues(d));
     expect(edit(d, (x) => updateClips(x, ['A'], { volume: 0.5 }))).not.toBe(d);
     expect(items(edit(d, (x) => updateClips(x, ['A'], { volume: 0.5 })), 'subtitle')).toBe(items(d, 'subtitle'));
+  });
+
+  it('free track ("Hút dính" off): gaps stay, cues follow only their own clip', () => {
+    const d = base(false);
+    expect(cues(edit(d, (x) => deleteClips(x, ['A'])))).toEqual([['hai', 12, 15]]);
+    // trimming the head of A moves its left edge (A now 13–20 at timeline 3–10)
+    expect(cues(edit(d, (x) => trimClip(x, 'A', 'start', 13)))).toEqual([
+      ['một', 3, 4],
+      ['hai', 12, 15],
+    ]);
+    // dragging B 5 s later
+    expect(cues(edit(d, (x) => shiftClips(x, ['B'], 5)))).toEqual([
+      ['một', 2, 4],
+      ['hai', 17, 20],
+    ]);
+    // an image inserted before B pushes B (and its cue)
+    const img = makeImageMainClip('pic', 3, { id: 'I' });
+    const r = edit(d, (x) => insertClipAt(x, img, 10));
+    expect(mainClips(r).map((c) => [c.id, c.start])).toEqual([
+      ['A', 0],
+      ['I', 10],
+      ['B', 13],
+    ]);
+    expect(cues(r)).toEqual([
+      ['một', 2, 4],
+      ['hai', 15, 18],
+    ]);
+  });
+
+  it('follow the original audio when it is dragged away from the picture', () => {
+    const d = base(false);
+    const r = edit(d, (x) => updateClips(x, ['B'], { audioOffset: 1.5 }));
+    expect(cues(r)).toEqual([
+      ['một', 2, 4],
+      ['hai', 13.5, 16.5],
+    ]);
+  });
+
+  it('keep a cue over a gap (not tied to speech)', () => {
+    let d = base(false);
+    d = deleteClips(d, ['A']);
+    d = setCues(d, [{ id: 'g', start: 2, end: 4, text: 'Chương 2' }, ...items(base(false), 'subtitle').filter((c) => c.id === 'c2')]);
+    expect(cues(edit(d, (x) => shiftClips(x, ['B'], 3)))).toEqual([
+      ['Chương 2', 2, 4],
+      ['hai', 15, 18],
+    ]);
   });
 
   it('keep cues after the end of the video', () => {

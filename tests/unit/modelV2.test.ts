@@ -17,7 +17,7 @@ import {
   removeItems,
   updateItems,
 } from '../../src/core/tracks';
-import type { MediaAsset } from '../../src/core/types';
+import { PROJECT_SCHEMA_VERSION, type MediaAsset } from '../../src/core/types';
 
 function doc(segs: Array<[number, number, number?]>) {
   const d = newProject('t');
@@ -117,7 +117,7 @@ describe('schema v2', () => {
   it('migrates a v1 project (speed 1, new empty tracks)', () => {
     const v1 = { version: 1, name: 'cũ', tracks: [{ id: 'v1', kind: 'video', clips: [{ sourceStart: 0, sourceEnd: 5 }] }, { id: 'a1', kind: 'audio', clips: [] }] };
     const f = parseProject(JSON.stringify(v1));
-    expect(f.version).toBe(2);
+    expect(f.version).toBe(PROJECT_SCHEMA_VERSION);
     expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'image', 'subtitle']);
     expect(mainClips(docFromFile(f))[0].speed).toBe(1);
     expect(f.assets).toEqual([]);

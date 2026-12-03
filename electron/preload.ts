@@ -21,6 +21,15 @@ contextBridge.exposeInMainWorld('pcgx', {
   secretSet: (name: string, value: string) => invoke('secret:set', name, value),
   http: (req: unknown) => invoke('http:request', req),
   httpAbort: (id: string) => invoke('http:abort', id),
+  styleTool: () => invoke('style:tool'),
+  styleInstallTool: () => invoke('style:installTool'),
+  styleDownload: (url: string) => invoke('style:download', url),
+  styleCancel: () => invoke('style:cancel'),
+  styleCleanup: (dir: string) => invoke('style:cleanup', dir),
+  onStyleProgress: (cb: (p: { pct: number }) => void) => {
+    ipcRenderer.removeAllListeners('style:progress');
+    ipcRenderer.on('style:progress', (_e, p) => cb(p));
+  },
   onBeforeClose: (cb: () => Promise<void> | void) => {
     ipcRenderer.removeAllListeners('app:before-close');
     ipcRenderer.on('app:before-close', async () => {
