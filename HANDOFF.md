@@ -44,7 +44,7 @@ Smoke Electron (Linux, cần xvfb): `npm run build:electron && xvfb-run -a npm r
 
 ## 5. Trạng thái release
 
-- Commit 2.3.6 nằm trên nhánh `claude/dazzling-brown-3ywxr6` (nhánh mặc định của repo). Cloud không push được tag → **người dùng push tag `v2.3.6`** để có Release `.exe`.
+- Commit 2.3.6 (`194296f`) nằm trên nhánh `claude/dazzling-brown-3ywxr6` (nhánh mặc định của repo). **Đã phát hành**: người dùng push tag `v2.3.6`, Release có `VideoEditorPCGX-2.3.6-portable.exe` (2026-12-03). Người dùng đã tải về chạy thử và có danh sách cải tiến tiếp (sẽ gửi ở phiên mới).
 - Pages tự deploy khi nhánh mặc định được push (workflow kiểm tra `github.ref_name == default_branch`).
 
 ## 6. Quyết định đã chốt và lý do
@@ -67,7 +67,7 @@ Smoke Electron (Linux, cần xvfb): `npm run build:electron && xvfb-run -a npm r
 
 ## 8. Bước tiếp theo (ưu tiên giảm dần)
 
-1. Người dùng push tag `v2.3.6`; kiểm tra Release và Pages.
+1. **Việc đầu tiên của phiên mới:** nhận danh sách cải tiến 2.3.6 từ người dùng (đã chạy thử bản `.exe`), đọc mục 2 để biết mã nằm ở đâu, sửa và phát hành bản tiếp theo (người dùng chọn số phiên bản).
 2. Thử trên Windows: kéo đoạn tạo khoảng trống, ảnh giữa video, kéo tách âm thanh, Ctrl+G, tab thuộc tính, Tối ưu video có thoại với key thật, AI học phong cách với một link YouTube thật (lần đầu tải yt-dlp).
 3. Có thể làm tiếp: áp dụng cả công thức phong cách (nhịp cắt, zoom, nhạc) khi Chuyển Short; cắt mép âm thanh độc lập với hình; làn video thứ hai (chồng hình).
 
