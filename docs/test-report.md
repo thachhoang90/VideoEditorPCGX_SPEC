@@ -10,6 +10,7 @@ Môi trường như giai đoạn A: container Linux 4 vCPU Xeon 2,1 GHz, không 
 | Unit test | **208/208 đạt** (23 file; 27 bài mới trong `graphics.test.ts`) |
 | E2E (Playwright, Chromium) | **39/39 đạt** (5,0 phút, một lượt chạy toàn bộ trên mã cuối cùng; 4 bài mới trong `g11-v24b.spec.ts`) |
 | Smoke Electron đồ họa `tests/electron-smoke-gfx.cjs` (Linux, xvfb) | **12/12 đạt**, chạy sau E2E trên mã cuối cùng (chi tiết dưới) |
+| Workflow Windows `windows.yml` | **Đạt** ở lượt 47308012719 (commit `293d808`, 7,5 phút): typecheck, unit, build bộ cài 2.4.0 + bản lite, thử cài → chạy → cập nhật → gỡ. Bài thử cài là bài của giai đoạn A: **chưa xuất video có đồ họa trên Windows** |
 | Kiểm tra font `scripts/fonts-catalog.mjs` | **25/27 font đạt** đủ 201 ký tự tiếng Việt ở mọi kiểu chữ đóng gói; Bebas Neue và Caveat bị loại (`docs/font-check.md`) |
 
 ### Dựng lại 2 cảnh mẫu, so xem trước với file xuất
@@ -94,7 +95,7 @@ Các lượt khác trong phiên này cho 25,6–31,7 khung/giây khi có đồ h
 
 ### Người dùng cần thử trên Windows
 
-1. Cài bản Setup mới từ artifact `windows-builds` của lượt workflow sau commit này, rồi mở app. Dòng tác giả ghi "V2.4.0 by …".
+1. Cài bản Setup 2.4.0 từ artifact `windows-builds` của lượt workflow 47308012719 (hoặc lượt mới hơn trên nhánh), rồi mở app. Dòng tác giả ghi "V2.4.0 by …".
 2. Nạp video người nói, chọn khung 9:16. Ở cột trái, mở tab **Đồ họa** và bấm **Hộp vàng**, sau đó bấm **Serif nhấn** ở một thời điểm khác. Phát thử: chữ đủ dấu, hộp vàng quét, dòng serif hiện từ mờ sang nét.
 3. Bấm đúp mục đồ họa để sửa chữ. Bôi đen một từ rồi bấm nút hộp đánh dấu; đổi font trong ô chọn font (xem câu mẫu); thử đổi kiểu có sẵn: chữ đã gõ phải được giữ.
 4. **Xuất 1080p** trên màn hình 1080p (khung dọc 1080×1920 cao hơn màn hình). Mở file xuất và so với xem trước: vị trí, cỡ chữ, màu, hoạt ảnh. Ghi lại thời gian xuất và thời lượng video. Nếu lỗi, chụp thông báo lỗi.
