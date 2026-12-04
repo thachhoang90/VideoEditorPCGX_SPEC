@@ -1,0 +1,11 @@
+{
+  "id": "phong-to",
+  "name": "Phóng to theo từ nhấn",
+  "group": "Bố cục",
+  "description": "Punch-in: video chính phóng to nhanh khi nói tới từ được nhấn trong phụ đề rồi trở lại; hoặc phóng to suốt mục.",
+  "defaultDuration": 6,
+  "layout": "punch",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/phong-to",
+  "tags": ["phong to", "zoom", "punch in", "tu nhan", "bo cuc"]
+}

@@ -257,7 +257,7 @@ describe('project schema v5', () => {
     expect(list[0].tiltX).toBe(60);
     expect(list[0].keyframes[0].ease).toBeUndefined();
     expect(list[1].row).toBe(1); // overlapped row 0
-    expect(() => parseProject(JSON.stringify({ ...raw, version: 7 }))).toThrow(/phiên bản 7/);
+    expect(() => parseProject(JSON.stringify({ ...raw, version: PROJECT_SCHEMA_VERSION + 1 }))).toThrow(new RegExp(`phiên bản ${PROJECT_SCHEMA_VERSION + 1}`));
   });
 });
 

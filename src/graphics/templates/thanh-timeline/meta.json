@@ -1,0 +1,11 @@
+{
+  "id": "thanh-timeline",
+  "name": "Thanh timeline chạy",
+  "group": "Khung & hiệu ứng",
+  "description": "Khung giống trình dựng video với 3 làn đoạn màu và đầu phát chạy từ trái sang phải trong suốt thời gian của mục.",
+  "defaultDuration": 5,
+  "thumbAt": 2.5,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/thanh-timeline",
+  "tags": ["timeline", "dung video", "edit", "lan", "dau phat"]
+}

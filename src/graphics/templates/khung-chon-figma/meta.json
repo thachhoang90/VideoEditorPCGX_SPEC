@@ -1,0 +1,11 @@
+{
+  "id": "khung-chon-figma",
+  "name": "Khung chọn + con trỏ",
+  "group": "Khung & hiệu ứng",
+  "description": "Khung chọn như trong phần mềm thiết kế: con trỏ có tên kéo khung ra, 4 tay nắm và nhãn kích thước; đặt quanh một vùng của video hoặc quanh chữ.",
+  "defaultDuration": 3,
+  "thumbAt": 2.2,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/khung-chon-figma",
+  "tags": ["khung chon", "selection", "figma", "thiet ke", "con tro", "cursor"]
+}

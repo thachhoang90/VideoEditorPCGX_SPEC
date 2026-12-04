@@ -1,0 +1,11 @@
+{
+  "id": "tieu-de-nhieu-kieu",
+  "name": "Tiêu đề nhiều kiểu chữ",
+  "group": "Chữ & tiêu đề",
+  "description": "Ba tầng chữ khác kiểu: in hoa màu nhấn, chữ viết tay, tiêu đề có nét lượn vẽ dần bên dưới.",
+  "defaultDuration": 3.5,
+  "thumbAt": 2.2,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/tieu-de-nhieu-kieu",
+  "tags": ["tieu de", "chu viet tay", "script", "serif", "3 tang"]
+}

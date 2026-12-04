@@ -1,0 +1,18 @@
+<style>
+  /* Lưới ô trôi ngang: 2 hàng ô (biểu tượng | chữ | màu) trôi ngược chiều nhau suốt thời gian của mục. */
+  .lat { display: flex; flex-direction: column; gap: 26px; margin: 0 calc(var(--p-bleed) * -1px); overflow: hidden; }
+  .lat-row { display: flex; gap: 26px; width: max-content; animation: lat-l var(--dur) linear both; }
+  .lat-row.r2 { animation-name: lat-r; }
+  .lat-row > div { display: flex; gap: 26px; }
+  .lat-c { --c: color-mix(in srgb, var(--th-accent) 35%, #1b1b1f); flex: none; width: calc(var(--p-size) * 1px); height: calc(var(--p-size) * 1.25px); border-radius: var(--th-radius); background: var(--c); color: #fff; box-shadow: var(--th-shadow); display: flex; flex-direction: column; justify-content: flex-end; padding: 26px; box-sizing: border-box; overflow: hidden; position: relative; }
+  .lat-c::before { content: ""; position: absolute; inset: 0; background: linear-gradient(160deg, rgba(255,255,255,.16), transparent 55%); }
+  .lat-ic { position: absolute; left: 26px; top: 26px; width: calc(var(--p-size) * .3px); height: calc(var(--p-size) * .3px); color: var(--th-accent); }
+  .lat-ic .g-icon-txt { font-size: calc(var(--p-size) * .24px); }
+  .lat-t { position: relative; font: 700 calc(var(--p-size) * .13px)/1.2 var(--th-body-font); text-shadow: 0 2px 8px rgba(0,0,0,.35); }
+  @keyframes lat-l { from { transform: translateX(0); } to { transform: translateX(calc(var(--p-dist) * -1px)); } }
+  @keyframes lat-r { from { transform: translateX(calc(var(--p-dist) * -1px)); } to { transform: translateX(0); } }
+</style>
+<div class="lat">
+  <div class="lat-row"><div data-list="tiles"><template><div class="lat-c" data-color="$3"><span class="lat-ic" data-icon="$1"></span><span class="lat-t">{{$2}}</span></div></template></div><div data-list="tiles"><template><div class="lat-c" data-color="$3"><span class="lat-ic" data-icon="$1"></span><span class="lat-t">{{$2}}</span></div></template></div></div>
+  <div class="lat-row r2"><div data-list="tiles2"><template><div class="lat-c" data-color="$3"><span class="lat-ic" data-icon="$1"></span><span class="lat-t">{{$2}}</span></div></template></div><div data-list="tiles2"><template><div class="lat-c" data-color="$3"><span class="lat-ic" data-icon="$1"></span><span class="lat-t">{{$2}}</span></div></template></div></div>
+</div>

@@ -1,0 +1,27 @@
+<style>
+  /* Checklist: mỗi dòng "chữ | x"; dòng thường được tích (dấu tích vẽ dần), dòng có "x" bị gạch ngang và đánh dấu chéo. */
+  .ckl { background: var(--th-card); color: var(--th-card-text); border-radius: var(--th-radius); box-shadow: var(--th-shadow); padding: 44px 48px; text-align: left; }
+  [data-p-card="0"] .ckl { background: none; box-shadow: none; padding: 0; color: var(--th-text); }
+  .ckl-h { font-family: var(--th-title-font); font-weight: var(--th-title-weight); font-style: var(--th-title-style); font-size: calc(var(--p-size) * 1.15px); line-height: 1.15; margin-bottom: 28px; }
+  .ckl-h:empty { display: none; }
+  .ckl-r { display: flex; align-items: center; gap: 26px; padding: 14px 0; font: 600 calc(var(--p-size) * 1px)/1.25 var(--th-body-font); animation: ckl-in .4s cubic-bezier(.2,.8,.2,1) calc(.2s + var(--i) * var(--p-gap) * 1s) both; }
+  .ckl-b { flex: none; width: 1.3em; height: 1.3em; border-radius: .3em; border: 4px solid var(--th-accent); box-sizing: border-box; position: relative; }
+  .ckl-b svg { position: absolute; inset: -8%; width: 116%; height: 116%; overflow: visible; }
+  .ckl-b path { fill: none; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: ckl-draw .35s ease-out calc(.5s + var(--i) * var(--p-gap) * 1s) forwards; }
+  .ckl-ok { stroke: var(--th-accent); }
+  .ckl-no { stroke: #ff5a5f; display: none; }
+  .ckl-r[data-s="x"] .ckl-ok, .ckl-r[data-s="X"] .ckl-ok { display: none; }
+  .ckl-r[data-s="x"] .ckl-no, .ckl-r[data-s="X"] .ckl-no { display: inline; }
+  .ckl-r[data-s="x"] .ckl-b, .ckl-r[data-s="X"] .ckl-b { border-color: #ff5a5f; }
+  .ckl-t { position: relative; }
+  .ckl-t::after { content: ""; position: absolute; left: -2%; right: -2%; top: 54%; height: .09em; border-radius: .05em; background: #ff5a5f; transform-origin: 0 50%; transform: scaleX(0); display: none; animation: ckl-strike .4s ease-out calc(.75s + var(--i) * var(--p-gap) * 1s) forwards; }
+  .ckl-r[data-s="x"] .ckl-t::after, .ckl-r[data-s="X"] .ckl-t::after { display: block; }
+  .ckl-r[data-s="x"] .ckl-t, .ckl-r[data-s="X"] .ckl-t { opacity: .7; }
+  @keyframes ckl-in { from { opacity: 0; transform: translateX(-30px); } to { opacity: 1; transform: none; } }
+  @keyframes ckl-draw { to { stroke-dashoffset: 0; } }
+  @keyframes ckl-strike { to { transform: scaleX(1); } }
+</style>
+<div class="ckl">
+  <div class="ckl-h" data-rich="title"></div>
+  <div data-list="items"><template><div class="ckl-r" data-s="{{$2}}"><span class="ckl-b"><svg viewBox="0 0 24 24"><path class="ckl-ok" pathLength="1" d="M5 12.5l4.5 4.5L19 7.5" /><path class="ckl-no" pathLength="1" d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg></span><span class="ckl-t" data-rich="$1"></span></div></template></div>
+</div>

@@ -1,3 +1,4 @@
+import type { LayoutSeg } from '../graphics/layoutState';
 import type { AspectSetting, AudioClip, Clip, CropKeyframe, ImageClip, OverlayClip, SubtitleCue, SubtitleStyle } from '../core/types';
 import type { SourceRef } from './source';
 
@@ -37,6 +38,8 @@ export interface ExportJob {
    * ('gfx' message) and draws it above everything else. null = no graphics.
    */
   graphics?: { ranges: Array<[number, number]> } | null;
+  /** 2.4 C: canvas layouts (blur, split, full-screen background, punch-in), drawn before the overlays. */
+  layout?: LayoutSeg[];
 }
 
 /** A frame of the graphics layer: the non-transparent box, BGRA premultiplied. */
@@ -48,14 +51,21 @@ export interface GfxFrameData {
   data: Uint8Array;
 }
 
+/**
+ * Answer for one graphics frame: the picture, null (nothing visible) or
+ * 2.4 C "same" — the layer did not change since the previous frame asked
+ * (same animation state), the worker draws its previous frame again.
+ */
+export type GfxAnswer = GfxFrameData | null | { same: true };
+
 export type ExportWorkerIn =
   | { type: 'start'; job: ExportJob }
   | { type: 'ack'; id: number }
-  | { type: 'gfx'; id: number; frame: GfxFrameData | null; error?: string };
+  | { type: 'gfx'; id: number; frame: GfxAnswer; error?: string };
 
 export type ExportWorkerOut =
   | { type: 'chunk'; id: number; position: number; data: Uint8Array }
   | { type: 'progress'; value: number; detail: string }
   | { type: 'gfx'; id: number; t: number }
-  | { type: 'done'; duration: number; frames: number; audioEncoder: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; graphics?: { frames: number; empty: number; waitMs: number } }
+  | { type: 'done'; duration: number; frames: number; audioEncoder: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; layout?: { frames: number }; graphics?: { frames: number; empty: number; reused: number; waitMs: number } }
   | { type: 'error'; message: string };

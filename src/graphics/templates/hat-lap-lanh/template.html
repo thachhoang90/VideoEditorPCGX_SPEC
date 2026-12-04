@@ -1,0 +1,12 @@
+<style>
+  /* Hạt lấp lánh / sao: hạt rải khắp vùng (vị trí cố định theo "hạt giống"), nhấp nháy và trôi lên nhẹ. */
+  .hll { position: relative; height: calc(var(--stage-h) * var(--p-area) * .01px); }
+  .hll-p > i { width: calc(var(--s) * var(--p-size) * 1px); height: calc(var(--s) * var(--p-size) * 1px); margin: calc(var(--s) * var(--p-size) * -.5px); background: var(--p-color); opacity: 0; animation: hll-tw calc(1.2s + var(--k) * 1.4s) ease-in-out calc(var(--d) * -2.6s) infinite; }
+  .hll-p > i:nth-child(4n) { background: #fff; }
+  [data-p-kind="star"] .hll-p > i { clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
+  [data-p-kind="dot"] .hll-p > i { border-radius: 50%; box-shadow: 0 0 12px var(--p-color); }
+  [data-p-kind="plus"] .hll-p > i { clip-path: polygon(40% 0, 60% 0, 60% 40%, 100% 40%, 100% 60%, 60% 60%, 60% 100%, 40% 100%, 40% 60%, 0 60%, 0 40%, 40% 40%); }
+  [data-p-kind="heart"] .hll-p > i { clip-path: path("M12 21 C 4 15, 0 11, 0 6.5 C 0 3, 2.6 0.5, 6 0.5 C 8.4 0.5, 10.6 1.8, 12 4 C 13.4 1.8, 15.6 0.5, 18 0.5 C 21.4 0.5, 24 3, 24 6.5 C 24 11, 20 15, 12 21 Z"); width: 24px; height: 22px; margin: -11px -12px; transform: scale(calc(var(--s) * var(--p-size) / 24)); background: #ff4f7b; }
+  @keyframes hll-tw { 0% { opacity: 0; translate: 0 0; scale: .2; } 50% { opacity: 1; scale: 1; } 100% { opacity: 0; translate: 0 -60px; scale: .4; } }
+</style>
+<div class="hll"><div class="hll-p" data-particles="{{count}}" data-seed="{{seed}}"></div></div>

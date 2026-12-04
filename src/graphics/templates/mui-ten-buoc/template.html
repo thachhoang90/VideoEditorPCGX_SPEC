@@ -1,0 +1,18 @@
+<style>
+  /* Mũi tên nối các bước: các ô (biểu tượng | chữ) hiện lần lượt, mũi tên vẽ dần giữa hai ô. Ngang hoặc dọc. */
+  .mtb { display: flex; justify-content: center; align-items: center; flex-direction: column; }
+  [data-p-dir="row"] .mtb { flex-direction: row; align-items: flex-start; }
+  .mtb-i { display: flex; flex-direction: column; align-items: center; }
+  [data-p-dir="row"] .mtb-i { flex-direction: row; align-items: center; flex: 1; min-width: 0; }
+  .mtb-ar { width: 70px; height: 90px; color: var(--th-accent); order: -1; }
+  [data-p-dir="row"] .mtb-ar { width: 70px; height: 70px; flex: none; transform: rotate(-90deg); }
+  .mtb-i:first-child .mtb-ar { display: none; }
+  .mtb-ar path { fill: none; stroke: currentColor; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: mtb-draw .35s ease-out calc(var(--i) * var(--p-gap) * 1s - .1s) forwards; }
+  .mtb-b { display: flex; align-items: center; gap: 22px; background: var(--th-card); color: var(--th-card-text); border-radius: calc(var(--th-radius) * .8); box-shadow: var(--th-shadow); padding: 24px 34px 24px 24px; font: 700 calc(var(--p-size) * 1px)/1.2 var(--th-body-font); text-align: left; animation: mtb-pop .4s cubic-bezier(.34,1.56,.64,1) calc(.15s + var(--i) * var(--p-gap) * 1s) both; }
+  [data-p-dir="row"] .mtb-b { flex-direction: column; text-align: center; padding: 26px 20px; flex: 1; min-width: 0; gap: 14px; }
+  .mtb-ic { flex: none; width: calc(var(--p-size) * 1.6px); height: calc(var(--p-size) * 1.6px); border-radius: 50%; background: var(--th-accent); color: #141414; padding: calc(var(--p-size) * .34px); box-sizing: border-box; }
+  .mtb-ic .g-icon-txt { font-size: calc(var(--p-size) * .9px); }
+  @keyframes mtb-pop { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+  @keyframes mtb-draw { to { stroke-dashoffset: 0; } }
+</style>
+<div class="mtb" data-list="steps"><template><div class="mtb-i"><svg class="mtb-ar" viewBox="0 0 40 60"><path pathLength="1" d="M20 6 V50 M8 38 L20 51 L32 38" /></svg><div class="mtb-b"><span class="mtb-ic" data-icon="$1"></span><span data-rich="$2"></span></div></div></template></div>

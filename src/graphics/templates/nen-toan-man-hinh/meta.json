@@ -1,0 +1,16 @@
+{
+  "id": "nen-toan-man-hinh",
+  "name": "Nền toàn màn hình",
+  "group": "Bố cục",
+  "description": "Phủ kín video chính bằng nền gradient, lưới hoặc hạt trôi (màu theo bộ phong cách). Phụ đề và các mục đồ họa khác vẫn hiện bên trên: dùng cho thẻ toàn màn hình, biểu đồ.",
+  "defaultDuration": 4,
+  "thumbAt": 2,
+  "layout": "fullscreen",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/nen-toan-man-hinh",
+  "tags": ["nen", "toan man hinh", "fullscreen", "gradient", "luoi", "hat", "bo cuc"],
+  "presets": [
+    { "id": "luoi", "name": "Nền lưới", "params": { "kind": "grid" } },
+    { "id": "hat", "name": "Nền hạt trôi", "params": { "kind": "particles" } }
+  ]
+}

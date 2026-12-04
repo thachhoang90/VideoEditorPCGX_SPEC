@@ -283,3 +283,105 @@
 **Tài liệu**
 - Hướng dẫn sử dụng (nút "i") có 2 trang mới: "Đồ họa: chữ động, tiêu đề, từ khóa" và "Font và phụ đề kiểu mới".
 - `docs/timeline-schema.md` lên version 6; `docs/third-party.md` thêm 24 font, fontkit; `docs/font-check.md` (mới).
+
+## 2.4 — giai đoạn C: 34 mẫu đồ họa, bố cục canvas, 2 bộ phong cách, xuất nhanh hơn (package.json vẫn 2.4.0)
+
+**Việc còn lại từ giai đoạn B**
+- Nút **Nhập font (.ttf, .otf, .woff2)** nằm ngay đầu danh sách trong ô chọn font.
+- Tab trái Đồ họa có mục **Font của tôi**: xem, nhập, xóa font đã nhập.
+- Thanh trên cùng gọn lại khi cửa sổ hẹp, để nút **Xuất video** luôn hiện. Áp dụng cho màn 1920×1080 ở 125 % và 150 %, và 1366×768 ở 100 % và 125 %. Cụ thể:
+  - ẩn chữ của "Dự án mới" và "Cài đặt" (vẫn có biểu tượng và chú thích khi rê chuột);
+  - rút gọn "Tạo phụ đề tự động AI" thành "Phụ đề AI" và "AI học phong cách" thành "Học phong cách".
+- Ô chọn font trong thanh định dạng chữ không còn bị cắt tên font ("Playfair Displ…").
+- Ô đánh dấu (bật/tắt) trong cột Thuộc tính đồ họa nằm cùng dòng với nhãn, thay vì lệch giữa.
+
+**Thư viện Đồ họa: 34 mẫu, 55 mục**
+- 33 mẫu mới, cộng mẫu Chữ có sẵn, chia 7 nhóm:
+  - **Chữ & tiêu đề**: Tiêu đề lớn, Tiêu đề nhiều kiểu chữ, Chữ pop + lấp lánh, Nhãn đánh dấu.
+  - **Thẻ & danh sách**: Thẻ tính năng, Chip / pill, Checklist tích / gạch, Biểu tượng app, Thẻ trích dẫn.
+  - **Số liệu**: Giá đếm nhảy, Phần trăm trong vòng tròn, Thanh tiến độ, Biểu đồ cột + số tăng, Thẻ số liệu.
+  - **Mạng xã hội**: Ô chat đang gõ, Bình luận + tim, Thẻ follow + con trỏ, Thông báo.
+  - **Sơ đồ & quy trình**: Avatar nối đường kẻ, Cây thư mục, Mũi tên nối các bước.
+  - **Khung & hiệu ứng**: REC + đồng hồ, Thanh timeline, Khung chọn + con trỏ, Lưới ô trôi, Thẻ nghiêng 3D, Hạt lấp lánh, Khung điện thoại, Khoanh / gạch chân vẽ tay.
+  - **Bố cục**: Làm mờ + tối video nền, Chia đôi, Nền toàn màn hình, Phóng to theo từ nhấn.
+- Mẫu nào cũng qua bộ kiểm tra mẫu. Không có script, file ngoài hay đồng hồ thật: mọi hoạt ảnh tua theo thời gian timeline.
+- Biểu tượng lấy từ lucide (119 biểu tượng, giấy phép ISC), sinh sẵn bằng `scripts/gen-icons.mjs`.
+- Không lấy khối mẫu nào của HyperFrames.
+- **Ảnh thu nhỏ** của từng mẫu và kiểu do chính runtime đồ họa vẽ (`scripts/gen-thumbs.mjs`), nên giống hệt khi dùng.
+- **Ô tìm kiếm** tìm theo tên, nhóm, mô tả và từ khóa, gõ có dấu hay không dấu đều được.
+- Có **kéo thả** xuống làn Đồ họa.
+- Khi đang dùng một bộ phong cách, nhóm **Gợi ý cho bộ …** hiện đầu thư viện.
+- Runtime đồ họa nhận thêm các lệnh viết sẵn trong mẫu:
+  - danh sách lặp (`data-list`), biểu tượng (`data-icon`), số đếm (`data-count`), đồng hồ (`data-clock`);
+  - hạt lấp lánh theo seed (`data-particles`), màu và số an toàn (`data-color`, `data-num`);
+  - biến CSS cho từng tham số (`--p-*`).
+- Mỗi mẫu dùng chung các nhóm tham số **Vị trí**, **Vào / nhấn / ra**, **Màu & font (theo bộ phong cách)** và **Video nền khi hiện**.
+
+**Bố cục trên khung hình (xem trước = file xuất)**
+- **Làm mờ + tối video nền** khi thẻ hiện, tự bật theo mẫu: Thẻ tính năng, Checklist, Thẻ trích dẫn, Khung điện thoại… Chỉnh được độ mờ và độ tối ở nhóm "Video nền khi hiện" của mọi mẫu có nhóm này.
+- **Chia đôi**: đồ họa ở nửa trên; người nói thu vào thẻ bo góc ở nửa dưới (hoặc trên), có bóng đổ, nền gradient. Thẻ thu dần từ toàn khung vào chỗ.
+- **Nền toàn màn hình**: gradient, lưới chạy chậm hoặc hạt bay. Hạt bay tính theo seed nên lần nào cũng giống nhau.
+- **Phóng to theo từ nhấn**: zoom vào lúc nói các từ được nhấn trong phụ đề; có chế độ giữ nguyên mức zoom.
+- Bố cục được vẽ ngay trên khung video, dưới phụ đề và đồ họa, bằng cùng một đoạn mã ở xem trước và ở worker xuất.
+- Bản web không xuất bố cục, giống lớp đồ họa (theo quyết định 2). Cảnh báo khi xuất đã ghi rõ.
+- Chữ của đồ họa hiện cùng lúc với nền toàn màn hình màu sáng tự đổi sang màu tối của bộ phong cách, trừ khi người dùng tự chọn màu. Màu nhấn phụ quá nhạt cũng được làm đậm lên cho đủ tương phản.
+
+**Bộ phong cách**
+- Hai bộ ở đầu tab Đồ họa:
+  - **Đen – Vàng**: thẻ tối bo góc, màu nhấn vàng, chữ trắng đậm, phụ đề Đánh dấu vàng.
+  - **Kem – Cam Serif**: nền kem, thẻ trắng, cam + xanh bạc hà, tiêu đề serif nghiêng, phụ đề Serif nhấn.
+- Có thêm lựa chọn "Mặc định", tức giao diện của giai đoạn B.
+- Bấm một bộ thì đổi theo cùng lúc:
+  - theme của mọi đồ họa;
+  - các màu / font riêng gắn với theme, đưa về theo bộ;
+  - kiểu, màu và font phụ đề;
+  - chuyển cảnh **mờ → nét** ở các điểm cắt chưa có chuyển cảnh. Chuyển cảnh tự tay, của "Làm mượt điểm cắt" hay của "Áp dụng phong cách" vẫn giữ nguyên.
+- **Ctrl+Z một lần** trả về đúng như trước.
+- Trường màu / font theo bộ hiện nhãn "(theo bộ phong cách)". Đã tự đổi thì có nút **Theo bộ** để quay về màu / font của bộ.
+- Mẫu Chữ: màu hộp đánh dấu giờ theo màu nhấn của bộ. Dự án cũ vẫn giữ màu đã lưu; mặc định vẫn vàng `#F2E36B` như trước.
+
+**Phụ đề Đánh dấu vàng**
+- Hộp vàng của một cụm nhiều từ nhấn giờ mọc dần theo từng từ được nói. Trước đây hộp phủ cả cụm ngay từ từ đầu, để lại khoảng trống chưa có chữ.
+
+**Xuất nhanh hơn**
+- **Dùng lại khung trước**: khi lớp đồ họa không đổi giữa hai khung (cùng tiến độ hoạt ảnh, số đếm, đồng hồ, font, cỡ), cửa sổ chụp trả lời "giống khung trước" mà không chờ vẽ lại, worker dùng lại ảnh cũ.
+- Bố cục **làm mờ** được tính trên bản thu nhỏ rồi phóng lại. Cách này nhanh gấp khoảng 4 lần, và vì đã mờ nên mắt khó thấy khác.
+- Cùng dự án 8 giây của giai đoạn B: **37,0–37,6 khung/giây** có đồ họa (giai đoạn B: 25,6–31,7). Mỗi khung có đồ họa tốn thêm 8,3–9,6 ms (trước 12,1–21,3 ms); 120/219 khung được dùng lại.
+- Hai đoạn 15 giây có đồ họa gần như suốt và nhiều bố cục: 21,2–23,9 khung/giây; không có đồ họa thì 44,8–52,8. Video 60 giây như vậy xuất mất khoảng 75–85 giây trên máy thử (4 vCPU, không GPU).
+
+**Khác**
+- Schema dự án lên **version 7**, thêm 3 mục:
+  - `theme`: màu, font, độ bo, bóng của bộ phong cách;
+  - `styleKit`: bộ đang dùng;
+  - `transitionIn.auto = "kit"`: chuyển cảnh do bộ phong cách đặt.
+
+  File v1–v6 vẫn mở được và giữ nguyên giao diện của giai đoạn B. Tham số đồ họa gắn theme lưu giá trị rỗng, nghĩa là "theo bộ".
+- Trang thử đồ họa `?gfxlab` dùng cho script ảnh thu nhỏ, cho test và cho `scripts/gfx-sheet.mjs` (bảng xem nhanh nhiều mẫu).
+
+**Kiểm thử**
+- **Unit test**: 23 bài mới trong `graphicsC.test.ts`:
+  - theme và 2 bộ phong cách;
+  - nhóm tham số dùng chung;
+  - mẫu và kiểu: hợp lệ, đủ giấy phép, tham số giải được;
+  - lệnh mới của runtime trong trình kiểm tra mẫu;
+  - biến CSS, chữ trên nền sáng;
+  - thư viện: bỏ dấu, tìm, nhóm, đủ ảnh thu nhỏ;
+  - áp bộ phong cách (giữ chuyển cảnh khác, áp lại không đổi gì);
+  - trạng thái bố cục theo thời gian;
+  - schema v7 và mở file v6.
+
+  Tổng 231 bài.
+- **E2E mới `g12-v24c.spec.ts`**:
+  - thư viện 55 mục có ảnh thu nhỏ, tìm có / không dấu, thêm và kéo thả;
+  - đổi bộ phong cách rồi Ctrl+Z một lần;
+  - bố cục làm mờ / chia đôi / nền trên khung xem trước;
+  - thanh trên, cột Thuộc tính và thư viện ở 4 cỡ màn hình Windows 125–150 %, không chữ nào bị cắt (kể cả chữ trong ô chọn).
+- **Smoke Electron mới `tests/electron-smoke-gfxc.cjs`** (26 mục):
+  - dựng lại 2 đoạn 15 giây theo 2 bộ, chỉ dùng mẫu có sẵn;
+  - so 1:1 xem trước với file xuất ở 9 khung: 8 mẫu, 4 bố cục; sai khác trung bình 0,7–3,5 trên 255, không lệch vị trí;
+  - đo tốc độ có / không đồ họa, có / không dùng lại khung.
+
+**Tài liệu**
+- Hướng dẫn sử dụng (nút "i") có trang mới "Mẫu đồ họa, bố cục và bộ phong cách".
+- Cập nhật `docs/timeline-schema.md` (version 7), `docs/third-party.md` (biểu tượng lucide trong mẫu), `docs/test-report.md`.
+- Ảnh chụp mới `docs/screenshots/21`–`26`.

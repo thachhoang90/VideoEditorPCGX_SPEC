@@ -4,11 +4,14 @@
 import type { GraphicClip, GraphicParamValue, ProjectDoc, SubtitleCue, SubtitlePreset, SubtitleStyle, TranscriptWord } from '../core/types';
 import { uid } from '../core/timeline';
 import { imagesInDrawOrder, items, getTrack, subtitleStyle } from '../core/tracks';
-import type { ParamSpec, Scene, SceneItem, SceneSubItem, SubWord, TemplateDef, TemplateMeta, TemplateSchema } from './types';
+import type { ParamSpec, Scene, SceneItem, SceneSubItem, SubWord, TemplateDef, TemplateMeta, TemplateSchema, Theme } from './types';
 import { STAGE_W } from './types';
 import { markupFamilies, plainText } from './runtime/richtext';
+import { expandSchema, THEME_VAR } from './common';
+import { cssFamily, DEFAULT_THEME, mixHex, onBackgroundVars } from './theme';
 
-const TYPES = ['text', 'richtext', 'number', 'color', 'select', 'bool', 'font'];
+const TYPES = ['text', 'richtext', 'number', 'color', 'select', 'bool', 'font', 'list'];
+const THEME_KEYS = ['primary', 'accent', 'accent2', 'text', 'card', 'cardText', 'muted', 'bg', 'bg2', 'titleFont', 'bodyFont'];
 const KEY = /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 
@@ -39,7 +42,7 @@ function loadTemplates(): { list: TemplateDef[]; problems: TemplateProblem[] } {
       problems.push({ templateId: id, message: 'thiếu schema.json hoặc meta.json' });
       continue;
     }
-    const def: TemplateDef = { id, html, schema, meta };
+    const def: TemplateDef = { id, html, schema: expandSchema(schema), meta };
     const errs = validateTemplate(def);
     if (errs.length) problems.push(...errs.map((message) => ({ templateId: id, message })));
     else list.push(def);
@@ -102,7 +105,7 @@ export function validateTemplate(def: TemplateDef): string[] {
         if (typeof d !== 'boolean') e.push(`${where}: mặc định phải là true/false`);
         break;
       case 'color':
-        if (typeof d !== 'string' || !HEX.test(d)) e.push(`${where}: mặc định phải là màu #rrggbb`);
+        if (typeof d !== 'string' || !(HEX.test(d) || (p.theme && d === ''))) e.push(`${where}: mặc định phải là màu #rrggbb${p.theme ? ' hoặc "" (theo bộ phong cách)' : ''}`);
         break;
       case 'select':
         if (!Array.isArray(p.options) || !p.options.length) e.push(`${where}: thiếu "options"`);
@@ -113,6 +116,11 @@ export function validateTemplate(def: TemplateDef): string[] {
     }
   }
   for (const p of params) if (p?.showIf && !keys.has(p.showIf.key)) e.push(`schema.json "${p.key}": showIf trỏ tới "${p.showIf.key}" không có`);
+  for (const p of params) {
+    if (p?.theme === undefined) continue;
+    if (!THEME_KEYS.includes(p.theme)) e.push(`schema.json "${p.key}": theme "${p.theme}" không có`);
+    else if (p.type !== 'color' && p.type !== 'font') e.push(`schema.json "${p.key}": chỉ tham số màu / font mới theo bộ phong cách`);
+  }
   for (const k of ['_offset']) if (keys.has(k)) e.push(`schema.json: "${k}" là khóa riêng của app`);
   const html = def.html ?? '';
   if (/<script\b/i.test(html)) e.push('template.html: không được có <script> (hoạt ảnh do runtime chạy)');
@@ -123,6 +131,19 @@ export function validateTemplate(def: TemplateDef): string[] {
     const p = params.find((x) => x.key === m2[1]);
     if (!p) e.push(`template.html: data-text="${m2[1]}" không có trong schema.json`);
     else if (p.type !== 'text' && p.type !== 'richtext') e.push(`template.html: data-text="${m2[1]}" phải là tham số kiểu chữ`);
+  }
+  // 2.4 C directives: a parameter key, "$n" (field n of a list line) or "@literal"
+  for (const m2 of html.matchAll(/data-(rich|count|icon|list|color|num)\s*=\s*["']([^"']*)["']/g)) {
+    const [, dir, ref] = m2;
+    if (ref.startsWith('$') && dir !== 'list') {
+      if (!/^\$[0-9]$/.test(ref)) e.push(`template.html: data-${dir}="${ref}" phải là $0…$9`);
+      continue;
+    }
+    if (ref.startsWith('@') && dir === 'icon') continue;
+    const p = params.find((x) => x.key === ref);
+    if (!p) e.push(`template.html: data-${dir}="${ref}" không có trong schema.json`);
+    else if (dir === 'list' && p.type !== 'list') e.push(`template.html: data-list="${ref}" phải là tham số kiểu danh sách`);
+    else if (dir !== 'list' && !['text', 'richtext', 'list', 'select', ...(dir === 'count' || dir === 'num' ? ['number'] : []), ...(dir === 'color' ? ['color'] : [])].includes(p.type)) e.push(`template.html: data-${dir}="${ref}" không dùng được với tham số kiểu ${p.type}`);
   }
   e.push(...exitFillProblems(html));
   return e;
@@ -162,7 +183,7 @@ export function coerceParam(spec: ParamSpec, v: GraphicParamValue | undefined): 
     case 'bool':
       return typeof v === 'boolean' ? v : v === 'true';
     case 'color':
-      return typeof v === 'string' && HEX.test(v) ? v : spec.default;
+      return typeof v === 'string' && (HEX.test(v) || (spec.theme && v === '')) ? v : spec.default;
     case 'select':
       return spec.options?.some((o) => o.value === String(v)) ? String(v) : spec.default;
     default:
@@ -170,13 +191,59 @@ export function coerceParam(spec: ParamSpec, v: GraphicParamValue | undefined): 
   }
 }
 
-/** All parameters of a graphic: its own values (checked) over the defaults; extra keys (e.g. _offset) kept. */
-export function resolveParams(def: TemplateDef | undefined, params: Record<string, GraphicParamValue>): Record<string, GraphicParamValue> {
+/**
+ * All parameters of a graphic: its own values (checked) over the defaults;
+ * extra keys (e.g. _offset) kept. 2.4 C: a theme-linked parameter left empty
+ * takes the value of the theme (style kit).
+ */
+export function resolveParams(def: TemplateDef | undefined, params: Record<string, GraphicParamValue>, theme: Theme = DEFAULT_THEME): Record<string, GraphicParamValue> {
   if (!def) return { ...params };
   const out: Record<string, GraphicParamValue> = {};
   for (const [k, v] of Object.entries(params)) if (k.startsWith('_')) out[k] = v;
-  for (const spec of def.schema.params) out[spec.key] = coerceParam(spec, params[spec.key]);
+  for (const spec of def.schema.params) {
+    let v = coerceParam(spec, params[spec.key]);
+    if (spec.theme && v === '') v = theme[spec.theme] as GraphicParamValue;
+    out[spec.key] = v;
+  }
   return out;
+}
+
+/**
+ * CSS variables and data attributes of a graphic for the runtime:
+ * --p-<key> for numbers (unitless), colours, fonts (family list), bools (1/0)
+ * and selects; theme-linked parameters also set their --th-* variable so the
+ * template's CSS (which reads the theme) follows the override.
+ */
+export function paramVars(def: TemplateDef | undefined, params: Record<string, GraphicParamValue>, raw?: Record<string, GraphicParamValue>): { vars: Record<string, string>; attrs: Record<string, string> } {
+  const vars: Record<string, string> = {};
+  const attrs: Record<string, string> = {};
+  for (const spec of def?.schema.params ?? []) {
+    const v = params[spec.key];
+    if (v === undefined) continue;
+    switch (spec.type) {
+      case 'number':
+        vars[`--p-${spec.key}`] = String(v);
+        break;
+      case 'color':
+        if (typeof v === 'string' && HEX.test(v)) vars[`--p-${spec.key}`] = v;
+        break;
+      case 'font':
+        if (typeof v === 'string' && v) vars[`--p-${spec.key}`] = cssFamily(v);
+        break;
+      case 'bool':
+        vars[`--p-${spec.key}`] = v === true ? '1' : '0';
+        attrs[`data-p-${spec.key.toLowerCase()}`] = v === true ? '1' : '0';
+        break;
+      case 'select':
+        attrs[`data-p-${spec.key.toLowerCase()}`] = String(v);
+        break;
+    }
+    // a theme-linked value the user set overrides the theme variable on this item
+    // (raw given and empty = it follows the kit: the stage variable applies)
+    const own = !raw || (raw[spec.key] !== undefined && raw[spec.key] !== '');
+    if (spec.theme && THEME_VAR[spec.theme] && vars[`--p-${spec.key}`] && own) vars[THEME_VAR[spec.theme]] = vars[`--p-${spec.key}`];
+  }
+  return { vars, attrs };
 }
 
 /** Should the field be shown (showIf)? */
@@ -319,22 +386,57 @@ export interface SceneOptions {
   subtitles?: boolean;
 }
 
+/** Theme of a project (style kit values; the stage B look when none). */
+export function docTheme(doc: Pick<ProjectDoc, 'theme'>): Theme {
+  return doc.theme ?? DEFAULT_THEME;
+}
+
+/**
+ * 2.4 C: graphics shown while a light full-screen background is on (template
+ * with meta.layout "fullscreen") take dark text (see onBackgroundVars), unless
+ * their own "Chữ trên video / nền" colour is set. Changes the items in place.
+ */
+export function applyBackgroundContrast(list: SceneItem[], theme: Theme): void {
+  const bgs: Array<{ start: number; end: number; vars: Record<string, string> }> = [];
+  for (const it of list) {
+    if (it.kind !== 'tpl' || templateById(it.templateId)?.meta.layout !== 'fullscreen') continue;
+    const from = typeof it.params.bgFrom === 'string' ? it.params.bgFrom : theme.bg;
+    const to = typeof it.params.bgTo === 'string' && it.params.kind !== 'solid' ? it.params.bgTo : from;
+    const vars = onBackgroundVars(theme, mixHex(from, to, 0.5));
+    if (Object.keys(vars).length) bgs.push({ start: it.start, end: it.start + it.duration, vars });
+  }
+  if (!bgs.length) return;
+  for (const it of list) {
+    if (it.kind !== 'tpl' || templateById(it.templateId)?.meta.layout) continue;
+    const bg = bgs.find((b) => it.start < b.end - 0.05 && it.start + it.duration > b.start + 0.05);
+    if (!bg) continue;
+    // a colour the user set (thText…) wins: paramVars put its --th-* in the item's vars
+    const own = it.vars ?? {};
+    it.vars = { ...bg.vars, ...own };
+  }
+}
+
 /** Scene of the whole project for the runtime (graphics + HTML subtitles). */
 export function buildScene(doc: ProjectDoc, o: SceneOptions): Scene {
   const height = stageHeight(o.outW, o.outH);
+  const theme = docTheme(doc);
   const sceneItems: SceneItem[] = [];
   const used = new Set<string>();
   if (!getTrack(doc, 'graphic')?.hidden) {
     imagesInDrawOrder(items(doc, 'graphic')).forEach((c, i) => {
       const def = templateById(c.templateId);
       if (def) used.add(def.id);
-      sceneItems.push({ kind: 'tpl', id: c.id, start: c.start, duration: c.duration, z: 100 + c.row * 1000 + i, templateId: c.templateId, params: resolveParams(def, c.params) });
+      const params = resolveParams(def, c.params, theme);
+      const { vars, attrs } = paramVars(def, params, c.params);
+      sceneItems.push({ kind: 'tpl', id: c.id, start: c.start, duration: c.duration, z: 100 + c.row * 1000 + i, templateId: c.templateId, params, vars, attrs });
     });
+    applyBackgroundContrast(sceneItems, theme);
   }
   if (o.subtitles !== false) sceneItems.push(...subtitleItems(doc, height, o.timelineWords));
   return {
     width: STAGE_W,
     height,
+    theme,
     templates: TEMPLATES.filter((t) => used.has(t.id)).map((t) => ({ id: t.id, html: t.html, properties: t.meta.properties })),
     items: sceneItems,
   };
@@ -369,6 +471,10 @@ export function subtitleItems(doc: ProjectDoc, stageH: number, timelineWords?: T
 /** Font families a scene uses (template parameters, markup [f=…], subtitle fonts). */
 export function sceneFamilies(scene: Scene): string[] {
   const out = new Set<string>(['Be Vietnam Pro']);
+  if (scene.theme && scene.items.some((it) => it.kind === 'tpl')) {
+    out.add(scene.theme.titleFont);
+    out.add(scene.theme.bodyFont);
+  }
   for (const it of scene.items) {
     if (it.kind === 'sub') {
       out.add(it.style.font);

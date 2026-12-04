@@ -1,0 +1,24 @@
+<style>
+  /* Bình luận + tim: thẻ bình luận (ảnh đại diện chữ cái, tên, nội dung), tim bật lên và đổi màu, số lượt thích đếm lên. */
+  .blt { display: flex; gap: 24px; align-items: flex-start; background: var(--p-bg); color: var(--p-fg); border-radius: var(--th-radius); box-shadow: 0 18px 50px rgba(0,0,0,.35); padding: 32px 30px 32px 32px; text-align: left; font-family: var(--th-body-font); }
+  .blt-av { flex: none; width: 96px; height: 96px; border-radius: 50%; background: linear-gradient(135deg, var(--th-accent), var(--th-accent2)); color: #141414; font: 800 38px/96px var(--th-body-font); text-align: center; }
+  .blt-c { flex: 1; min-width: 0; }
+  .blt-n { font: 700 30px/1.2 var(--th-body-font); opacity: .6; }
+  .blt-t { font-weight: 600; font-size: calc(var(--p-size) * 1px); line-height: 1.3; margin-top: 8px; }
+  .blt-m { font: 500 26px/1.2 var(--th-body-font); opacity: .5; margin-top: 12px; }
+  .blt-h { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 96px; padding-top: 10px; }
+  .blt-hi { position: relative; width: 64px; height: 64px; color: var(--p-fg); opacity: .55; }
+  .blt-hi svg { width: 100%; height: 100%; }
+  .blt-on { position: absolute; inset: 0; color: #ff3b5c; opacity: 0; transform: scale(0); animation: blt-pop .5s cubic-bezier(.34,1.56,.64,1) calc(var(--p-heartAt) * 1s) forwards; }
+  .blt-on svg path { fill: currentColor; }
+  .blt-hi::after { content: ""; position: absolute; inset: -30%; border-radius: 50%; border: 6px solid #ff3b5c; opacity: 0; transform: scale(.3); animation: blt-ring .5s ease-out calc(var(--p-heartAt) * 1s + .05s) forwards; }
+  .blt-k { font: 700 28px/1 var(--th-body-font); opacity: .75; }
+  @keyframes blt-pop { 0% { opacity: 1; transform: scale(0); } 60% { transform: scale(1.35); } 100% { opacity: 1; transform: scale(1); } }
+  @keyframes blt-ring { 0% { opacity: .9; transform: scale(.3); } 99% { opacity: 0; transform: scale(1.2); } 100% { opacity: 0; transform: scale(1.2); } }
+  .blt-hi:has(.blt-on) { opacity: 1; }
+</style>
+<div class="blt">
+  <div class="blt-av">{{initials}}</div>
+  <div class="blt-c"><div class="blt-n">{{name}}</div><div class="blt-t" data-rich="comment" data-anim="blur" data-stagger="0.03" data-delay="0.25"></div><div class="blt-m">{{meta}}</div></div>
+  <div class="blt-h"><div class="blt-hi"><span data-icon="@heart"></span><span class="blt-on" data-icon="@heart"></span></div><div class="blt-k" data-count="likes" data-from="{{likesFrom}}" data-delay="{{heartAt}}" data-dur="0.6"></div></div>
+</div>

@@ -1,0 +1,8 @@
+<style>
+  /* Chia đôi: video chính thu vào một thẻ bo góc (dưới hoặc trên), nền gradient; nửa còn lại để đặt "Video phủ" (nút "Nửa trên") hoặc đồ họa. Phần canvas do bố cục vẽ; ở đây chỉ có nhãn tùy chọn. */
+  .cdo { text-align: center; }
+  .cdo-l { display: inline-block; padding: 14px 30px; border-radius: 999px; background: var(--th-card); color: var(--th-card-text); font: 700 38px/1.2 var(--th-body-font); box-shadow: var(--th-shadow); animation: cdo-in .4s ease-out .3s both; }
+  .cdo-l:empty { display: none; }
+  @keyframes cdo-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+</style>
+<div class="cdo"><span class="cdo-l">{{label}}</span></div>

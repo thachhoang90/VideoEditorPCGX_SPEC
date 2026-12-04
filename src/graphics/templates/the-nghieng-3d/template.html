@@ -1,0 +1,21 @@
+<style>
+  /* Thẻ nghiêng 3D bay quanh người nói: các thẻ (biểu tượng | chữ) bay vào từ ngoài khung, đứng nghiêng hai bên và lơ lửng nhẹ; khoảng giữa để trống cho người nói. */
+  .tn3 { position: relative; height: calc(var(--stage-h) * var(--p-area) * .01px); perspective: 1400px; }
+  .tn3-ti { position: absolute; left: 0; right: 0; top: 0; text-align: center; font-family: var(--th-title-font); font-weight: 900; font-style: var(--th-title-style); font-size: calc(var(--p-titleSize) * 1px); line-height: 1; color: transparent; -webkit-text-stroke: calc(var(--p-titleSize) * .03px) var(--th-accent); text-transform: uppercase; }
+  .tn3-l { position: absolute; inset: 0; }
+  .tn3-c { position: absolute; width: calc(var(--p-size) * 1px); top: calc(16% + var(--i) * 17%); left: 2%; transform-style: preserve-3d; animation: tn3-fly-l .9s cubic-bezier(.2,.8,.2,1) calc(.2s + var(--i) * .18s) both; }
+  .tn3-c:nth-child(even) { left: auto; right: 2%; top: calc(12% + var(--i) * 17%); animation-name: tn3-fly-r; }
+  .tn3-in { background: var(--th-card); color: var(--th-card-text); border-radius: calc(var(--th-radius) * .8); box-shadow: 0 30px 60px rgba(0,0,0,.4); padding: 26px; transform: rotateY(24deg) rotateZ(-4deg); animation: tn3-bob 3s ease-in-out calc(var(--i) * -.7s) infinite; }
+  .tn3-c:nth-child(even) .tn3-in { transform: rotateY(-24deg) rotateZ(4deg); animation-name: tn3-bob-r; }
+  .tn3-ic { --c: var(--th-accent); width: 100%; aspect-ratio: 4 / 3; border-radius: calc(var(--th-radius) * .5); background: linear-gradient(140deg, var(--c), color-mix(in srgb, var(--c) 45%, #000)); color: rgba(255,255,255,.92); padding: 22%; box-sizing: border-box; margin-bottom: 18px; }
+  .tn3-ic .g-icon-txt { font-size: calc(var(--p-size) * .24px); }
+  .tn3-t { font: 700 calc(var(--p-size) * .12px)/1.2 var(--th-body-font); }
+  @keyframes tn3-fly-l { from { opacity: 0; transform: translate3d(-160%, 30%, -400px) rotateY(70deg); } to { opacity: 1; transform: none; } }
+  @keyframes tn3-fly-r { from { opacity: 0; transform: translate3d(160%, 30%, -400px) rotateY(-70deg); } to { opacity: 1; transform: none; } }
+  @keyframes tn3-bob { 0%, 100% { transform: rotateY(24deg) rotateZ(-4deg) translateY(0); } 50% { transform: rotateY(18deg) rotateZ(-2deg) translateY(-18px); } }
+  @keyframes tn3-bob-r { 0%, 100% { transform: rotateY(-24deg) rotateZ(4deg) translateY(0); } 50% { transform: rotateY(-18deg) rotateZ(2deg) translateY(-18px); } }
+</style>
+<div class="tn3">
+  <div class="tn3-l" data-list="cards"><template><div class="tn3-c"><div class="tn3-in"><div class="tn3-ic" data-icon="$1" data-color="$3"></div><div class="tn3-t">{{$2}}</div></div></div></template></div>
+  <div class="tn3-ti" data-rich="title" data-anim="pop" data-by="char" data-stagger="0.05" data-delay="0.6"></div>
+</div>

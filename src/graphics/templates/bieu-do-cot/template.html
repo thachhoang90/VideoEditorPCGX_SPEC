@@ -1,0 +1,26 @@
+<style>
+  /* Biểu đồ cột trong thẻ: tiêu đề, dòng phụ, số lớn đếm lên, các cột (nhãn | giá trị 0–100) mọc lên, đường xu hướng vẽ dần. */
+  .bdc { background: var(--th-card); color: var(--th-card-text); border-radius: var(--th-radius); box-shadow: var(--th-shadow); padding: 44px 48px 36px; text-align: left; font-family: var(--th-body-font); }
+  .bdc-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
+  .bdc-t { font: 800 50px/1.15 var(--th-body-font); }
+  .bdc-s { font: 500 32px/1.3 var(--th-body-font); color: var(--th-muted); margin-top: 6px; }
+  .bdc-v { font-family: var(--th-title-font); font-style: var(--th-title-style); font-weight: 900; font-size: 96px; line-height: 1; color: var(--th-accent); white-space: nowrap; }
+  .bdc-ch { position: relative; height: calc(var(--p-chartH) * 1px); margin-top: 40px; }
+  .bdc-bars { position: absolute; inset: 0 0 46px; display: flex; align-items: flex-end; gap: 22px; border-bottom: 3px solid var(--th-card-line); }
+  .bdc-c { --c: var(--th-accent2); position: relative; flex: 1; height: calc(var(--v, 50) * 1%); border-radius: 16px 16px 6px 6px; background: var(--c); opacity: .9; transform-origin: 50% 100%; transform: scaleY(0); animation: bdc-grow .6s cubic-bezier(.2,.8,.2,1) calc(.35s + var(--i) * .12s) forwards; }
+  .bdc-c:nth-child(even) { --c: var(--th-accent); opacity: .55; }
+  .bdc-c:last-child { --c: var(--th-accent); opacity: 1; }
+  .bdc-c > span { position: absolute; left: 50%; bottom: -46px; transform: translateX(-50%); font: 600 26px/1 var(--th-body-font); color: var(--th-muted); white-space: nowrap; }
+  .bdc-ln { position: absolute; inset: 0 0 46px; width: 100%; height: calc(100% - 46px); overflow: visible; }
+  .bdc-ln path { fill: none; stroke: #ff6fa3; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: bdc-draw 1s ease-out 1s forwards; }
+  [data-p-trend="0"] .bdc-ln { display: none; }
+  @keyframes bdc-grow { to { transform: scaleY(1); } }
+  @keyframes bdc-draw { to { stroke-dashoffset: 0; } }
+</style>
+<div class="bdc">
+  <div class="bdc-top"><div><div class="bdc-t" data-rich="title"></div><div class="bdc-s">{{sub}}</div></div><div class="bdc-v" data-count="value" data-delay="0.4" data-dur="1.4"></div></div>
+  <div class="bdc-ch">
+    <div class="bdc-bars" data-list="bars"><template><div class="bdc-c" data-num="$2" data-color="$3"><span>{{$1}}</span></div></template></div>
+    <svg class="bdc-ln" viewBox="0 0 100 100" preserveAspectRatio="none"><path pathLength="1" d="M4 78 C 20 70, 30 72, 40 58 S 62 44, 72 34 S 90 14, 96 8" /></svg>
+  </div>
+</div>

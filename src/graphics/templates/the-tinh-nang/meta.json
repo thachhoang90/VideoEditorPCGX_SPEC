@@ -1,0 +1,15 @@
+{
+  "id": "the-tinh-nang",
+  "name": "Thẻ tính năng",
+  "group": "Thẻ & danh sách",
+  "description": "Lưới thẻ bo góc, mỗi thẻ có biểu tượng, tiêu đề và mô tả; thẻ đang nói tới có viền màu nhấn. Video nền tự mờ và tối khi thẻ hiện.",
+  "defaultDuration": 5,
+  "thumbAt": 1.2,
+  "sfx": "whoosh",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/the-tinh-nang",
+  "tags": ["the", "tinh nang", "feature", "luoi", "grid", "icon"],
+  "presets": [
+    { "id": "mot-cot", "name": "Danh sách 1 cột", "params": { "cols": "1", "cards": "zap | Cắt đoạn thừa tự động | Bỏ khoảng lặng, câu vấp\nwand | Phụ đề có hiệu ứng | Chọn kiểu trong 1 cú bấm\nrocket | Xuất 1080p nhanh | Không cần máy mạnh", "size": 42, "width": 88 } }
+  ]
+}

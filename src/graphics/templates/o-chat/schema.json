@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "name", "label": "Tên người gửi", "type": "text", "default": "Khách hàng", "group": "Nội dung" },
+    { "key": "initials", "label": "Chữ cái ảnh đại diện", "type": "text", "default": "K", "group": "Nội dung" },
+    { "key": "message", "label": "Tin nhắn", "type": "richtext", "default": "Edit 1 video mất [del]3 tiếng[/del] 10 phút", "group": "Nội dung", "help": "Phần trong [del]…[/del] bị gạch ngang sau khi gõ xong." },
+    { "key": "reply", "label": "Tin trả lời (để trống = không có)", "type": "richtext", "default": "", "group": "Nội dung" },
+    { "key": "replyInitials", "label": "Chữ cái người trả lời", "type": "text", "default": "Tôi", "group": "Nội dung" },
+    { "key": "size", "label": "Cỡ chữ", "type": "number", "default": 46, "min": 24, "max": 90, "step": 1, "unit": "px", "group": "Kiểu" },
+    { "key": "typing", "label": "Ba chấm đang gõ trong", "type": "number", "default": 0.9, "min": 0, "max": 10, "step": 0.1, "unit": "s", "group": "Thời gian" },
+    { "key": "strikeAt", "label": "Gạch ngang lúc", "type": "number", "default": 2.4, "min": 0, "max": 60, "step": 0.1, "unit": "s", "group": "Thời gian" },
+    { "key": "replyAt", "label": "Tin trả lời hiện lúc", "type": "number", "default": 3, "min": 0, "max": 60, "step": 0.1, "unit": "s", "group": "Thời gian" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 88, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "y", "label": "Dọc", "type": "number", "default": 40, "group": "Vị trí", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "slideUp", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Bật (pop)" }] }
+  ]
+}

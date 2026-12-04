@@ -1,6 +1,6 @@
 # Thành phần bên thứ ba và giấy phép
 
-Danh sách mọi thứ được đóng gói hoặc tải về cùng app, giấy phép và nguồn. Cập nhật lần cuối: 2.4 giai đoạn B (2026-12-04). Kiểm tra bằng `package.json` của từng gói trong `node_modules`, file LICENSE và README của bản build.
+Danh sách mọi thứ được đóng gói hoặc tải về cùng app, giấy phép và nguồn. Cập nhật lần cuối: 2.4 giai đoạn C (2026-12-04). Kiểm tra bằng `package.json` của từng gói trong `node_modules`, file LICENSE và README của bản build.
 
 ## 1. Công cụ đi kèm bản cài đặt Windows (từ 2.4)
 
@@ -23,7 +23,7 @@ Ghi chú về GPL của FFmpeg:
 |---|---|---|---|
 | react, react-dom | 19.3.1 | MIT | Giao diện |
 | zustand | 5.1.0 | MIT | Trạng thái |
-| lucide-react | 1.85.0 | ISC | Biểu tượng |
+| lucide-react | 1.85.0 | ISC | Biểu tượng của giao diện. Từ 2.4 C, `scripts/gen-icons.mjs` còn chép 119 biểu tượng (chỉ phần SVG, không sửa hình) vào `src/graphics/icons.generated.ts` để mẫu đồ họa dùng qua `data-icon`. Không có biểu tượng thương hiệu (YouTube, TikTok…) |
 | mediabunny, @mediabunny/aac-encoder | 1.66.5 | MPL-2.0 | Đọc / ghi MP4, giải mã / mã hóa qua WebCodecs (nhiều `Input` cho Video phủ) |
 | @mediapipe/tasks-vision (+ model `blaze_face_full_range.tflite`, `efficientdet_lite0.tflite`) | 1.2.3 | Apache-2.0 | Nhận diện mặt / người |
 | @fontsource/be-vietnam-pro | 5.3.0 | OFL-1.1 | Font giao diện và phụ đề |
@@ -31,6 +31,8 @@ Ghi chú về GPL của FFmpeg:
 | **24 font Google Fonts qua Fontsource** (mới ở 2.4 B): `@fontsource/{anton, bungee, chakra-petch, charm, cormorant-garamond, great-vibes, itim, lobster, pacifico, patrick-hand, paytone-one}` và `@fontsource-variable/{dancing-script, eb-garamond, inter, josefin-sans, lexend, lora, merriweather, montserrat, nunito, oswald, playfair-display, quicksand, roboto}` | 5.3.0 | OFL-1.1 | Thư viện font cho đồ họa và phụ đề. Chỉ đóng gói tập ký tự `latin` + `vietnamese` dạng woff2 (1992 KB cả 25 font kể cả Be Vietnam Pro). Danh sách kiểu chữ và kết quả kiểm tra ký tự ở `docs/font-check.md` |
 
 Font và OFL-1.1: giấy phép cho phép đóng gói kèm phần mềm, kể cả phần mềm bán, với điều kiện kèm bản quyền và văn bản giấy phép, không bán riêng file font, và bản sửa đổi không dùng "Reserved Font Name". App dùng nguyên file woff2 của Fontsource (đã cắt tập ký tự sẵn, không sửa thêm). Văn bản giấy phép của từng font được gộp vào `public/licenses/fonts-OFL.txt` (sinh bởi `scripts/fonts-catalog.mjs` từ file LICENSE trong từng gói), Vite chép vào `dist/licenses/` nên có trong `app.asar` và bản web.
+
+**Mẫu đồ họa** (`src/graphics/templates`, 34 mẫu từ 2.4 C) và hai bộ phong cách là mã của dự án. Mẫu chỉ học phong cách từ ảnh khung hình video mẫu người dùng gửi (bố cục, màu, kiểu chữ), không chép hình người, chữ hay logo của video đó. Chữ mẫu trong mẫu (tên "Thạch Hoàng", giá, số liệu…) là chữ ví dụ, người dùng sửa được. **Không lấy khối mẫu (block) nào của HyperFrames**, nên không có mục ghi công cho HyperFrames. Ảnh thu nhỏ của thư viện (`src/graphics/thumbs/*.webp`) do chính runtime của app vẽ từ các mẫu đó.
 
 Font người dùng tự nhập (.ttf, .otf, .woff, .woff2) chỉ lưu trên máy của họ (IndexedDB), không nằm trong file dự án và không được app phân phối. Quyền dùng font đó là trách nhiệm của người dùng.
 
@@ -70,6 +72,7 @@ Chưa làm: app chưa kèm một file tổng hợp văn bản giấy phép (THIR
 
 - **GSAP**: giấy phép "Standard No Charge" có điều khoản hạn chế dùng trong công cụ tạo hoạt ảnh không cần code. Đồ họa dùng HTML + CSS + Web Animations API (xem `docs/ke-hoach-2.4-do-hoa.md` mục 5.2).
 - **Remotion**: Free License cho cá nhân. Chưa đưa vào; chỉ cân nhắc ở giai đoạn F.
+- **Khối mẫu (blocks) của HyperFrames**: kế hoạch cho phép chép có ghi công nếu bỏ GSAP. Giai đoạn C không chép khối nào, vì các khối dựa vào GSAP timeline, và viết lại theo tham số của app thì gọn hơn.
 - **HyperFrames engine** (Puppeteer + chrome-headless-shell): không đưa vào. App dùng cùng mô hình (HTML + CSS + Web Animations API, tua theo thời gian) nhưng tự viết runtime nhỏ (`src/graphics/runtime`, mã của dự án) và chụp bằng cửa sổ Electron offscreen có sẵn: nhanh hơn capturePage gần gấp đôi, cho cùng kết quả với cùng thời điểm, không phải tải thêm trình duyệt.
 - **Bebas Neue, Caveat**: OFL-1.1 nhưng không có bộ ký tự tiếng Việt, bị script kiểm tra loại.
 

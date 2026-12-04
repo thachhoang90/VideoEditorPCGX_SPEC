@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "kind", "label": "Loại hạt", "type": "select", "default": "star", "group": "Nội dung", "options": [{ "value": "star", "label": "Sao 4 cánh" }, { "value": "dot", "label": "Chấm sáng" }, { "value": "plus", "label": "Dấu cộng" }, { "value": "heart", "label": "Tim" }] },
+    { "key": "count", "label": "Số hạt", "type": "select", "default": "24", "group": "Nội dung", "options": [{ "value": "12", "label": "Ít (12)" }, { "value": "24", "label": "Vừa (24)" }, { "value": "40", "label": "Nhiều (40)" }, { "value": "64", "label": "Rất nhiều (64)" }] },
+    { "key": "seed", "label": "Kiểu rải (số bất kỳ)", "type": "number", "default": 7, "min": 1, "max": 999, "step": 1, "group": "Nội dung" },
+    { "key": "size", "label": "Cỡ hạt", "type": "number", "default": 56, "min": 8, "max": 140, "step": 1, "unit": "px", "group": "Kiểu" },
+    { "key": "color", "label": "Màu hạt", "type": "color", "default": "", "theme": "accent", "group": "Kiểu" },
+    { "key": "area", "label": "Chiều cao vùng", "type": "number", "default": 100, "min": 10, "max": 100, "step": 1, "unit": "%", "group": "Vị trí" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 100, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" }
+  ]
+}

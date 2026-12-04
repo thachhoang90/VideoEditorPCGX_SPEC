@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "label", "label": "Chữ thêm", "type": "text", "default": "", "group": "Nội dung" },
+    { "key": "from", "label": "Đồng hồ bắt đầu từ", "type": "number", "default": 0, "min": 0, "max": 36000, "step": 1, "unit": "s", "group": "Nội dung" },
+    { "key": "format", "label": "Dạng giờ", "type": "select", "default": "mm:ss", "group": "Nội dung", "options": [{ "value": "mm:ss", "label": "phút:giây" }, { "value": "h:mm:ss", "label": "giờ:phút:giây" }] },
+    { "key": "align", "label": "Canh", "type": "select", "default": "left", "group": "Vị trí", "options": [{ "value": "left", "label": "Trái" }, { "value": "right", "label": "Phải" }] },
+    { "key": "x", "label": "Ngang", "type": "number", "default": 50, "group": "Vị trí", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "y", "label": "Dọc", "type": "number", "default": 7, "group": "Vị trí", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 90, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" }
+  ]
+}

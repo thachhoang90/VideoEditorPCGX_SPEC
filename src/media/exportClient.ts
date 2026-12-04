@@ -1,7 +1,7 @@
 // Main-thread side of the export: runs the worker, writes chunks to the sink,
 // supports cancel, then reads the file back to verify duration and size.
 import { ALL_FORMATS, BlobSource, Input, UrlSource } from 'mediabunny';
-import type { ExportJob, ExportWorkerIn, ExportWorkerOut, GfxFrameData } from './exportTypes';
+import type { ExportJob, ExportWorkerIn, ExportWorkerOut, GfxAnswer } from './exportTypes';
 import type { OutputSink } from './outputSink';
 import type { SourceRef } from './source';
 
@@ -20,11 +20,13 @@ export interface ExportResult {
   /** 2.4: "Video phủ" frames drawn (missing = frames whose picture was not available). */
   overlays?: { drawn: number; tilted: number; missing: number };
   /** 2.4 B: graphics frames drawn (empty = nothing visible), time the encoder waited for them. */
-  graphics?: { frames: number; empty: number; waitMs: number };
+  graphics?: { frames: number; empty: number; reused?: number; waitMs: number };
+  /** 2.4 C: frames drawn with a canvas layout. */
+  layout?: { frames: number };
 }
 
 /** 2.4 B: graphics layer at timeline time t (desktop: offscreen window). */
-export type GraphicsProvider = (t: number) => Promise<GfxFrameData | null>;
+export type GraphicsProvider = (t: number) => Promise<GfxAnswer>;
 
 export interface RunningExport {
   promise: Promise<ExportResult>;
@@ -65,7 +67,7 @@ export function runExport(job: ExportJob, sink: OutputSink, onProgress: (p: numb
             break;
           }
           graphics(msg.t).then(
-            (frame) => !settled && worker.postMessage({ type: 'gfx', id: msg.id, frame } satisfies ExportWorkerIn, frame ? [frame.data.buffer as ArrayBuffer] : []),
+            (frame) => !settled && worker.postMessage({ type: 'gfx', id: msg.id, frame } satisfies ExportWorkerIn, frame && 'data' in frame ? [frame.data.buffer as ArrayBuffer] : []),
             (err) => void fail(new Error(`Lỗi lớp đồ họa: ${(err as Error)?.message ?? err}`)),
           );
           break;
@@ -76,7 +78,7 @@ export function runExport(job: ExportJob, sink: OutputSink, onProgress: (p: numb
               settled = true;
               worker.terminate();
               onProgress(1, 'Xong');
-              resolve({ duration: msg.duration, frames: msg.frames, audioEncoder: msg.audioEncoder, transitions: msg.transitions, overlays: msg.overlays, graphics: msg.graphics });
+              resolve({ duration: msg.duration, frames: msg.frames, audioEncoder: msg.audioEncoder, transitions: msg.transitions, overlays: msg.overlays, graphics: msg.graphics, layout: msg.layout });
             })
             .catch((err) => fail(new Error(`Lỗi đóng file: ${(err as Error)?.message ?? err}`)));
           break;

@@ -1,0 +1,16 @@
+{
+  "id": "chip",
+  "name": "Chip / pill",
+  "group": "Thẻ & danh sách",
+  "description": "Một hoặc nhiều chip bo tròn có biểu tượng, bật lên lần lượt; 4 kiểu: đặc, nền thẻ, viền, kính mờ.",
+  "defaultDuration": 3,
+  "thumbAt": 1.5,
+  "sfx": "pop",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/chip",
+  "tags": ["chip", "pill", "tag", "nhan", "huy hieu"],
+  "presets": [
+    { "id": "mot-chip", "name": "Một chip", "params": { "chips": "flame | Đang hot", "size": 54, "y": 20 } },
+    { "id": "kinh-mo", "name": "Chip kính mờ", "params": { "look": "glass", "chips": "clock | 5 phút\nscissors | 0 đồng\nwand | 1 cú bấm" } }
+  ]
+}

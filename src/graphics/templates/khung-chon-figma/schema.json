@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "text", "label": "Chữ trong khung (có thể trống)", "type": "richtext", "default": "", "group": "Nội dung" },
+    { "key": "name", "label": "Tên trên con trỏ", "type": "text", "default": "Thạch", "group": "Nội dung" },
+    { "key": "sizeLabel", "label": "Nhãn kích thước", "type": "text", "default": "1080 × 640", "group": "Nội dung" },
+    { "key": "color", "label": "Màu khung", "type": "color", "default": "#0D99FF", "group": "Kiểu" },
+    { "key": "size", "label": "Cỡ chữ", "type": "number", "default": 90, "min": 30, "max": 200, "step": 2, "unit": "px", "group": "Kiểu" },
+    { "key": "boxH", "label": "Chiều cao khung", "type": "number", "default": 520, "min": 80, "max": 1800, "step": 10, "unit": "px", "group": "Vị trí" },
+    { "key": "width", "label": "Bề rộng khung", "type": "number", "default": 70, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "none", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }] }
+  ]
+}

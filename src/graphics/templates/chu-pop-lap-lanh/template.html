@@ -1,0 +1,16 @@
+<style>
+  /* Chữ bật từng ký tự, quanh chữ có các ngôi sao lấp lánh (vị trí cố định theo "hạt giống"). */
+  .cpl { position: relative; text-align: center; padding: 40px 20px; }
+  .cpl-t { position: relative; z-index: 1; font-family: var(--th-title-font); font-weight: 900; font-style: var(--th-title-style); font-size: calc(var(--p-size) * 1px); line-height: 1.05; color: var(--th-text); text-shadow: 0 6px 0 rgba(0,0,0,.18), 0 10px 30px rgba(0,0,0,.35); }
+  [data-p-uppercase="1"] .cpl-t { text-transform: uppercase; }
+  .cpl-sp { position: absolute; inset: -6% -4%; }
+  .cpl-sp > i { width: calc(var(--s) * 70px); height: calc(var(--s) * 70px); margin: calc(var(--s) * -35px); background: var(--p-sparkColor); clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); opacity: 0; transform: scale(0) rotate(calc(var(--r) * 1deg)); animation: cpl-tw 1.4s ease-in-out calc(.35s + var(--d) * 1.2s) infinite; }
+  .cpl-sp > i:nth-child(3n) { background: var(--th-text); }
+  .cpl-sp > i:nth-child(odd) { top: calc(var(--y) * .3%); }
+  .cpl-sp > i:nth-child(even) { top: calc(70% + var(--y) * .3%); }
+  @keyframes cpl-tw { 0% { opacity: 0; transform: scale(0) rotate(0deg); } 45% { opacity: 1; transform: scale(1) rotate(45deg); } 100% { opacity: 0; transform: scale(.2) rotate(90deg); } }
+</style>
+<div class="cpl">
+  <div class="cpl-sp" data-particles="{{sparkles}}" data-seed="5"></div>
+  <div class="cpl-t" data-rich="text" data-anim="pop" data-by="char" data-stagger="0.04" data-dur="0.3"></div>
+</div>

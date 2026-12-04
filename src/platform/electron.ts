@@ -71,6 +71,8 @@ export interface GfxFrame {
 export interface GfxStats {
   frames: number;
   empty: number;
+  /** 2.4 C: frames answered "same" (graphics unchanged). */
+  reused?: number;
   retries: number;
   ms: number;
   scale: number;
@@ -129,7 +131,7 @@ export interface PcgxBridge {
   openExternal(url: string): Promise<void>;
   /** 2.4 B: graphics layer of the export (offscreen window in the main process). */
   gfxOpen?(args: { html: string; scene: unknown; fonts: unknown; width: number; height: number }): Promise<{ id: number; scale: number }>;
-  gfxFrame?(id: number, t: number): Promise<GfxFrame | null>;
+  gfxFrame?(id: number, t: number): Promise<GfxFrame | null | { same: true }>;
   gfxClose?(id: number): Promise<GfxStats | null>;
 }
 

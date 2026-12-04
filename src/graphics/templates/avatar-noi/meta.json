@@ -1,0 +1,11 @@
+{
+  "id": "avatar-noi",
+  "name": "Avatar nối đường kẻ",
+  "group": "Sơ đồ & quy trình",
+  "description": "Các vòng tròn ảnh đại diện (chữ cái, tên) hiện lần lượt, đường kẻ vẽ dần nối chúng: đội nhóm, chuỗi người, các bước.",
+  "defaultDuration": 3.5,
+  "thumbAt": 2.6,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/avatar-noi",
+  "tags": ["avatar", "doi nhom", "team", "noi", "so do", "nguoi"]
+}

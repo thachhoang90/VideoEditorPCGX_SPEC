@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme", "backdrop"],
+  "params": [
+    { "key": "tree", "label": "Cây thư mục", "type": "list", "fields": ["tên", "biểu tượng"], "default": "Du-an-video | folder-open\n-footage | folder\n--clip-01.mp4 | film\n--clip-02.mp4 | film\n-phu-de.srt | file-text\n-nhac-nen.mp3 | audio\n-video-xuat.mp4 | file-video", "group": "Nội dung", "help": "Thêm dấu \"-\" ở đầu dòng để lùi vào 1 cấp (\"--\" = 2 cấp)." },
+    { "key": "size", "label": "Cỡ chữ", "type": "number", "default": 40, "min": 20, "max": 80, "step": 1, "unit": "px", "group": "Kiểu" },
+    { "key": "gap", "label": "Cách nhau (thời gian)", "type": "number", "default": 0.22, "min": 0, "max": 2, "step": 0.02, "unit": "s", "group": "Kiểu" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 78, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "pop", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Bật (pop)" }] }
+  ]
+}

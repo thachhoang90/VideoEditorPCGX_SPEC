@@ -1,0 +1,14 @@
+{
+  "id": "mui-ten-buoc",
+  "name": "Mũi tên nối các bước",
+  "group": "Sơ đồ & quy trình",
+  "description": "Các bước của một quy trình hiện lần lượt, mũi tên vẽ dần nối bước trước với bước sau; xếp dọc hoặc ngang.",
+  "defaultDuration": 4,
+  "thumbAt": 3.2,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/mui-ten-buoc",
+  "tags": ["buoc", "quy trinh", "step", "mui ten", "arrow", "flow"],
+  "presets": [
+    { "id": "ngang", "name": "Các bước xếp ngang", "params": { "dir": "row", "width": 96, "size": 34, "steps": "camera | Quay\nscissors | Cắt\nsparkles | Hiệu ứng\nsend | Đăng" } }
+  ]
+}

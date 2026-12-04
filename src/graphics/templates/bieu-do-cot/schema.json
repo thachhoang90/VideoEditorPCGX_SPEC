@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme", "backdrop"],
+  "params": [
+    { "key": "title", "label": "Tiêu đề", "type": "richtext", "default": "Engagement", "group": "Nội dung" },
+    { "key": "sub", "label": "Dòng phụ", "type": "text", "default": "sau khi edit lại", "group": "Nội dung" },
+    { "key": "value", "label": "Số lớn", "type": "text", "default": "+42%", "group": "Nội dung" },
+    { "key": "bars", "label": "Các cột", "type": "list", "fields": ["nhãn", "chiều cao 0–100", "màu"], "default": "T2 | 30\nT3 | 42\nT4 | 38\nT5 | 60\nT6 | 74\nT7 | 92", "group": "Nội dung" },
+    { "key": "trend", "label": "Đường xu hướng", "type": "bool", "default": true, "group": "Kiểu" },
+    { "key": "chartH", "label": "Chiều cao biểu đồ", "type": "number", "default": 440, "min": 200, "max": 900, "step": 10, "unit": "px", "group": "Kiểu" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 86, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "slideUp", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Bật (pop)" }] },
+    { "key": "inDur", "label": "Thời gian vào", "type": "number", "default": 0.45, "group": "Vào / nhấn / ra", "min": 0.05, "max": 3, "step": 0.05, "unit": "s" }
+  ]
+}

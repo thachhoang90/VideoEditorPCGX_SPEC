@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme", "backdrop"],
+  "params": [
+    { "key": "icon", "label": "Biểu tượng", "type": "text", "default": "users", "group": "Nội dung" },
+    { "key": "value", "label": "Số", "type": "text", "default": "12.500", "group": "Nội dung" },
+    { "key": "label", "label": "Nhãn", "type": "richtext", "default": "người theo dõi mới", "group": "Nội dung" },
+    { "key": "trend", "label": "Chip xu hướng (trống = ẩn)", "type": "text", "default": "+38% tuần này", "group": "Nội dung" },
+    { "key": "trendIcon", "label": "Biểu tượng xu hướng", "type": "select", "default": "trending-up", "group": "Nội dung", "options": [{ "value": "trending-up", "label": "Tăng" }, { "value": "trending-down", "label": "Giảm" }, { "value": "zap", "label": "Tia sét" }, { "value": "flame", "label": "Lửa" }] },
+    { "key": "down", "label": "Màu giảm (đỏ)", "type": "bool", "default": false, "group": "Kiểu" },
+    { "key": "size", "label": "Cỡ số", "type": "number", "default": 150, "min": 50, "max": 280, "step": 2, "unit": "px", "group": "Kiểu" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 80, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "pop", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Bật (pop)" }] }
+  ]
+}

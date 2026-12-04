@@ -1,0 +1,25 @@
+<style>
+  /* Ô chat: ba chấm "đang gõ", tin nhắn gõ từng chữ, phần [del] bị gạch ngang sau đó; có thể có tin trả lời. */
+  .och { display: flex; flex-direction: column; gap: 22px; font-family: var(--th-body-font); }
+  .och-m { display: flex; align-items: flex-end; gap: 18px; }
+  .och-av { flex: none; width: 88px; height: 88px; border-radius: 50%; background: var(--th-accent); color: #141414; font: 800 34px/88px var(--th-body-font); text-align: center; }
+  .och-bw { position: relative; max-width: 80%; }
+  .och-n { font: 700 28px/1.2 var(--th-body-font); color: var(--th-text); opacity: .85; margin: 0 0 8px 6px; text-shadow: 0 2px 10px rgba(0,0,0,.4); }
+  .och-b { position: relative; background: var(--th-card); color: var(--th-card-text); border-radius: 36px 36px 36px 10px; padding: 26px 34px; font-weight: 500; font-size: calc(var(--p-size) * 1px); line-height: 1.32; box-shadow: var(--th-shadow); min-width: 120px; min-height: 1.32em; }
+  .och-dots { position: absolute; left: 34px; top: 50%; display: flex; gap: 10px; transform: translateY(-50%); animation: och-hide .01s linear calc(var(--p-typing) * 1s) forwards; }
+  .och-dots i { width: 16px; height: 16px; border-radius: 50%; background: var(--th-muted); animation: och-dot .9s ease-in-out infinite; }
+  .och-dots i:nth-child(2) { animation-delay: .15s; } .och-dots i:nth-child(3) { animation-delay: .3s; }
+  .och-r { flex-direction: row-reverse; animation: och-in .4s cubic-bezier(.2,.8,.2,1) calc(var(--p-replyAt) * 1s) both; }
+  .och-r .och-b { background: var(--th-accent); color: #141414; border-radius: 36px 36px 10px 36px; }
+  .och-r .och-n { text-align: right; margin: 0 6px 8px 0; }
+  .och-r .och-av { background: var(--th-card); color: var(--th-card-text); }
+  .och-r:has(.och-b:empty) { display: none; }
+  .och-b .rt-del { color: inherit; }
+  @keyframes och-dot { 0%, 100% { transform: translateY(0); opacity: .45; } 50% { transform: translateY(-8px); opacity: 1; } }
+  @keyframes och-hide { to { visibility: hidden; } }
+  @keyframes och-in { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: none; } }
+</style>
+<div class="och">
+  <div class="och-m"><div class="och-av">{{initials}}</div><div class="och-bw"><div class="och-n">{{name}}</div><div class="och-b"><span class="och-dots"><i></i><i></i><i></i></span><span data-rich="message" data-anim="typewriter" data-stagger="0.035" data-delay="{{typing}}" data-strike="{{strikeAt}}"></span></div></div></div>
+  <div class="och-m och-r"><div class="och-av">{{replyInitials}}</div><div class="och-bw"><div class="och-b" data-rich="reply" data-anim="blur" data-delay="{{replyAt}}"></div></div></div>
+</div>

@@ -1,0 +1,15 @@
+{
+  "id": "tieu-de-lon",
+  "name": "Tiêu đề lớn",
+  "group": "Chữ & tiêu đề",
+  "description": "Tiêu đề to theo font và màu của bộ phong cách, có dòng nhỏ phía trên và dòng phụ; chữ đặc, viền rỗng hoặc phát sáng.",
+  "defaultDuration": 3,
+  "sfx": "whoosh",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/tieu-de-lon",
+  "tags": ["tieu de", "title", "chu to", "headline"],
+  "presets": [
+    { "id": "vien-rong", "name": "Chữ viền rỗng to", "params": { "title": "HIỆU ỨNG", "look": "outline", "size": 170, "uppercase": true, "anim": "pop", "y": 18 } },
+    { "id": "co-dong-phu", "name": "Có dòng nhỏ + dòng phụ", "params": { "kicker": "Mẹo số 1", "title": "Cắt đoạn [hl]thừa[/hl] tự động", "sub": "Không cần tua từng giây", "size": 92, "anim": "slideUp" } }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "checklist",
+  "name": "Checklist tích / gạch",
+  "group": "Thẻ & danh sách",
+  "description": "Danh sách hiện lần lượt, ô vuông được tích (dấu tích vẽ dần); dòng có \"| x\" bị gạch ngang và đánh dấu chéo đỏ.",
+  "defaultDuration": 4,
+  "thumbAt": 3.4,
+  "sfx": "tick",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/checklist",
+  "tags": ["checklist", "danh sach", "tich", "gach", "todo"]
+}

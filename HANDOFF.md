@@ -8,8 +8,9 @@ Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản W
 
 - **Giai đoạn A đã xong** và người dùng đã thử đạt 7/7 bước trên Windows: Video phủ, công cụ FFmpeg / yt-dlp, bản cài NSIS, spike chụp HTML.
 - **Giai đoạn B đã xong**: làn Đồ họa HTML (xem trước + xuất desktop), thư viện 25 font tiếng Việt, mẫu "Chữ", phụ đề kiểu mới. Người dùng thử trên Windows: đạt phần đồ họa, xuất và phụ đề. Chưa tìm thấy nút nhập font (nằm cuối danh sách font), nên phần nhập font chưa được thử. Cảnh báo bản web chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-B.
+- **Giai đoạn C đã xong** (chưa thử trên Windows): thư viện 34 mẫu / 55 mục có ảnh thu nhỏ và tìm kiếm, 4 bố cục vẽ trên khung video, 2 bộ phong cách, xuất nhanh hơn. Ngoài ra sửa các việc còn lại của B: nút nhập font ở đầu danh sách, mục "Font của tôi", giao diện ở 125–150 %. Chi tiết ở `docs/test-report.md` mục 2.4-C.
 - `package.json` là **2.4.0** (người dùng tự đổi ở commit 048023d). Người dùng tự chọn số phiên bản, phải hỏi trước khi đổi.
-- Schema dự án **version 6**; công thức `.style.json` version 2.
+- Schema dự án **version 7**; công thức `.style.json` version 2.
 - Phát hành trước: tag `v1.2.3`, `v2.3.6`, `v2.3.8` có Release. **2.4 chưa có tag.**
 
 ## 2. Đã làm trong giai đoạn A
@@ -103,9 +104,30 @@ Thiết kế theo kế hoạch mục 5.2 (mô hình HyperFrames: HTML + CSS + We
 
 **Tài liệu**: CHANGELOG, KNOWN_ISSUES mục 13, `docs/timeline-schema.md` (v6), `docs/third-party.md` (24 font, fontkit), `docs/font-check.md`, `docs/test-report.md` mục 2.4-B, README, hướng dẫn trong app (trang "Đồ họa" và "Font và phụ đề kiểu mới").
 
-## 4. Kết quả kiểm thử
+## 4. Đã làm trong giai đoạn C
 
-Xem `docs/test-report.md` mục 2.4-B và 2.4-A. Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
+Thiết kế theo kế hoạch mục 2 (danh mục thành phần) và 5.2 (bố cục). Không dùng GSAP, không lấy khối mẫu nào của HyperFrames.
+
+**Bản đồ file**
+
+| Phần | File |
+|---|---|
+| Mẫu | `src/graphics/templates/<id>/` (34 thư mục). `meta.json` có `group`, `tags` (từ khóa tìm kiếm, không dấu), `presets`, `layout` (`blur` / `split` / `fullscreen` / `punch`), `thumbAt` (thời điểm chụp ảnh thu nhỏ), `thumbFrame` (ảnh thu nhỏ đặt mẫu lên người nói giả), `sfx` (tiếng gợi ý, để dành cho giai đoạn D). Nhóm tham số dùng chung (`"use": [...]` trong `schema.json`) ở `src/graphics/common.ts`: Vị trí, Vào / nhấn / ra, Màu & font (theo bộ phong cách), Video nền khi hiện |
+| Runtime (mở rộng) | `src/graphics/runtime/main.ts`. Lệnh mới: `data-list` (lặp theo tham số danh sách), `data-icon` (biểu tượng từ `src/graphics/icons.generated.ts`, sinh bởi `scripts/gen-icons.mjs`), `data-count`, `data-clock`, `data-particles` (theo seed), `data-color`, `data-num`. Biến `--p-<khóa>` cho từng tham số và `--th-*` cho theme. Trình kiểm tra trong `model.ts` biết các lệnh này |
+| Theme và bộ phong cách | `src/graphics/theme.ts` (`DEFAULT_THEME`, `STYLE_KITS`, `normalizeTheme`, `onBackgroundVars`); `src/graphics/kitApply.ts` (`applyKit` thuần: theme, xóa màu / font riêng gắn theme, kiểu phụ đề, chuyển cảnh `auto: 'kit'`); `src/state/kitActions.ts` (một bước hoàn tác, thông báo). Tham số gắn theme có mặc định `''`, `resolveParams` điền từ theme; `paramVars(def, params, raw)` chỉ đặt `--th-*` riêng khi người dùng tự chọn. `applyBackgroundContrast` đổi màu chữ của đồ họa nằm trên nền toàn màn hình màu sáng |
+| Bố cục | `src/graphics/layout.ts` (đoạn bố cục lấy từ làn Đồ họa, `docLayout`), `src/graphics/layoutState.ts` (trạng thái tại t, thuần, dùng cả trong worker), `src/media/layoutDraw.ts` (vẽ lên canvas: làm mờ trên bản thu nhỏ, chia đôi, nền, phóng to). Gọi từ `media/player.ts` (xem trước) và `media/export.worker.ts` (xuất) |
+| Thư viện | `src/graphics/library.ts` (`fold` bỏ dấu, `libraryGroups`, `GROUP_ORDER`), `src/graphics/thumbs.ts` + `src/graphics/thumbs/*.webp` (55 ảnh, 320×200, khoảng 300 KB), `src/ui/GraphicsLibrary.tsx` (bộ phong cách, Font của tôi, tìm kiếm, nhóm, thẻ kéo thả), `src/ui/MyFonts.tsx` |
+| Ảnh thu nhỏ và trang thử | `scripts/gen-thumbs.mjs` (chạy Vite + trang `?gfxlab`, chụp bằng Playwright; `--check`), `src/graphics/lab.ts`, `scripts/gfx-sheet.mjs` |
+| Xuất nhanh hơn | `electron/graphics.ts`: `frameAt(job, t, reuse)` trả "giống khung trước" khi chữ ký lớp đồ họa không đổi (biến `PCGX_GFX_NO_REUSE` tắt để đo). Worker dùng lại ảnh cũ |
+| Schema v7 | `src/core/types.ts` (`ProjectDoc.theme`, `styleKit`, `ClipTransition.auto: 'kit'`), `src/core/project.ts` |
+
+**Giao diện 125–150 %**: `src/ui/TopBar.tsx` (lớp `tb-label3`, `tb-long` / `tb-short`), `src/styles/theme.css` (điểm ngắt 1320 px và 1200 px, `.rt-toolbar select`, `.row.field`). E2E `g12` đo chữ bị cắt ở 4 cỡ khung.
+
+**Tài liệu**: CHANGELOG, KNOWN_ISSUES mục 14, `docs/timeline-schema.md` (v7), `docs/third-party.md` (biểu tượng lucide, không có khối HyperFrames), `docs/test-report.md` mục 2.4-C, README, hướng dẫn trong app (trang "Bộ phong cách và bố cục khung hình", cập nhật trang Đồ họa và Font).
+
+## 5. Kết quả kiểm thử
+
+Xem `docs/test-report.md` mục 2.4-C, 2.4-B và 2.4-A. Tóm tắt giai đoạn C: typecheck đạt, unit 231/231, E2E 43/43, smoke Electron giai đoạn C 26/26 (dựng lại 2 đoạn 15 giây theo 2 bộ, so 1:1 9 khung: 8 mẫu + 4 bố cục), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 đạt. Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
 
 ```bash
 npm ci && npm run gen:fixtures && npm run build
@@ -131,11 +153,21 @@ Smoke đồ họa (giai đoạn B). Cần màn ảo đủ lớn để khung xem 
 xvfb-run -a -s "-screen 0 2000x2600x24" node tests/electron-smoke-gfx.cjs
 ```
 
+Smoke giai đoạn C (cùng điều kiện, ghi `test-results/v24c-*.png` và `v24c-gfx.json`):
+
+```bash
+xvfb-run -a -s "-screen 0 2000x2600x24" node tests/electron-smoke-gfxc.cjs
+```
+
+Ảnh thu nhỏ của thư viện: `node scripts/gen-thumbs.mjs` (sau khi sửa mẫu), `node scripts/gen-thumbs.mjs --check` (chỉ kiểm tra). Bộ biểu tượng: `node scripts/gen-icons.mjs`.
+
 Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-capture.cjs --no-sandbox`. Sinh lại danh mục font: `node scripts/fonts-catalog.mjs`.
 
-## 5. Chưa kiểm thử được
+## 6. Chưa kiểm thử được
 
-`KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–13.
+`KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–14.
+
+- Giai đoạn C chưa chạy trên Windows: bố cục và đồ họa khi xuất, tốc độ xuất, giao diện ở 125 % / 150 % thật (mới thử bằng cỡ khung tương đương), nút nhập font mới, video người nói thật với Chia đôi và Phóng to.
 
 - Giai đoạn B chưa chạy trên Windows: chụp lớp đồ họa offscreen (có GPU hoặc không), nhánh tự mở lại ở tỷ lệ 2 khi cửa sổ bị giới hạn cỡ, tốc độ xuất có đồ họa, font nhập thật (.ttf / .otf của người dùng).
 
@@ -144,7 +176,7 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 - Video HEVC thật từ điện thoại (mới thử file HEVC tổng hợp).
 - Spike chụp HTML trên Windows có GPU.
 
-## 6. Trạng thái release
+## 7. Trạng thái release
 
 - Trên GitHub đã có tag và Release `v0.1.0`, `v1.2.3`, `v2.3.6`, `v2.3.8` (người dùng đẩy, workflow cũ `release.yml` build), mỗi Release chỉ có file `…-portable.exe`, **không có `latest.yml`**. Chưa có tag 2.4. Bản cài đặt lấy từ artifact CI sẽ thấy Release v2.3.8 là mới nhất và báo trong Cài đặt → Cập nhật ứng dụng rằng bản đó chưa có file cập nhật; hết khi có Release 2.4 trở lên do `windows.yml` đăng.
 - `package.json` đã là 2.4.0. Người dùng quyết định khi nào push tag `v2.4.0` (sau giai đoạn B hay đợi các giai đoạn sau).
@@ -152,7 +184,7 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 - Mỗi lần push nhánh, workflow chạy build và thử cài / cập nhật / gỡ, nhưng không đăng gì.
 - Pages tự deploy khi nhánh mặc định được push.
 
-## 7. Quyết định đã chốt và lý do
+## 8. Quyết định đã chốt và lý do
 
 - (Giữ từ trước) phụ đề lưu theo thời gian timeline; một làn video chính; chuyển cảnh nằm trong đầu đoạn sau; morph cut tự làm; không tạo nhánh `main`.
 - **Video phủ là làn riêng** (`overlay`), không trộn vào làn Ảnh: có tiếng, tốc độ, nguồn video. Ảnh vẫn đưa vào được khi cần khung hoặc keyframe.
@@ -175,16 +207,26 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 - **Font nhập lưu ngoài dự án** (IndexedDB theo SHA-256): file dự án nhỏ, không phân phối lại font có thể có bản quyền; đổi máy thì app báo font cần nhập.
 - **Chỉ đóng gói tập ký tự latin + vietnamese** của font: 25 font chỉ 1992 KB.
 
+- **Bố cục vẽ trên canvas video** (`layoutDraw.ts`), không trong runtime HTML: làm mờ / chia đôi cần chính khung video, mà cửa sổ chụp đồ họa chỉ có lớp trong suốt. Cùng một mã chạy ở xem trước và worker xuất.
+- **Làm mờ trên bản thu nhỏ** (chia 4 khi mờ ≥ 8 px, chia 2 khi ≥ 4 px) rồi phóng lại: làm mờ cả khung 1080×1920 tốn khoảng 63 ms mỗi khung, sau khi đổi thì xuất nhanh hơn khoảng 1,5 lần (14,9 → 22,1 khung/giây). Ảnh đã mờ nên không thấy khác.
+- **Tham số gắn theme lưu `''`** thay vì chép màu của bộ vào từng mục: đổi bộ thì mọi mục đổi theo, file nhỏ, và biết được mục nào người dùng tự chọn màu.
+- **Áp bộ phong cách là hàm thuần + một commit**: Ctrl+Z một lần trả về đúng dự án trước (E2E so cả JSON). Chuyển cảnh bộ đặt mang `auto: 'kit'` để đổi / bỏ bộ không đụng chuyển cảnh khác.
+- **Ảnh thu nhỏ do runtime vẽ** và đóng gói sẵn (webp), không vẽ lúc mở app: mở tab nhanh, ảnh giống hệt đồ họa thật. Đổi mẫu thì chạy lại `gen-thumbs.mjs`; unit test báo khi thiếu ảnh.
+- **Chữ trên nền sáng tự đổi màu** chỉ cho đồ họa, chỉ khi người dùng chưa tự chọn: bộ Kem – Cam có chữ màu kem dùng trên video tối; trên nền kem thì không đọc được.
+- **Không lấy khối HyperFrames**: các khối dùng GSAP timeline; viết lại theo tham số và runtime của app gọn hơn, không phải ghi công.
+
 **Đã thử nhưng loại:**
 - Đặt `lastExport` trước bước FFmpeg: test (và người dùng) đọc file khi tiếng chưa được chuẩn hóa. Nay `lastExport` chỉ được gán khi file đã xong.
 - Spike: font `file://` (bị CORS chặn), custom property `inherits:false` (không tới `::before`), hoạt ảnh "ra" `fill:'both'` (đè hoạt ảnh vào).
+- Giai đoạn C: ảnh thu nhỏ vẽ khi mở app (chậm, 55 lần dựng cảnh); làm mờ cả khung 1080×1920 bằng `ctx.filter = 'blur()'` (khoảng 63 ms mỗi khung); tô hộp vàng của cả cụm từ nhấn ngay từ từ đầu (lộ hộp trống); để màu kem của bộ trên nền kem.
 - Giai đoạn B: menu chọn font dạng popup (bị cột Thuộc tính cuộn cắt mất, nay nằm trong luồng); so điểm ảnh bằng độ mờ hoặc ở khung thu nhỏ (không ổn định với chữ mảnh, xem trên); Bebas Neue và Caveat (thiếu dấu tiếng Việt).
 - Dựng bộ cài NSIS trên Linux bằng Wine: Wine 64-bit trong container không chạy được trình tạo uninstaller 32-bit (`free(): invalid pointer`). Bộ cài chỉ build trên `windows-latest`.
 
-## 8. Lệnh và hạn chế môi trường
+## 9. Lệnh và hạn chế môi trường
 
 - Lệnh: `npm run dev` · `npm run typecheck` · `npm run test:unit` · `npm run build` · `npm run test:e2e` (cần build + fixtures) · `npm run build:electron` · `npm run fetch:tools` · `npm run dist:win` (bộ cài + lite, trên Windows) · `npm run dist:win:setup` · `npm run dist:win:lite`.
 - Playwright ghim `@playwright/test` 1.63.0. E2E dài nên ghi log ra file. Không build lại `dist/` khi E2E đang chạy; `build:electron` cũng ghi đè `dist/`. Playwright xóa `test-results/` mỗi lần chạy: chạy smoke Electron sau E2E.
+- E2E `g12-v24c` ghi ảnh vào `docs/screenshots/21–22`; ảnh 23–26 lấy từ smoke giai đoạn C (dải khung, so sánh chia đôi) và `scripts/gfx-sheet.mjs` (bảng 55 ảnh thu nhỏ), chép tay.
 - E2E `g11-v24b` ghi ảnh vào `docs/screenshots/15–17`; smoke đồ họa ghi `test-results/v24b-compare-*.png` (trái: xem trước, phải: file xuất). Ảnh 18–20 trong `docs/screenshots` là bản thu nhỏ 50% của ba ảnh so sánh đó.
 - Cloud:
   - không push tag; không có key ElevenLabs / Gemini;
@@ -194,11 +236,18 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 - `package-lock.json`: gói `@mediapipe/tasks-vision` cũng mang version `1.2.3`, đừng thay chuỗi version hàng loạt.
 - Xem kết quả workflow: `gh api "repos/thachhoang90/VideoEditorPCGX_SPEC/actions/runs?branch=claude/dazzling-brown-3ywxr6"`. File `install-smoke.json` và ảnh chụp nằm trong artifact `install-test`.
 
-## 9. Bước tiếp theo (ưu tiên giảm dần)
+## 10. Bước tiếp theo (ưu tiên giảm dần)
 
-1. **Giai đoạn C**, prompt đầy đủ ở `docs/prompts/2.4-giai-doan-C.md`. Việc 0: đưa nút "Nhập font" ra chỗ dễ thấy, vì người dùng không tìm thấy nút này. Phần còn lại: khoảng 35 mẫu theo danh mục kế hoạch mục 2 (thêm thư mục trong `src/graphics/templates`, có ảnh thu nhỏ, tìm kiếm trong tab Đồ họa), biến theme, bố cục (làm mờ nền khi có thẻ, chia đôi, thẻ toàn màn hình, punch-in theo từ nhấn), hai bộ phong cách dựng sẵn. Runtime đã có sẵn hoạt ảnh vào / nhấn / ra và chữ giàu định dạng để dùng lại.
-2. Người dùng chọn thời điểm push tag `v2.4.0`.
-3. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
-4. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
-5. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).
-6. Có thể làm thêm cho đồ họa: kiểm tra dấu tiếng Việt khi nhập font (dùng `document.fonts.check` hoặc đọc bảng cmap), gộp các file Bold / Italic của cùng họ font.
+1. **Người dùng thử giai đoạn C trên Windows** (danh sách 7 bước ở `docs/test-report.md` mục 2.4-C): màn hình 125 / 150 %, bộ phong cách + Ctrl+Z, bố cục, xuất 30–60 giây và thời gian xuất, nhập font. Sửa lỗi theo kết quả.
+2. **Giai đoạn D — Âm thanh** (`docs/prompts/2.4-cac-giai-doan.md`): tiếng hiệu ứng tạo bằng thuật toán, mẫu đồ họa gợi ý tiếng khi vào / ra, ducking nhạc, hòa âm ở điểm cắt.
+3. Người dùng chọn thời điểm push tag `v2.4.0`.
+4. Có thể làm thêm cho đồ họa:
+   - tham số ảnh trong mẫu (Lưới ô trôi, Thẻ nghiêng 3D đang dùng ô màu);
+   - bộ phong cách của người dùng (lưu / sửa theme);
+   - ảnh thu nhỏ theo bộ đang chọn;
+   - chữ phụ đề tự đổi màu trên nền sáng;
+   - kiểm tra dấu tiếng Việt khi nhập font;
+   - gộp file Bold / Italic cùng họ.
+5. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
+6. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
+7. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).

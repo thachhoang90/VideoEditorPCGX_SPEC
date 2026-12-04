@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "name", "label": "Tên", "type": "text", "default": "minh.anh_99", "group": "Nội dung" },
+    { "key": "initials", "label": "Chữ cái ảnh đại diện", "type": "text", "default": "MA", "group": "Nội dung" },
+    { "key": "comment", "label": "Bình luận", "type": "richtext", "default": "Phụ đề này làm bằng app gì vậy ạ? 😍", "group": "Nội dung" },
+    { "key": "meta", "label": "Dòng nhỏ", "type": "text", "default": "2 giờ trước · Trả lời", "group": "Nội dung" },
+    { "key": "likes", "label": "Lượt thích (sau)", "type": "text", "default": "1.248", "group": "Nội dung" },
+    { "key": "likesFrom", "label": "Lượt thích (trước)", "type": "number", "default": 1247, "min": 0, "max": 100000000, "step": 1, "group": "Nội dung" },
+    { "key": "heartAt", "label": "Thả tim lúc", "type": "number", "default": 1.4, "min": 0, "max": 60, "step": 0.1, "unit": "s", "group": "Nội dung" },
+    { "key": "size", "label": "Cỡ chữ", "type": "number", "default": 42, "min": 24, "max": 80, "step": 1, "unit": "px", "group": "Kiểu" },
+    { "key": "bg", "label": "Nền thẻ", "type": "color", "default": "#FFFFFF", "group": "Kiểu" },
+    { "key": "fg", "label": "Màu chữ", "type": "color", "default": "#161823", "group": "Kiểu" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 88, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "y", "label": "Dọc", "type": "number", "default": 30, "group": "Vị trí", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "pop", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "slideLeft", "label": "Trượt sang trái" }, { "value": "pop", "label": "Bật (pop)" }] }
+  ]
+}

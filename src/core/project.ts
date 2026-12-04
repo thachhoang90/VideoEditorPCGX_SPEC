@@ -28,6 +28,7 @@ import { PROJECT_SCHEMA_VERSION } from './types';
 import { clampSpeed, packTrack, uid } from './timeline';
 import { assignImageRows, DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks, MAX_GRAPHIC_ROWS, MAX_IMAGE_ROWS, resolveRows } from './tracks';
 import { clampPose, DEFAULT_OVERLAY_STYLE, MAX_OVERLAY_ROWS, resolveOverlayRows } from './overlay';
+import { normalizeTheme } from '../graphics/theme';
 
 export function newProject(name = 'Dự án mới'): ProjectDoc {
   return {
@@ -156,7 +157,7 @@ const TRANSITIONS = ['morph', 'dissolve', 'fade', 'flash', 'blur', 'zoom', 'whip
 function parseTransition(v: any): ClipTransition | undefined {
   if (!v || typeof v !== 'object' || !TRANSITIONS.includes(v.kind)) return undefined;
   const t: ClipTransition = { kind: v.kind, dur: Math.min(2, Math.max(0.05, num(v.dur, 'transitionIn.dur', 0.3))) };
-  if (v.auto === 'cut' || v.auto === 'style') t.auto = v.auto;
+  if (v.auto === 'cut' || v.auto === 'style' || v.auto === 'kit') t.auto = v.auto;
   return t;
 }
 
@@ -308,6 +309,8 @@ export function parseProject(text: string): ProjectFile {
   };
   const fonts = parseFonts(migrated.fonts);
   if (fonts.length) file.fonts = fonts;
+  if (migrated.theme && typeof migrated.theme === 'object') file.theme = normalizeTheme(migrated.theme);
+  if (typeof migrated.styleKit === 'string' && /^[a-z0-9-]{1,40}$/.test(migrated.styleKit)) file.styleKit = migrated.styleKit;
   return file;
 }
 
@@ -325,6 +328,9 @@ export function parseProject(text: string): ProjectFile {
  * "graphic" track ("Đồ họa"), cue.emph, the subtitle style preset / accent /
  * font / emphFont and the project's imported fonts (all new, nothing to
  * convert; older files get an empty graphic track and the "classic" preset).
+ * v6 → v7 (2.4 C): the project's theme and style kit (optional; older files
+ * keep the stage B look, DEFAULT_THEME), graphic params linked to the theme
+ * (empty = theme value) and the shared parameter groups (nothing to convert).
  */
 function migrate(raw: any, version: number): any {
   if (version < 2) return { ...raw, assets: raw.assets ?? [] };

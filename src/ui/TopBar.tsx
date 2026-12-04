@@ -32,7 +32,9 @@ export function TopBar() {
     <header className="topbar">
       <div className="brand">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} width={24} height={24} alt="" />
-        <span title={`Phiên bản ${__APP_VERSION__}`}>{APP_NAME}</span>
+        <span className="tb-brand" title={`Phiên bản ${__APP_VERSION__}`}>
+          {APP_NAME}
+        </span>
       </div>
       <input
         className="name"
@@ -58,7 +60,7 @@ export function TopBar() {
         <Save size={16} /> Lưu
       </button>
       <button className="btn ghost" onClick={() => void createNewProject()} title="Đóng dự án hiện tại và bắt đầu phiên làm việc mới (hỏi lưu nếu có thay đổi)" data-testid="new-project">
-        <FilePlus2 size={16} /> Dự án mới
+        <FilePlus2 size={16} /> <span className="tb-label3">Dự án mới</span>
       </button>
       <div className="sep" />
       <button
@@ -80,12 +82,13 @@ export function TopBar() {
       <div className="spacer" />
       <SubtitleButton />
       <button className="btn ghost accent-text" onClick={openStyleLearn} title="Học công thức dựng (nhịp cắt, hook, phụ đề, zoom, B-roll, nhạc) từ một video YouTube hoặc file mẫu" data-testid="style-learn">
-        <GraduationCap size={16} /> AI học phong cách
+        <GraduationCap size={16} /> <span className="tb-long">AI học phong cách</span>
+        <span className="tb-short">Học phong cách</span>
       </button>
       <HelpButton />
       <UpdateBadge />
       <button className="btn ghost" onClick={() => setDialog('settings', true)} title="Cài đặt API, công cụ, cập nhật ứng dụng">
-        <Settings size={16} /> Cài đặt
+        <Settings size={16} /> <span className="tb-label3">Cài đặt</span>
       </button>
       <button className="btn primary" disabled={!canExport} onClick={() => setDialog('export', true)} data-testid="open-export">
         <Download size={16} /> Xuất video
@@ -115,7 +118,8 @@ function SubtitleButton() {
   return (
     <span onMouseMove={(e) => showTip(e, hint)} onMouseLeave={hideTip} onClick={() => !avail.ok && setDialog('settings', true)}>
       <button className="btn ghost accent-text" disabled={!ready || !avail.ok || busy} onClick={() => void autoSubtitles()} data-testid="auto-subtitles" style={!ready || !avail.ok ? { pointerEvents: 'none' } : undefined}>
-        <Captions size={16} /> Tạo phụ đề tự động AI
+        <Captions size={16} /> <span className="tb-long">Tạo phụ đề tự động AI</span>
+        <span className="tb-short">Phụ đề AI</span>
       </button>
     </span>
   );

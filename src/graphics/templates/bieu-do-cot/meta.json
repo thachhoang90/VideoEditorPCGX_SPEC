@@ -1,0 +1,11 @@
+{
+  "id": "bieu-do-cot",
+  "name": "Biểu đồ cột + số tăng",
+  "group": "Số liệu",
+  "description": "Thẻ biểu đồ: tiêu đề, số lớn đếm lên, các cột mọc lên lần lượt (màu theo bộ phong cách), đường xu hướng vẽ dần.",
+  "defaultDuration": 4,
+  "thumbAt": 2.8,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/bieu-do-cot",
+  "tags": ["bieu do", "chart", "cot", "so lieu", "tang truong", "engagement"]
+}

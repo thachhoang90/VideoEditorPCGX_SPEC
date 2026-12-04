@@ -1,0 +1,11 @@
+{
+  "id": "the-trich-dan",
+  "name": "Thẻ trích dẫn",
+  "group": "Thẻ & danh sách",
+  "description": "Thẻ trích dẫn bo góc: dấu ngoặc lớn, câu nói (font tiêu đề), tác giả và vai trò. Video nền tự mờ và tối khi thẻ hiện.",
+  "defaultDuration": 4.5,
+  "thumbAt": 2.6,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/the-trich-dan",
+  "tags": ["trich dan", "quote", "cau noi", "the"]
+}

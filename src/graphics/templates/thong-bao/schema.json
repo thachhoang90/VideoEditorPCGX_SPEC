@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "icon", "label": "Biểu tượng app", "type": "text", "default": "bell", "group": "Nội dung" },
+    { "key": "app", "label": "Tên app", "type": "text", "default": "Video Editor", "group": "Nội dung" },
+    { "key": "time", "label": "Thời gian", "type": "text", "default": "bây giờ", "group": "Nội dung" },
+    { "key": "title", "label": "Tiêu đề", "type": "text", "default": "Xuất video xong!", "group": "Nội dung" },
+    { "key": "message", "label": "Nội dung", "type": "richtext", "default": "video_final.mp4 · 1080p · 42 MB", "group": "Nội dung" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 92, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "y", "label": "Dọc", "type": "number", "default": 9, "group": "Vị trí", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "slideDown", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideDown", "label": "Trượt xuống" }, { "value": "pop", "label": "Bật (pop)" }] },
+    { "key": "inDur", "label": "Thời gian vào", "type": "number", "default": 0.45, "group": "Vào / nhấn / ra", "min": 0.05, "max": 3, "step": 0.05, "unit": "s" },
+    { "key": "out", "label": "Ra", "type": "select", "default": "slideUp", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Mờ dần" }, { "value": "slideUp", "label": "Trượt lên" }] }
+  ]
+}

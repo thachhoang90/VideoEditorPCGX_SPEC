@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "text", "label": "Chữ", "type": "richtext", "default": "Wow!", "group": "Nội dung" },
+    { "key": "size", "label": "Cỡ chữ", "type": "number", "default": 150, "min": 40, "max": 260, "step": 2, "unit": "px", "group": "Kiểu" },
+    { "key": "uppercase", "label": "Chữ in hoa", "type": "bool", "default": true, "group": "Kiểu" },
+    { "key": "sparkles", "label": "Số ngôi sao", "type": "select", "default": "10", "group": "Kiểu", "options": [{ "value": "0", "label": "Không" }, { "value": "6", "label": "Ít" }, { "value": "10", "label": "Vừa" }, { "value": "16", "label": "Nhiều" }] },
+    { "key": "sparkColor", "label": "Màu sao", "type": "color", "default": "", "theme": "accent", "group": "Kiểu" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "none", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "pop", "label": "Bật (pop)" }, { "value": "zoom", "label": "Thu nhỏ vào" }] },
+    { "key": "emph", "label": "Nhấn", "type": "select", "default": "pulse", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "pulse", "label": "Phập phồng" }, { "value": "shake", "label": "Rung" }, { "value": "bounce", "label": "Nảy" }, { "value": "wiggle", "label": "Lắc" }] },
+    { "key": "emphAt", "label": "Nhấn lúc", "type": "number", "default": 1.1, "group": "Vào / nhấn / ra", "min": 0, "max": 60, "step": 0.1, "unit": "s", "showIf": { "key": "emph", "not": ["none"] } }
+  ]
+}

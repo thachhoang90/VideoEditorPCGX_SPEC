@@ -15,6 +15,7 @@ import { useLayout } from '../state/layout';
 import * as graphics from '../state/graphicActions';
 import { graphicsPreviewState } from '../ui/GraphicsLayer';
 import * as fontLib from '../fonts/library';
+import * as kits from '../state/kitActions';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -33,5 +34,6 @@ export function installTestHooks(): void {
     graphics,
     graphicsPreview: graphicsPreviewState,
     fonts: fontLib,
+    kits,
   };
 }

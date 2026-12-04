@@ -34,7 +34,9 @@ import { isOverlayActive, overlayEnd, overlaySourceTime } from '../core/overlay'
 import { OverlayPainter } from '../core/overlayDraw';
 import { openInput } from './source';
 import { packPlanar, renderMix } from './audioMix';
-import type { ExportJob, ExportWorkerIn, ExportWorkerOut, GfxFrameData } from './exportTypes';
+import type { ExportJob, ExportWorkerIn, ExportWorkerOut, GfxAnswer } from './exportTypes';
+import { layoutAt } from '../graphics/layoutState';
+import { LayoutPainter } from './layoutDraw';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -59,10 +61,10 @@ self.onmessage = (e: MessageEvent<ExportWorkerIn>) => {
 };
 
 // ---- 2.4 B: graphics layer (desktop) ----
-const gfxWaiters = new Map<number, (f: GfxFrameData | null) => void>();
+const gfxWaiters = new Map<number, (f: GfxAnswer) => void>();
 let gfxSeq = 0;
 
-function requestGfx(t: number): Promise<GfxFrameData | null> {
+function requestGfx(t: number): Promise<GfxAnswer> {
   const id = ++gfxSeq;
   return new Promise((resolve) => {
     gfxWaiters.set(id, resolve);
@@ -77,10 +79,12 @@ function requestGfx(t: number): Promise<GfxFrameData | null> {
  * spike lesson 5): converted to RGBA straight alpha, then drawn source-over.
  */
 class GraphicsLayer {
-  private pending = new Map<number, Promise<GfxFrameData | null>>();
+  private pending = new Map<number, Promise<GfxAnswer>>();
   private scratch = new OffscreenCanvas(1, 1);
   private sctx = this.scratch.getContext('2d')!;
-  readonly stats = { frames: 0, empty: 0, waitMs: 0 };
+  /** Box of the previous frame in the scratch canvas (null = it was empty). */
+  private last: { x: number; y: number; w: number; h: number } | null = null;
+  readonly stats = { frames: 0, empty: 0, reused: 0, waitMs: 0 };
   constructor(
     private ranges: Array<[number, number]>,
     private fps: number,
@@ -102,8 +106,17 @@ class GraphicsLayer {
     this.stats.waitMs += performance.now() - t0;
     this.pending.delete(k);
     this.stats.frames++;
+    if (f && 'same' in f) {
+      // 2.4 C: the layer did not change: draw the previous frame again
+      this.stats.reused++;
+      const l = this.last;
+      if (l) ctx.drawImage(this.scratch, 0, 0, l.w, l.h, l.x, l.y, l.w, l.h);
+      else this.stats.empty++;
+      return;
+    }
     if (!f) {
       this.stats.empty++;
+      this.last = null;
       return;
     }
     const src = f.data;
@@ -128,6 +141,7 @@ class GraphicsLayer {
       this.scratch.height = Math.max(this.scratch.height, f.h);
     }
     this.sctx.putImageData(new ImageData(out, f.w, f.h), 0, 0);
+    this.last = { x: f.x, y: f.y, w: f.w, h: f.h };
     ctx.drawImage(this.scratch, 0, 0, f.w, f.h, f.x, f.y, f.w, f.h);
   }
 }
@@ -362,7 +376,11 @@ async function run(job: ExportJob): Promise<void> {
     ctx.fillRect(0, 0, job.outW, job.outH);
   };
   /** Overlays + audio pump + encode for output frame k (the picture is already painted). */
+  const layoutSegs = job.layout ?? [];
+  const layoutPainter = new LayoutPainter();
   const emit = async (k: number) => {
+    // 2.4 C: canvas layouts on the main picture, before overlays (same code as the preview)
+    if (layoutSegs.length) layoutPainter.paint(ctx, layoutAt(layoutSegs, k / fps), job.outW, job.outH);
     if (overlays.length) await drawVideoOverlays(k);
     drawOverlays(k / fps);
     if (gfx) await gfx.draw(ctx, k);
@@ -465,5 +483,5 @@ async function run(job: ExportJob): Promise<void> {
   for (const o of job.overlays) o.bitmap?.close();
   overlayStats.drawn = painter.stats.drawn;
   overlayStats.tilted = painter.stats.tilted;
-  post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder, transitions: { ...tc.stats }, overlays: overlayStats, graphics: gfx ? { ...gfx.stats, waitMs: Math.round(gfx.stats.waitMs) } : undefined });
+  post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder, transitions: { ...tc.stats }, overlays: overlayStats, layout: layoutSegs.length ? { ...layoutPainter.stats } : undefined, graphics: gfx ? { ...gfx.stats, waitMs: Math.round(gfx.stats.waitMs) } : undefined });
 }

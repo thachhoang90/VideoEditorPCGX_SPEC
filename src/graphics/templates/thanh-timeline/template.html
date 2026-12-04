@@ -1,0 +1,26 @@
+<style>
+  /* Thanh timeline chạy: khung giống trình dựng video, thước thời gian, 3 làn khối màu, đầu phát chạy từ trái sang phải trong suốt mục. */
+  .ttl { background: var(--th-card); color: var(--th-card-text); border-radius: var(--th-radius); box-shadow: var(--th-shadow); padding: 26px 30px 30px; font-family: var(--th-body-font); text-align: left; }
+  .ttl-top { display: flex; justify-content: space-between; align-items: center; font: 700 30px/1 var(--th-body-font); margin-bottom: 18px; }
+  .ttl-top b { color: var(--th-accent); font-variant-numeric: tabular-nums; }
+  .ttl-area { position: relative; }
+  .ttl-ruler { height: 26px; margin-bottom: 12px; background: repeating-linear-gradient(90deg, var(--th-card-line) 0 3px, transparent 3px 10%); border-bottom: 2px solid var(--th-card-line); }
+  .ttl-tr { display: flex; gap: 8px; height: 64px; margin-bottom: 10px; }
+  .ttl-c { --c: var(--th-accent); flex: var(--v, 1); border-radius: 12px; background: var(--c); color: #141414; font: 700 24px/64px var(--th-body-font); padding: 0 16px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; animation: ttl-in .35s ease-out calc(.1s + var(--i) * .08s) both; }
+  .ttl-t2 .ttl-c { --c: var(--th-accent2); }
+  .ttl-t3 .ttl-c { --c: #8b8bf5; opacity: .9; }
+  .ttl-ph { position: absolute; top: 0; bottom: -6px; left: 0; width: 6px; margin-left: -3px; background: #ff3b5c; border-radius: 3px; animation: ttl-run var(--dur) linear 0s both; box-shadow: 0 0 10px rgba(255,59,92,.7); }
+  .ttl-ph::before { content: ""; position: absolute; top: -8px; left: -11px; width: 28px; height: 22px; background: #ff3b5c; clip-path: polygon(0 0, 100% 0, 100% 60%, 50% 100%, 0 60%); }
+  @keyframes ttl-run { from { left: 0; } to { left: 100%; } }
+  @keyframes ttl-in { from { opacity: 0; transform: scaleX(.3); } to { opacity: 1; transform: none; } }
+</style>
+<div class="ttl">
+  <div class="ttl-top"><span>{{title}}</span><b data-clock="mm:ss"></b></div>
+  <div class="ttl-area">
+    <div class="ttl-ruler"></div>
+    <div class="ttl-tr ttl-t1" data-list="track1"><template><div class="ttl-c" data-num="$2">{{$1}}</div></template></div>
+    <div class="ttl-tr ttl-t2" data-list="track2"><template><div class="ttl-c" data-num="$2">{{$1}}</div></template></div>
+    <div class="ttl-tr ttl-t3" data-list="track3"><template><div class="ttl-c" data-num="$2">{{$1}}</div></template></div>
+    <div class="ttl-ph"></div>
+  </div>
+</div>

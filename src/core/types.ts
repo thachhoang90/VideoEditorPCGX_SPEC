@@ -1,7 +1,7 @@
 // Core data model. Everything here is plain JSON-serialisable data.
 // See docs/timeline-schema.md for the on-disk (.timeline.json) description.
 
-export const PROJECT_SCHEMA_VERSION = 6;
+export const PROJECT_SCHEMA_VERSION = 7;
 
 export type AspectPresetId = '9:16' | '3:4' | 'free' | (string & {});
 
@@ -82,8 +82,11 @@ export interface ClipTransition {
   kind: TransitionKind;
   /** Seconds (0.05..2). */
   dur: number;
-  /** Set by "Làm mượt điểm cắt" ('cut') or "Áp dụng phong cách" ('style'); replaced when those run again. */
-  auto?: 'cut' | 'style';
+  /**
+   * Set by "Làm mượt điểm cắt" ('cut'), "Áp dụng phong cách" ('style') or a
+   * style kit of the "Đồ họa" tab ('kit', 2.4 C); replaced when those run again.
+   */
+  auto?: 'cut' | 'style' | 'kit';
 }
 
 /** Picture motion of a main-track clip (2.3.8): extra zoom over its length and a light shake. */
@@ -588,6 +591,29 @@ export interface ProjectDoc {
   cleanupLog?: CleanupLog;
   /** 2.4 B: imported fonts used by the project (name + hash; the files are in the app's font store). */
   fonts?: UserFontRef[];
+  /** 2.4 C: style kit applied last ("den-vang", "kem-cam-serif"; none = stage B look). */
+  styleKit?: string;
+  /** 2.4 C: theme the graphics read (colours, fonts, radius, shadow); none = default theme. */
+  theme?: GraphicsTheme;
+}
+
+/** 2.4 C: same shape as Theme in src/graphics/types.ts (kept here so core does not import graphics). */
+export interface GraphicsTheme {
+  primary: string;
+  accent: string;
+  accent2: string;
+  text: string;
+  card: string;
+  cardText: string;
+  muted: string;
+  bg: string;
+  bg2: string;
+  titleFont: string;
+  bodyFont: string;
+  titleWeight: number;
+  titleItalic: boolean;
+  radius: number;
+  shadow: number;
 }
 
 /** Full project file content (doc + caches). */

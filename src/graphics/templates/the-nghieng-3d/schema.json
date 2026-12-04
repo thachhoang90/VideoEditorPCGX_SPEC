@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "title", "label": "Chữ lớn phía trên (có thể trống)", "type": "richtext", "default": "Hiệu ứng", "group": "Nội dung" },
+    { "key": "cards", "label": "Các thẻ", "type": "list", "fields": ["biểu tượng", "chữ", "màu"], "default": "sparkles | Lấp lánh | #FF8A3D\nzap | Chuyển cảnh | #7C5CFF\nlayers | Đồ họa | #2EC4B6\nwand | Phụ đề | #FF4F8B", "group": "Nội dung" },
+    { "key": "size", "label": "Cỡ thẻ", "type": "number", "default": 300, "min": 150, "max": 500, "step": 10, "unit": "px", "group": "Kiểu" },
+    { "key": "titleSize", "label": "Cỡ chữ lớn", "type": "number", "default": 170, "min": 60, "max": 260, "step": 2, "unit": "px", "group": "Kiểu" },
+    { "key": "area", "label": "Chiều cao vùng thẻ", "type": "number", "default": 86, "min": 30, "max": 100, "step": 1, "unit": "%", "group": "Vị trí" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 100, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "none", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }] }
+  ]
+}

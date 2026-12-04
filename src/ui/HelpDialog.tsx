@@ -165,26 +165,74 @@ export const HELP_PAGES: Page[] = [
     title: 'Đồ họa: chữ động, tiêu đề, từ khóa',
     body: (
       <>
-        <p>Làn <b>Đồ họa</b> nằm trên mọi lớp khác. Mỗi mục là một khối chữ có hiệu ứng và hoạt ảnh, dựng bằng HTML và có thể chỉnh từng chi tiết.</p>
+        <p>Làn <b>Đồ họa</b> nằm trên mọi lớp khác. Mỗi mục là một khối chữ, thẻ, số liệu hay hiệu ứng có hoạt ảnh. Mục được dựng bằng HTML và chỉnh được từng chi tiết.</p>
         <ul>
           <li>
-            Cột trái → tab <b>Đồ họa</b>: mẫu <b>Chữ</b> và 8 kiểu có sẵn (Hộp vàng, Serif nhấn, Tiêu đề pop, Gõ chữ, Gạch ngang vẽ dần, Đếm số, Karaoke, Gradient phát sáng). Bấm để thêm tại kim phát, hoặc kéo xuống
-            làn Đồ họa.
+            Cột trái → tab <b>Đồ họa</b>: thư viện <b>34 mẫu, 55 mục</b> (mẫu và kiểu có sẵn), chia nhóm Chữ & tiêu đề, Thẻ & danh sách, Số liệu, Mạng xã hội, Sơ đồ & quy trình, Khung & hiệu ứng, Bố cục. Mỗi mục có
+            ảnh thu nhỏ vẽ bằng chính đồ họa đó. Bấm để thêm tại kim phát, hoặc kéo xuống làn Đồ họa.
+          </li>
+          <li>
+            Ô <b>Tìm mẫu</b>: gõ có dấu hay không dấu đều được, ví dụ "bieu do", "chat", "gia".
+          </li>
+          <li>
+            Mẫu <b>Chữ</b> có 8 kiểu có sẵn: Hộp vàng, Serif nhấn, Tiêu đề pop, Gõ chữ, Gạch ngang vẽ dần, Đếm số, Karaoke, Gradient phát sáng.
           </li>
           <li>
             Làn có nhiều hàng: hàng trên đè hàng dưới. Kéo để dời, kéo mép để đổi thời lượng, <K>S</K> để tách, <K>Ctrl</K>+<K>G</K> để nhóm với video, hoàn tác bằng <K>Ctrl</K>+<K>Z</K> như các làn khác.
           </li>
           <li>
             Cột Thuộc tính → tab <b>Đồ họa</b>: <b>Nội dung</b> (chữ, thanh định dạng: đậm, nghiêng, hộp đánh dấu, gạch, chữ to, màu, font cho đoạn được bôi đen), <b>Font</b>, <b>Hiệu ứng</b> (viền, bóng, phát
-            sáng, gradient, hộp nền), <b>Vị trí</b>, <b>Hoạt ảnh chữ</b> (từng từ hoặc từng ký tự: mờ → nét, trượt lên, bật, gõ chữ, quét đánh dấu, gạch ngang, đếm số, karaoke) và <b>Vào / nhấn / ra</b>.
+            sáng, gradient, hộp nền), <b>Vị trí</b>, <b>Hoạt ảnh chữ</b> (từng từ hoặc từng ký tự: mờ → nét, trượt lên, bật, gõ chữ, quét đánh dấu, gạch ngang, đếm số, karaoke) và <b>Vào / nhấn / ra</b>. Các mẫu
+            khác có nhóm riêng (danh sách, số, biểu tượng…) và nhóm <b>Màu & font</b>, <b>Video nền khi hiện</b>.
           </li>
           <li>Bấm một kiểu có sẵn ở đầu tab để đổi nhanh cả bộ hiệu ứng; chữ và vị trí đang có được giữ.</li>
           <li>Bấm đúp vào mục trên làn để sửa chữ ngay.</li>
         </ul>
         <p className="hint">
           Bản Windows xuất lớp đồ họa đúng như xem trước (đã so từng điểm ảnh). Đoạn có đồ họa xuất chậm hơn, khoảng một nửa tốc độ bình thường. <b>Bản web chỉ xem trước được</b>: video xuất trên web không có lớp đồ
-          họa, hộp Xuất video báo rõ số mục bị thiếu.
+          họa và bố cục, hộp Xuất video báo rõ số mục bị thiếu.
         </p>
+      </>
+    ),
+  },
+  {
+    title: 'Bộ phong cách và bố cục khung hình',
+    body: (
+      <>
+        <p>
+          Đầu tab <b>Đồ họa</b> (cột trái) là <b>Bộ phong cách</b>: <b>Đen – Vàng</b> (thẻ tối, màu nhấn vàng, chữ trắng đậm), <b>Kem – Cam Serif</b> (nền kem, thẻ trắng, cam + xanh bạc hà, tiêu đề có chân nghiêng) và{' '}
+          <b>Mặc định</b>.
+        </p>
+        <ul>
+          <li>
+            Bấm một bộ thì mọi thứ đổi theo cùng lúc: màu, font, độ bo, bóng của mọi đồ họa; kiểu, màu và font phụ đề; chuyển cảnh <b>mờ → nét</b> ở các điểm cắt chưa có chuyển cảnh. Chuyển cảnh bạn tự đặt được giữ.
+          </li>
+          <li>
+            <K>Ctrl</K>+<K>Z</K> <b>một lần</b> là về đúng như trước khi đổi bộ.
+          </li>
+          <li>
+            Trong cột Thuộc tính, trường màu / font có nhãn "(theo bộ phong cách)" sẽ đổi khi đổi bộ. Tự chọn màu thì mục đó giữ màu riêng; bấm <b>Theo bộ</b> để quay về màu của bộ.
+          </li>
+          <li>Khi đang dùng một bộ, nhóm <b>Gợi ý cho bộ …</b> hiện đầu thư viện với các mẫu hợp phong cách đó.</li>
+        </ul>
+        <p>
+          <b>Bố cục</b> thay đổi cả khung video, không chỉ đặt chữ lên trên. Bố cục nằm trong nhóm <b>Bố cục</b> của thư viện:
+        </p>
+        <ul>
+          <li>
+            <b>Làm mờ + tối video nền</b>: video mờ và tối đi trong lúc thẻ hiện. Nhiều mẫu thẻ (Thẻ tính năng, Checklist, Thẻ trích dẫn, Khung điện thoại…) tự bật hiệu ứng này. Chỉnh hoặc tắt ở nhóm <b>Video nền khi hiện</b>.
+          </li>
+          <li>
+            <b>Chia đôi</b>: người nói thu vào thẻ bo góc ở nửa dưới (hoặc trên). Đặt thêm một đồ họa (ví dụ biểu đồ) vào nửa còn lại.
+          </li>
+          <li>
+            <b>Nền toàn màn hình</b>: gradient, lưới hoặc hạt bay che hết video. Dùng cho đoạn chỉ có chữ, số liệu. Chữ đồ họa trên nền sáng tự đổi sang màu tối.
+          </li>
+          <li>
+            <b>Phóng to theo từ nhấn</b>: video zoom vào lúc nói các từ đã nhấn trong phụ đề (Cột Thuộc tính → Phụ đề → Bấm từ để nhấn mạnh).
+          </li>
+        </ul>
+        <p className="hint">Bố cục xem trước và xuất giống nhau trên bản Windows. Bản web chỉ xem trước được bố cục.</p>
       </>
     ),
   },
@@ -197,8 +245,8 @@ export const HELP_PAGES: Page[] = [
         </p>
         <ul>
           <li>
-            <b>Nhập font</b>: trong ô chọn font → <b>Nhập font (.ttf, .otf, .woff2)…</b>. Font nhập được giữ trên máy này, không nằm trong file dự án. Mở dự án trên máy khác thì app báo tên font cần nhập lại; trong lúc
-            thiếu, chữ dùng tạm Be Vietnam Pro.
+            <b>Nhập font</b>: mở ô chọn font, nút <b>Nhập font (.ttf, .otf, .woff2)…</b> nằm ngay đầu danh sách. Hoặc vào cột trái → tab <b>Đồ họa</b> → <b>Font của tôi</b> để xem, nhập, xóa font đã nhập. Font nhập
+            được giữ trên máy này, không nằm trong file dự án. Mở dự án trên máy khác thì app báo tên font cần nhập lại; trong lúc thiếu, chữ dùng tạm Be Vietnam Pro.
           </li>
           <li>
             Cột Thuộc tính → tab <b>Phụ đề</b> → <b>Kiểu phụ đề</b>: <b>Cổ điển</b> (như trước), <b>Đánh dấu vàng</b> (từng từ bật lên khi được nói, từ nhấn nằm trong hộp màu), <b>Serif nhấn</b> (dòng thứ hai chữ có chân nghiêng, hiện từ mờ

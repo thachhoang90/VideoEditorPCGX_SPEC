@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "use": [],
+  "params": [
+    { "key": "mode", "label": "Phóng to khi", "type": "select", "default": "emph", "group": "Phóng to", "options": [{ "value": "emph", "label": "Ở mỗi từ nhấn của phụ đề" }, { "value": "hold", "label": "Suốt thời gian của mục" }], "help": "Từ nhấn: bấm vào từ trong ô phụ đề để đánh dấu. Không có từ nhấn nào thì phóng to suốt mục." },
+    { "key": "zoom", "label": "Mức phóng", "type": "number", "default": 1.18, "min": 1.02, "max": 2, "step": 0.01, "unit": "×", "group": "Phóng to" },
+    { "key": "ax", "label": "Tâm phóng: ngang", "type": "number", "default": 50, "min": 0, "max": 100, "step": 1, "unit": "%", "group": "Phóng to" },
+    { "key": "ay", "label": "Tâm phóng: dọc", "type": "number", "default": 38, "min": 0, "max": 100, "step": 1, "unit": "%", "group": "Phóng to" }
+  ]
+}

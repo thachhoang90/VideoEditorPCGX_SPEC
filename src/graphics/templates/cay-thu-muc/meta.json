@@ -1,0 +1,11 @@
+{
+  "id": "cay-thu-muc",
+  "name": "Cây thư mục hiện dần",
+  "group": "Sơ đồ & quy trình",
+  "description": "Cây thư mục / tệp hiện lần lượt từng dòng, có đường nối các cấp và biểu tượng.",
+  "defaultDuration": 4,
+  "thumbAt": 2.5,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/cay-thu-muc",
+  "tags": ["thu muc", "folder", "tep", "file", "cay", "tree", "cau truc"]
+}

@@ -2,7 +2,7 @@
 // format (schema.json / meta.json) and the scene sent to the runtime.
 import type { GraphicParamValue, SubtitlePreset } from '../core/types';
 
-export type ParamType = 'text' | 'richtext' | 'number' | 'color' | 'select' | 'bool' | 'font';
+export type ParamType = 'text' | 'richtext' | 'number' | 'color' | 'select' | 'bool' | 'font' | 'list';
 
 /** One parameter of a template (schema.json "params"). */
 export interface ParamSpec {
@@ -21,10 +21,53 @@ export interface ParamSpec {
   help?: string;
   /** Show the field only when another parameter has one of these values. */
   showIf?: { key: string; in?: GraphicParamValue[]; not?: GraphicParamValue[] };
+  /**
+   * 2.4 C: colour / font / number that follows the style kit. Default "" (or
+   * -1 for a number) = take the theme value; the user can override it.
+   */
+  theme?: ThemeKey;
+  /** 2.4 C, "list": field names of one line ("Tiêu đề | Mô tả | biểu tượng"). */
+  fields?: string[];
 }
+
+/** 2.4 C: values of a style kit the templates read (CSS variables --th-*). */
+export interface Theme {
+  /** Main colour (titles, strong shapes). */
+  primary: string;
+  /** Accent (highlight box, key words, icons). */
+  accent: string;
+  /** Second accent (charts, sparkles). */
+  accent2: string;
+  /** Text on the video / on the background. */
+  text: string;
+  /** Card background and text on it. */
+  card: string;
+  cardText: string;
+  /** Secondary text on a card. */
+  muted: string;
+  /** Full-screen background (gradient from → to). */
+  bg: string;
+  bg2: string;
+  titleFont: string;
+  bodyFont: string;
+  /** Title weight (400–900) and italic. */
+  titleWeight: number;
+  titleItalic: boolean;
+  /** Corner radius of cards (px at the 1080 px stage). */
+  radius: number;
+  /** Card shadow strength 0..1. */
+  shadow: number;
+}
+export type ThemeKey = keyof Theme;
 
 export interface TemplateSchema {
   version: 1;
+  /**
+   * 2.4 C: shared parameter groups added after the template's own params:
+   * "position" (x, y, width, rotate), "motion" (in / emph / out),
+   * "theme" (accent, card, text colours and fonts that follow the style kit).
+   */
+  use?: Array<'position' | 'motion' | 'theme' | 'backdrop'>;
   params: ParamSpec[];
 }
 
@@ -57,7 +100,18 @@ export interface TemplateMeta {
   source: string;
   presets?: TemplatePreset[];
   properties?: TemplateProperty[];
+  /** 2.4 C: search words (Vietnamese without marks are matched too). */
+  tags?: string[];
+  /** 2.4 C: time (s) of the library thumbnail; default 60 % of the duration. */
+  thumbAt?: number;
+  /** Library thumbnail shows the whole frame over a stand-in video (templates that frame the video). */
+  thumbFrame?: boolean;
+  /** 2.4 C: canvas layout the graphic turns on while it shows (see src/media/layout.ts). */
+  layout?: LayoutKind;
 }
+
+/** 2.4 C: layouts drawn on the video canvas (preview = export). */
+export type LayoutKind = 'blur' | 'split' | 'fullscreen' | 'punch';
 
 export interface TemplateDef {
   id: string;
@@ -101,6 +155,10 @@ export interface SceneTplItem extends SceneItemBase {
   kind: 'tpl';
   templateId: string;
   params: Record<string, GraphicParamValue>;
+  /** 2.4 C: CSS variables of the item (--p-<key> per parameter, theme overrides --th-*). */
+  vars?: Record<string, string>;
+  /** 2.4 C: data-p-<key> attributes of the item (select / bool parameters). */
+  attrs?: Record<string, string>;
 }
 
 export interface SubWord {
@@ -141,6 +199,8 @@ export interface Scene {
   /** Stage size in design px: width STAGE_W, height from the output aspect. */
   width: number;
   height: number;
+  /** 2.4 C: style kit values (CSS variables --th-* on the stage). */
+  theme?: Theme;
   templates: SceneTemplate[];
   items: SceneItem[];
 }

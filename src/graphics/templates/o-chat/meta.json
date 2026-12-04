@@ -1,0 +1,15 @@
+{
+  "id": "o-chat",
+  "name": "Ô chat đang gõ",
+  "group": "Mạng xã hội",
+  "description": "Tin nhắn trong bong bóng chat: ba chấm đang gõ, chữ gõ dần, phần [del] bị gạch ngang; có thể thêm tin trả lời.",
+  "defaultDuration": 4.5,
+  "thumbAt": 2.9,
+  "sfx": "tick",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/o-chat",
+  "tags": ["chat", "tin nhan", "message", "dang go", "typing", "gach ngang"],
+  "presets": [
+    { "id": "co-tra-loi", "name": "Hỏi – đáp", "params": { "name": "Bạn hỏi", "initials": "B", "message": "Làm sao edit nhanh vậy?", "reply": "Dùng [hl]mẫu có sẵn[/hl] thôi!", "strikeAt": 0, "replyAt": 2.2 }, "duration": 4.5 }
+  ]
+}

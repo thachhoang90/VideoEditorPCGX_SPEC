@@ -127,17 +127,45 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
 - **Chụp lớp đồ họa mới thử trên Linux** (Electron 45, xvfb, không GPU). Chưa chạy trên Windows thật. Hai điểm cần xác nhận:
   - Windows có thể giữ cửa sổ ẩn nhỏ hơn màn hình. Video dọc 1080×1920 trên màn hình 1080p có thể bị giới hạn chiều cao. App kiểm tra cỡ ảnh nhận được và tự mở lại ở nửa cỡ, mỗi điểm CSS = 2 điểm ảnh. Nhánh này chưa xảy ra trong môi trường test, nên chưa được thử thật.
   - Máy có GPU có thể cho tốc độ khác (nhanh hơn hoặc chậm hơn) so với số đo dưới đây.
-- **Xuất chậm hơn ở đoạn có đồ họa**: thêm khoảng 12–21 ms cho mỗi khung có đồ họa ở 1080×1920. Số đo được: 25,6–31,7 khung/giây, so với 48,7–50,7 khi không có đồ họa (4 vCPU, không GPU). Video 60 giây có đồ họa suốt cả video mất khoảng 55–70 giây để xuất, thay vì 35 giây. Đoạn không có đồ họa xuất nhanh như cũ.
+- **Xuất chậm hơn ở đoạn có đồ họa** (số đo giai đoạn B; giai đoạn C nhanh hơn, xem mục 14): thêm khoảng 12–21 ms cho mỗi khung có đồ họa ở 1080×1920. Số đo được: 25,6–31,7 khung/giây, so với 48,7–50,7 khi không có đồ họa (4 vCPU, không GPU). Video 60 giây có đồ họa suốt cả video mất khoảng 55–70 giây để xuất, thay vì 35 giây. Đoạn không có đồ họa xuất nhanh như cũ.
 - **Xem trước ở khung nhỏ** vẽ chữ ở cỡ nhỏ hơn rồi mới hiển thị, nên nét chữ mảnh (ví dụ serif nghiêng) có thể trông hơi khác file xuất ở mép chữ. Vị trí, cỡ và màu vẫn khớp. Phép so điểm ảnh tự động dùng khung xem trước đúng cỡ file xuất (1:1) vì lý do này.
 - **Font nhập**:
   - Không kiểm tra đủ dấu tiếng Việt như 25 font đi kèm. Font thiếu ký tự thì trình duyệt tự lấy ký tự từ font khác, nên dấu có thể lệch kiểu.
   - Mỗi file là một font riêng, đặt tên theo tên file. Nhập file "…-Bold.ttf" tạo một font riêng, không gộp vào cùng họ với bản thường. Nút Đậm / Nghiêng trên font nhập chỉ là đậm / nghiêng giả lập của trình duyệt.
   - File font không nằm trong dự án. Mở dự án trên máy khác thì phải nhập lại font; nếu không nhập, cả xem trước và file xuất đều dùng Be Vietnam Pro.
   - Giới hạn 25 MB mỗi file.
-- **Chỉ có một mẫu đồ họa** ("Chữ", 8 kiểu có sẵn). Chưa có mẫu lower third, khung tên, biểu đồ, logo, và chưa cho người dùng tự thêm mẫu (dự kiến các giai đoạn sau).
+- ~~Chỉ có một mẫu đồ họa~~ — giai đoạn C đã thêm 33 mẫu (xem mục 14). Vẫn chưa cho người dùng tự thêm mẫu.
 - **Karaoke và hoạt ảnh từng từ** của phụ đề cần bản chép lời có mốc thời gian từng từ. Phụ đề nhập từ .srt, hoặc dòng đã sửa chữ không còn khớp lời, thì thời gian chia đều theo độ dài từ, nên có thể lệch với tiếng nói.
 - **Từ nhấn** đếm theo từ tách bằng dấu cách. Sửa chữ của dòng làm thứ tự từ thay đổi thì từ nhấn có thể rơi vào từ khác; bấm lại trong "Bấm từ để nhấn mạnh".
 - **Bố cục mặc định**: timeline cao 340 px, nên làn Đồ họa và làn Phụ đề nằm cuối và phải cuộn xuống mới thấy. Mục mới thêm được tự cuộn tới. Kéo thanh chia phía trên timeline để thấy nhiều làn hơn.
 - **Làn Đồ họa tối đa 8 hàng** (như làn Ảnh). Khi cả 8 hàng đều có mục ở cùng thời điểm, mục thêm vào sẽ nằm chung hàng và chồng lên mục khác; dời nó sang thời điểm khác để tách ra.
 - **File dự án v6** (có làn Đồ họa hoặc phụ đề kiểu mới) không mở được ở bản 2.4 giai đoạn A trở về trước.
 
+
+## 14. Giới hạn của giai đoạn C (2.4)
+
+- **Bố cục chưa chạy trên Windows thật.** Tốc độ chưa đo trên Windows thật. Bố cục là các mẫu "Làm mờ + tối video nền", "Chia đôi", "Nền toàn màn hình", "Phóng to theo từ nhấn", và nhóm "Video nền khi hiện" của mọi mẫu.
+- **Bản web không xuất bố cục**, giống như không xuất lớp đồ họa. Xem trước trên web vẫn đủ. File xuất trên web không có làm mờ, chia đôi, nền toàn màn hình hay phóng to. Cảnh báo khi xuất có ghi rõ.
+- **Tốc độ xuất có đồ họa** đo trên Linux, 4 vCPU, không GPU, video 1080×1920:
+  - đoạn có đồ họa gần như suốt và nhiều bố cục: 21–24 khung/giây, so với 45–53 khi không có đồ họa;
+  - video 60 giây như vậy xuất mất khoảng 75–85 giây, thay vì 34–40 giây.
+
+  Phần lớn thời gian nằm ở bước chụp cửa sổ đồ họa, khoảng 24–26 ms mỗi khung. Mức lợi của "dùng lại khung trước" dao động 6–17 % giữa các lần đo, vì nó còn phụ thuộc vào máy.
+- **Chưa có tham số ảnh.** Mẫu "Lưới ô trôi ngang" và "Thẻ nghiêng 3D" dùng ô màu có biểu tượng, chưa cho chọn ảnh của người dùng vào từng ô.
+- **Chưa lấy khối mẫu nào của HyperFrames.** Mọi mẫu đều do app tự viết theo mô hình HyperFrames: HTML + CSS + Web Animations, tua theo thời gian.
+- **Chữ trên nền toàn màn hình màu sáng** chỉ tự đổi màu cho đồ họa. Phụ đề giữ màu của kiểu phụ đề. Chọn kiểu phụ đề có nền (Đánh dấu vàng, Hộp đen) nếu cần đọc rõ trên nền kem.
+- **Hộp vàng của phụ đề Đánh dấu vàng** cần khoảng 0,22 giây để phủ hết một từ vừa nói. Trong khoảng đó, phần chữ tối của từ có thể nằm một phần ngoài hộp.
+- **Ảnh thu nhỏ trong thư viện** vẽ bằng màu mặc định. Khi đang dùng bộ Đen – Vàng hay Kem – Cam Serif, đồ họa thật sẽ khác màu với ảnh thu nhỏ.
+- **Tìm kiếm trong thư viện** khớp theo chuỗi con trong tên, nhóm, mô tả và từ khóa, nên kết quả khá rộng. Ví dụ gõ "gia dem" ra khoảng 12 mục, vì "gia" cũng nằm trong "giao", "giây"… và "dem" nằm trong "đếm", "đêm"….
+- **Màn hình 1366×768 ở 125 %** (khung trình duyệt khoảng 1093×614):
+  - khung xem trước khá nhỏ;
+  - thanh công cụ timeline xuống dòng;
+  - thanh trên cùng chỉ còn biểu tượng cho "Dự án mới" và "Cài đặt".
+
+  Không có chữ nào bị cắt (đã kiểm tra tự động), nhưng nên kéo rộng cột giữa hoặc thu nhỏ timeline nếu thấy chật.
+- **Bộ phong cách**:
+  - Chỉ có 2 bộ dựng sẵn.
+  - Chưa lưu được bộ của riêng người dùng.
+  - Chưa lấy màu tự động từ video mẫu (AI học phong cách vẫn chỉ đo nhịp cắt, phụ đề, âm thanh như trước).
+- **Áp bộ phong cách** đưa các màu / font gắn theme của mọi đồ họa về theo bộ. Màu đã tự chọn ở các trường đó sẽ mất, nhưng Ctrl+Z lấy lại được. Các màu không gắn theme (ví dụ màu đường kẻ riêng của một mẫu) giữ nguyên.
+- **File dự án v7** (có bộ phong cách hoặc chuyển cảnh do bộ đặt) không mở được ở bản 2.4 giai đoạn B trở về trước.

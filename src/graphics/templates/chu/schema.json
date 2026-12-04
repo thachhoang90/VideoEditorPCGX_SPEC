@@ -131,9 +131,10 @@
    "key": "hlColor",
    "label": "Màu hộp đánh dấu",
    "type": "color",
-   "default": "#F2E36B",
+   "default": "",
+   "theme": "accent",
    "group": "Hiệu ứng",
-   "help": "Màu của [hl]…[/hl], quét đánh dấu và karaoke."
+   "help": "Màu của [hl]…[/hl], quét đánh dấu và karaoke. Để trống = màu nhấn của bộ phong cách."
   },
   {
    "key": "hlText",

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "tiles", "label": "Hàng 1", "type": "list", "fields": ["biểu tượng", "chữ", "màu"], "default": "film | Vlog du lịch | #2B2D42\nmic | Podcast | #3A2E5C\ncamera | Review máy ảnh | #1F3B4D\nbook | Học tiếng Anh | #4A2C2A", "group": "Nội dung" },
+    { "key": "tiles2", "label": "Hàng 2", "type": "list", "fields": ["biểu tượng", "chữ", "màu"], "default": "coffee | Góc cà phê | #3D2B1F\nmusic | Cover nhạc | #22313F\nheart-pulse | Sức khỏe | #3B1F2B\nrocket | Khởi nghiệp | #1E3A34", "group": "Nội dung" },
+    { "key": "size", "label": "Cỡ ô", "type": "number", "default": 340, "min": 120, "max": 600, "step": 10, "unit": "px", "group": "Kiểu" },
+    { "key": "dist", "label": "Quãng trôi", "type": "number", "default": 700, "min": 0, "max": 3000, "step": 50, "unit": "px", "group": "Kiểu" },
+    { "key": "bleed", "label": "Tràn ra hai bên", "type": "number", "default": 200, "min": 0, "max": 600, "step": 10, "unit": "px", "group": "Kiểu" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 100, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "fade", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "blur", "label": "Mờ → nét" }, { "value": "slideUp", "label": "Trượt lên" }] }
+  ]
+}

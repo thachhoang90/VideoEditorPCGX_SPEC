@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "use": ["backdrop"],
+  "params": [
+    { "key": "bgBlur", "label": "Làm mờ video nền", "type": "number", "default": 18, "group": "Video nền khi hiện", "min": 0, "max": 40, "step": 1, "unit": "px" },
+    { "key": "bgDim", "label": "Làm tối video nền", "type": "number", "default": 0.4, "group": "Video nền khi hiện", "min": 0, "max": 0.9, "step": 0.05 },
+    { "key": "inDur", "label": "Thời gian chuyển mờ / nét", "type": "number", "default": 0.3, "group": "Video nền khi hiện", "min": 0.05, "max": 2, "step": 0.05, "unit": "s" }
+  ]
+}

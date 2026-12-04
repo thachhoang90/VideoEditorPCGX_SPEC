@@ -1,0 +1,12 @@
+{
+  "id": "bieu-tuong-app",
+  "name": "Biểu tượng app + chú thích",
+  "group": "Thẻ & danh sách",
+  "description": "Các ô biểu tượng ứng dụng (chữ viết tắt hoặc biểu tượng, màu riêng) có chú thích, trong thẻ trắng bo góc.",
+  "defaultDuration": 3,
+  "thumbAt": 1.4,
+  "sfx": "pop",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/bieu-tuong-app",
+  "tags": ["app", "ung dung", "icon", "bieu tuong", "phan mem", "cong cu"]
+}

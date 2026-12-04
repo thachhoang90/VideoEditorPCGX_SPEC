@@ -1,0 +1,73 @@
+// 2.4 C — generates src/graphics/icons.generated.ts: a subset of the lucide
+// icons (ISC licence, package lucide-react already in the app) as SVG inner
+// markup, so templates can show icons inline (data-icon="…") without loading
+// anything. Run: node scripts/gen-icons.mjs
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const dir = join(root, 'node_modules/lucide-react/dist/esm/icons');
+const pkg = JSON.parse(readFileSync(join(root, 'node_modules/lucide-react/package.json'), 'utf8'));
+
+// name used in templates → lucide file name (first that exists)
+const ICONS = {
+  sparkles: ['sparkles'], star: ['star'], heart: ['heart'], message: ['message-circle'], chat: ['messages-square', 'message-square'],
+  send: ['send'], check: ['check'], 'check-circle': ['circle-check', 'check-circle-2', 'circle-check-big'], x: ['x'], 'x-circle': ['circle-x', 'x-circle'],
+  plus: ['plus'], minus: ['minus'], 'arrow-right': ['arrow-right'], 'arrow-down': ['arrow-down'], 'arrow-up-right': ['arrow-up-right'],
+  'trending-up': ['trending-up'], 'trending-down': ['trending-down'], chart: ['chart-column', 'bar-chart-3'], 'pie-chart': ['chart-pie', 'pie-chart'],
+  zap: ['zap'], rocket: ['rocket'], target: ['target'], lightbulb: ['lightbulb'], brain: ['brain'], bot: ['bot'], cpu: ['cpu'], code: ['code'],
+  terminal: ['terminal'], play: ['play'], pause: ['pause'], film: ['film'], video: ['video'], clapperboard: ['clapperboard'], camera: ['camera'],
+  image: ['image'], music: ['music'], mic: ['mic'], volume: ['volume-2'], type: ['type'], 'case': ['case-sensitive'], palette: ['palette'],
+  pen: ['pen-tool'], wand: ['wand-sparkles', 'wand-2'], scissors: ['scissors'], layers: ['layers'], grid: ['layout-grid'], folder: ['folder'],
+  'folder-open': ['folder-open'], file: ['file'], 'file-text': ['file-text'], 'file-video': ['file-play', 'file-video'], clock: ['clock'], timer: ['timer'], calendar: ['calendar'],
+  user: ['user'], users: ['users'], 'user-plus': ['user-plus'], 'thumbs-up': ['thumbs-up'], share: ['share-2'], bookmark: ['bookmark'], bell: ['bell'],
+  eye: ['eye'], search: ['search'], settings: ['settings'], lock: ['lock'], shield: ['shield-check'], gift: ['gift'], dollar: ['dollar-sign'],
+  card: ['credit-card'], cart: ['shopping-cart'], tag: ['tag'], percent: ['percent'], award: ['award'], trophy: ['trophy'], crown: ['crown'],
+  flame: ['flame'], smile: ['smile'], globe: ['globe'], link: ['link'], mail: ['mail'], phone: ['phone'], smartphone: ['smartphone'],
+  monitor: ['monitor'], laptop: ['laptop'], download: ['download'], upload: ['upload'], cloud: ['cloud'], database: ['database'],
+  sliders: ['sliders-horizontal'], cursor: ['mouse-pointer-2'], pointer: ['pointer'], hand: ['hand'], sun: ['sun'], moon: ['moon'], coffee: ['coffee'],
+  book: ['book-open'], graduation: ['graduation-cap'], 'heart-pulse': ['heart-pulse'], stethoscope: ['stethoscope'], activity: ['activity'],
+  pin: ['map-pin'], home: ['house', 'home'], info: ['info'], alert: ['triangle-alert'], help: ['circle-question-mark'],
+  repeat: ['repeat'], refresh: ['refresh-cw'], shapes: ['shapes'], audio: ['audio-lines'], spline: ['spline'], wave: ['audio-waveform'],
+  'message-heart': ['message-circle-heart'], 'badge-check': ['badge-check'], 'list-checks': ['list-checks'],
+  hourglass: ['hourglass'], 'git-branch': ['git-branch'], workflow: ['workflow'], 'mouse-click': ['mouse-pointer-click'], 'circle-dot': ['circle-dot'],
+};
+
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const out = {};
+const missing = [];
+for (const [name, files] of Object.entries(ICONS)) {
+  const f = files.map((x) => join(dir, `${x}.mjs`)).find((p) => existsSync(p));
+  if (!f) {
+    missing.push(name);
+    continue;
+  }
+  let src = readFileSync(f, 'utf8');
+  // aliases re-export another file: follow them
+  for (let i = 0; i < 3; i++) {
+    const re = /export \{ default \} from '\.\/([\w-]+)\.mjs'/.exec(src);
+    if (!re) break;
+    src = readFileSync(join(dir, `${re[1]}.mjs`), 'utf8');
+  }
+  const m = /const __iconData = (\{[\s\S]*?\n\});/.exec(src) ?? /node:\s*(\[[\s\S]*?\n {2}\])/.exec(src);
+  if (!m) {
+    missing.push(name);
+    continue;
+  }
+  // the data is a plain JS object literal: evaluate it in isolation
+  const data = Function(`"use strict"; return (${m[1]});`)();
+  const node = Array.isArray(data) ? data : data.node;
+  out[name] = node
+    .map(([tag, attrs]) => `<${tag} ${Object.entries(attrs).filter(([k]) => k !== 'key').map(([k, v]) => `${k}="${esc(v)}"`).join(' ')}/>`)
+    .join('');
+}
+if (missing.length) console.warn('Không có trong lucide:', missing.join(', '));
+const body = Object.entries(out)
+  .map(([k, v]) => `  ${JSON.stringify(k)}: ${JSON.stringify(v)},`)
+  .join('\n');
+writeFileSync(
+  join(root, 'src/graphics/icons.generated.ts'),
+  `// Generated by scripts/gen-icons.mjs from lucide-react ${pkg.version} (ISC licence,\n// https://lucide.dev). Do not edit: run the script again.\n// Inner markup of a 24×24 SVG, stroke = currentColor.\nexport const ICONS: Record<string, string> = {\n${body}\n};\n`,
+);
+console.log(`${Object.keys(out).length} biểu tượng`);

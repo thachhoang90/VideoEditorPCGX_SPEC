@@ -1,0 +1,12 @@
+<style>
+  /* REC + đồng hồ: chấm đỏ nhấp nháy, chữ REC, đồng hồ chạy theo thời gian của mục; khung góc như máy quay (tùy chọn). */
+  .rec { display: inline-flex; align-items: center; gap: 18px; padding: 16px 28px; border-radius: 16px; background: rgba(0,0,0,.45); color: #fff; font: 800 44px/1 var(--th-body-font); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+  .rec-w { text-align: left; }
+  [data-p-align="right"] .rec-w { text-align: right; }
+  .rec-d { width: 30px; height: 30px; border-radius: 50%; background: #ff2d2d; box-shadow: 0 0 16px #ff2d2d; animation: rec-blink 1s steps(1) infinite; }
+  .rec-c { font-weight: 600; opacity: .95; }
+  .rec-l { font-weight: 600; font-size: 32px; opacity: .8; }
+  .rec-l:empty { display: none; }
+  @keyframes rec-blink { 50% { opacity: .15; } }
+</style>
+<div class="rec-w"><span class="rec"><i class="rec-d"></i><span>REC</span><span class="rec-c" data-clock="{{format}}" data-from="{{from}}"></span><span class="rec-l">{{label}}</span></span></div>

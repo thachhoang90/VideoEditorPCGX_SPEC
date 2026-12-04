@@ -1,0 +1,11 @@
+{
+  "id": "rec-dong-ho",
+  "name": "REC + đồng hồ",
+  "group": "Khung & hiệu ứng",
+  "description": "Nhãn REC có chấm đỏ nhấp nháy và đồng hồ chạy theo thời gian của mục (không dùng giờ thật).",
+  "defaultDuration": 6,
+  "thumbAt": 3.2,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/rec-dong-ho",
+  "tags": ["rec", "quay", "dong ho", "camera", "ghi hinh", "timer"]
+}

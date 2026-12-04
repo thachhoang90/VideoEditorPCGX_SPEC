@@ -1,5 +1,144 @@
 # Báo cáo kiểm thử
 
+## 2.4 — giai đoạn C (2026-12-04, `package.json` 2.4.0)
+
+Môi trường như giai đoạn B: container Linux 4 vCPU Xeon 2,1 GHz, không GPU, Node 22, Chromium headless (Playwright 1.63), Electron 45.5.0 trong xvfb, ffmpeg/ffprobe 6.1.1. Không có Windows. Video thử là video tổng hợp bằng ffmpeg (ô màu cam trên nền tối, có tiếng), không dùng video mẫu của người dùng. Ảnh khung hình video mẫu người dùng gửi chỉ dùng để học phong cách, không đưa vào repo.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | **231/231 đạt** (24 file; 23 bài mới trong `graphicsC.test.ts`) |
+| E2E (Playwright, Chromium) | **43/43 đạt** (5,1 phút; 4 bài mới trong `g12-v24c.spec.ts`). Lượt đầu 42/43: bài G1 "lưu dự án" còn kỳ vọng schema 6. Đã sửa bài test thành 7 rồi chạy lại toàn bộ |
+| Smoke Electron giai đoạn C `tests/electron-smoke-gfxc.cjs` (Linux, xvfb) | **26/26 đạt** (2 lượt, lượt cuối trên mã cuối cùng, sau E2E) |
+| Smoke Electron giai đoạn B `tests/electron-smoke-gfx.cjs` (chạy lại trên mã mới) | **12/12 đạt** |
+| Smoke Electron gốc và 2.4 A (`electron-smoke.cjs`, `electron-smoke-24.cjs`) | Đạt (smoke gốc thoát mã 0; smoke 2.4 19/19) |
+| Ảnh thu nhỏ `node scripts/gen-thumbs.mjs --check` | Đạt: 55/55 mục có ảnh, không thừa ảnh |
+| Trình kiểm tra mẫu | 34/34 mẫu hợp lệ, 21 kiểu có sẵn giải được tham số; `tpl-problems` không hiện |
+
+### Dựng lại khoảng 15 giây theo mỗi bộ phong cách
+
+Hai dự án dựng trong smoke, chỉ dùng mẫu và kiểu có sẵn của thư viện, đổi chữ theo nội dung. Mỗi dự án lấy 15 giây đầu của video thử, có một điểm cắt ở 7,5 s, khung 9:16, xuất 1080×1920. Mỗi dự án có 2 dòng phụ đề có từ nhấn và bật "Gắn phụ đề vào hình".
+
+**Đen – Vàng** (phụ đề Đánh dấu vàng, chuyển cảnh mờ → nét 0,35 s do bộ đặt ở điểm cắt):
+
+- 0,2 s **Tiêu đề lớn** (kiểu "Có dòng phụ"): "MẸO DỰNG VIDEO / Cắt video **nhanh gấp 3**". Video nền mờ 14 và tối 40 %.
+- 3,4 s **Thẻ tính năng**: lưới 2×2 thẻ tối, thẻ đang nói được viền vàng. Video nền tự mờ.
+- 7,6 s **Phóng to theo từ nhấn**: zoom vào lúc nói "nút" và "tiếng".
+- 7,8 s **Chip** (kiểu "Một chip"): "Nhanh gấp 3" có biểu tượng tia sét.
+- 11,3 s **Giá đếm nhảy**: "CHỈ CÒN 499.000đ (gạch) → 199.000đ", nhãn −60 %.
+
+**Kem – Cam Serif** (phụ đề Serif nhấn, chuyển cảnh mờ → nét 0,4 s):
+
+- 0 s **Nền toàn màn hình** (gradient kem), trên đó là **Tiêu đề nhiều kiểu chữ** "MẸO GIÚP BẠN / *edit video* / *đỉnh như nào?*" có nét gạch chân vẽ tay.
+- 4,0 s **Chia đôi**: người nói thu vào thẻ ở nửa dưới. 4,2 s **Biểu đồ cột + số tăng** ở nửa trên: "Engagement", +41 %.
+- 8,4 s **Thẻ trích dẫn** trên video làm mờ.
+- 12,2 s **Nền toàn màn hình** kiểu lưới, trên đó là **Phần trăm trong vòng tròn** (87 %).
+
+Ảnh dải khung của file đã xuất (thu nhỏ). Ô màu cam là video thử:
+
+| Bộ | Ảnh |
+|---|---|
+| Đen – Vàng: khung 45, 168, 252, 306, 408 | ![Dựng lại theo bộ Đen – Vàng](screenshots/23-dung-lai-den-vang.png) |
+| Kem – Cam Serif: khung 60, 168, 300, 420 | ![Dựng lại theo bộ Kem – Cam Serif](screenshots/24-dung-lai-kem-cam.png) |
+
+Xem ảnh, thấy và sửa các lỗi sau trong lúc làm:
+
+- **Chữ kem trên nền kem**: tiêu đề nằm trên nền toàn màn hình màu sáng thì gần như không đọc được. Sửa: chữ của đồ họa hiện cùng lúc với nền sáng tự lấy màu chữ tối của bộ, màu nhấn phụ được làm đậm lên. Người dùng tự chọn màu thì app giữ màu đó.
+- **Hộp vàng của phụ đề phủ cả cụm từ nhấn ngay từ từ đầu**, để lại khoảng trống chưa có chữ. Sửa: hộp mọc dần theo từng từ được nói.
+- **Màu hộp đánh dấu của mẫu Chữ** luôn vàng, không theo bộ. Sửa: màu hộp theo màu nhấn của bộ.
+
+### So xem trước với file xuất ở cỡ 1:1
+
+Cách so giống giai đoạn B:
+
+- Khung xem trước đặt đúng 1080×1920.
+- Vùng so là chỗ khác nhau giữa bản xuất có đồ họa và bản đối chứng (ẩn làn Đồ họa, tắt phụ đề). Bố cục cũng tắt ở bản đối chứng, nên vùng bị làm mờ, chia đôi hay phóng to cũng được so.
+- Ngưỡng đạt: sai khác trung bình < 8 trên 255, điểm lệch quá 40 < 3 %, lệch vị trí (0, 0).
+- Số liệu của lượt cuối. Lượt trước cho cùng kết quả (sai khác lệch nhau ≤ 0,03).
+
+| Bộ | Khung | Nội dung | Số điểm so | Sai khác TB | Điểm lệch > 40 | Lệch vị trí |
+|---|---|---|---|---|---|---|
+| Đen – Vàng | 45 | tiêu đề lớn trên video làm mờ + tối | 72.303 | 2,79 | 0 % | (0, 0) |
+| Đen – Vàng | 168 | thẻ tính năng, nền mờ | 43.666 | 3,47 | 0 % | (0, 0) |
+| Đen – Vàng | 252 | phóng to theo từ nhấn + chip + phụ đề Đánh dấu vàng | 189.846 | 2,42 | 0 % | (0, 0) |
+| Đen – Vàng | 306 | chip + phụ đề dòng 2 | 149.067 | 2,26 | 0 % | (0, 0) |
+| Đen – Vàng | 408 | giá đếm nhảy | 58.051 | 3,10 | 0 % | (0, 0) |
+| Kem – Cam Serif | 60 | nền kem toàn màn hình + tiêu đề nhiều kiểu chữ | 2.058.615 | 1,02 | 0 % | (0, 0) |
+| Kem – Cam Serif | 168 | chia đôi + biểu đồ cột + phụ đề serif | 1.221.771 | 1,02 | 0 % | (0, 0) |
+| Kem – Cam Serif | 300 | thẻ trích dẫn trên video làm mờ | 432.964 | 0,68 | 0 % | (0, 0) |
+| Kem – Cam Serif | 420 | nền lưới + vòng phần trăm | 2.061.130 | 1,30 | 0 % | (0, 0) |
+
+Kết quả gồm **8 mẫu**: Tiêu đề lớn, Thẻ tính năng, Chip, Giá đếm nhảy, Tiêu đề nhiều kiểu chữ, Biểu đồ cột, Thẻ trích dẫn, Phần trăm trong vòng tròn. Và **4 bố cục**: làm mờ + tối, phóng to theo từ nhấn, nền toàn màn hình, chia đôi. Yêu cầu là ít nhất 6 mẫu và 3 bố cục.
+
+![Chia đôi: xem trước (trái) và file xuất (phải), khung 168](screenshots/25-so-sanh-chia-doi.png)
+
+### Tốc độ xuất
+
+Cùng máy, 1080×1920, 30 khung/giây. Số khung/giây tính trên toàn bộ lượt xuất (giải mã, vẽ, mã hóa). Bảng ghi hai lượt dạng "lượt trước / lượt cuối". Lượt cuối chạy trên mã cuối cùng; lượt trước chạy trên mã chỉ khác ở trang hướng dẫn.
+
+| Dự án | Có đồ họa | Không đồ họa (đối chứng) | Ghi chú |
+|---|---|---|---|
+| Dự án 8 s của giai đoạn B, **mã giai đoạn C** | **37,0 / 37,6 khung/giây** | 54,8 / 52,5 | 219/240 khung có đồ họa; thêm ≈ 9,6 / 8,3 ms mỗi khung có đồ họa |
+| Dự án 8 s của giai đoạn B, mã giai đoạn B (ghi ở dưới) | 25,6–31,7 | 48,7–50,7 | thêm ≈ 12,1–21,3 ms mỗi khung |
+| Đen – Vàng 15 s | **22,1 / 23,9** | 49,5 / 52,8 | 430/450 khung có đồ họa, 274 khung có bố cục; 109 khung dùng lại; chụp 25,4 / 23,8 ms/khung |
+| Kem – Cam Serif 15 s | **21,2 / 23,4** | 44,8 / 50,1 | 433/450 khung có đồ họa, 428 khung có bố cục; 136 khung dùng lại; chụp 25,6 / 23,5 ms/khung |
+| Đen – Vàng 15 s, **tắt dùng lại khung** (`PCGX_GFX_NO_REUSE`) | 20,7 / 22,0 | — | chụp 31,7 / 30,0 ms/khung |
+| Đen – Vàng 15 s, trước khi tối ưu làm mờ | 14,9 | — | lượt đo giữa phiên |
+| Kem – Cam Serif 15 s, trước khi tối ưu làm mờ | 16,8 | — | lượt đo giữa phiên |
+
+Nhận xét:
+
+- **Làm mờ trên bản thu nhỏ** là thay đổi có tác dụng lớn nhất. Trước đó, làm mờ khung 1080×1920 mất khoảng 63 ms mỗi khung; sau khi tính trên bản thu nhỏ rồi phóng lại, tốc độ tăng từ 14,9 lên 22,1–23,9 khung/giây.
+- **Dùng lại khung trước** lợi 6,4 % và 7,8 % ở hai lượt trên. Một lượt đo giữa phiên lợi 16,7 %. Con số dao động vì máy ảo dùng chung CPU, và các đoạn có hoạt ảnh liên tục (số đếm, hạt, lưới chạy) vẫn phải chụp mọi khung.
+- Dự án của giai đoạn B nhanh hơn 17–47 % trên mã mới, nhờ dùng lại khung khi chữ đã đứng yên.
+- Ước tính video 60 giây (1800 khung) có đồ họa và bố cục suốt cả video mất khoảng 75–85 giây để xuất trên máy này, thay vì 34–40 giây khi không có đồ họa. Máy Windows có GPU chưa đo.
+
+### Thư viện, bộ phong cách, giao diện ở màn hình Windows 125–150 %
+
+| Ảnh | Nội dung |
+|---|---|
+| ![Bộ Đen – Vàng](screenshots/21-bo-phong-cach-den-vang.png) | Bộ Đen – Vàng đang bật. Tiêu đề trong khung xem trước đổi sang màu của bộ; thông báo ghi số mục đã đổi và "Ctrl+Z để hoàn tác"; mục "Font của tôi" ở tab Đồ họa |
+| ![Bộ Kem – Cam Serif](screenshots/22-bo-phong-cach-kem-cam.png) | Bộ Kem – Cam Serif đang bật |
+| ![55 ảnh thu nhỏ](screenshots/26-thu-vien-mau.png) | 55 ảnh thu nhỏ do runtime vẽ, ghép thành một bảng |
+
+Kiểm tra tự động trong E2E `g12` ở 4 cỡ khung trình duyệt: 1536×864 (1920×1080 ở 125 %), 1280×720 (150 %), 1366×768 (100 %) và 1093×614 (1366×768 ở 125 %). Ở mỗi cỡ, app chọn lần lượt 5 mẫu khác nhau. Sau đó đo mọi chữ trong thanh trên cùng, cột Thuộc tính và thư viện: nút, nhãn, tiêu đề nhóm, và chữ đang hiện trong ô chọn (đo bằng canvas). Không chữ nào được rộng hơn ô chứa nó.
+
+Các lỗi bài kiểm tra này tìm ra và đã sửa:
+
+- **Thanh trên cùng tràn** ở 1280 px và 1093 px, làm nút Xuất video bị đẩy ra ngoài. Sửa: ẩn chữ của "Dự án mới" và "Cài đặt", rút gọn hai nút AI.
+- **Ô chọn font trên thanh định dạng** cắt tên font ("Playfair Displ…"). Sửa: ô tự giãn, không còn giới hạn 110 px.
+- **Ô đánh dấu nằm lệch** dưới nhãn của nó trong cột Thuộc tính. Sửa: ô và nhãn nằm cùng dòng.
+
+Ảnh 26 (bảng 55 ảnh thu nhỏ) đã xem bằng mắt: dấu tiếng Việt đủ ở mọi mục, không có ô vuông, không chữ bị cắt.
+
+### Bài mới
+
+| Test | Kết quả |
+|---|---|
+| Unit `graphicsC.test.ts` (23 bài):<ul><li>theme chuẩn hóa và biến CSS; 2 bộ phong cách có font trong thư viện;</li><li>nhóm tham số dùng chung được mở ra;</li><li>34 mẫu hợp lệ, 21 kiểu giải được tham số;</li><li>trình kiểm tra chặn tham số theme không phải màu / font;</li><li>`paramVars` chỉ đặt `--th-*` khi người dùng tự chọn;</li><li>chữ trên nền sáng (`onBackgroundVars`, `applyBackgroundContrast`);</li><li>theme đi vào cảnh;</li><li>thư viện: bỏ dấu, tìm, nhóm, đủ ảnh thu nhỏ;</li><li>áp bộ phong cách: báo cáo số mục, áp lại không đổi gì, giữ chuyển cảnh "Làm mượt điểm cắt", bỏ bộ;</li><li>trạng thái bố cục theo thời gian: mờ 12, tối 0,45, chia đôi, nền, phóng to;</li><li>làn ẩn không vẽ bố cục;</li><li>schema v7: theme sai → mặc định, bộ lạ bị bỏ, file v6 mở được</li></ul> | Đạt |
+| E2E `g12` thư viện: 55 thẻ, ảnh 320×200; nhóm; tìm "biểu đồ" / "bieu do" / "BIEU DO" cho cùng kết quả; không có kết quả thì báo; bấm thêm tại kim phát; kéo thả xuống làn Đồ họa | Đạt |
+| E2E `g12` bộ phong cách:<ul><li>bật Đen – Vàng rồi Kem – Cam Serif; biến `--th-accent`, `--th-card`, `--th-title-style` trong khung xem trước đổi theo;</li><li>Ctrl+Z một lần trả về đúng dự án lúc dùng Đen – Vàng (so JSON), lần nữa về ban đầu;</li><li>ảnh 21, 22</li></ul> | Đạt |
+| E2E `g12` bố cục trên khung xem trước: làm mờ giảm độ sắc cạnh và độ sáng, hoàn tác trả lại; chia đôi có thẻ bo góc; nền toàn màn hình che video | Đạt |
+| E2E `g12` 4 cỡ màn hình: không chữ nào bị cắt (xem trên) | Đạt |
+| E2E cũ cập nhật: `g11` kỳ vọng 55 thẻ, có mẫu Chữ và đủ 8 kiểu | Đạt |
+| Smoke giai đoạn C:<ul><li>không mẫu lỗi;</li><li>khung 1080×1920;</li><li>2 dự án: bộ, số đồ họa, phụ đề, chuyển cảnh do bộ đặt;</li><li>xem trước có vẽ bố cục;</li><li>file H.264 + AAC 15 s;</li><li>số khung đồ họa và bố cục khi xuất; bản đối chứng không vẽ;</li><li>đo tốc độ; 9 khung so 1:1;</li><li>đủ 6 mẫu + 3 bố cục;</li><li>dùng lại khung: có khi bật, không có khi tắt;</li><li>không lỗi console</li></ul> | 26/26 đạt |
+
+**Chưa kiểm thử được**:
+
+- xuất có đồ họa và bố cục trên Windows thật, có GPU và không GPU, và tốc độ xuất trên đó;
+- giao diện trên Windows thật ở 125 % và 150 % (mới thử bằng cỡ khung trình duyệt tương đương);
+- dựng bằng video người nói thật: bố cục Chia đôi và Phóng to mới thử với video tổng hợp.
+
+### Người dùng cần thử trên Windows
+
+1. Cài bản Setup 2.4.0 từ artifact `windows-builds` của lượt workflow mới nhất trên nhánh. Mở app, nạp video người nói, chọn khung 9:16.
+2. **Màn hình 125 % hoặc 150 %** (Settings → Display → Scale): xem thanh trên cùng (nút Xuất video phải hiện), tab Đồ họa và cột Thuộc tính. Ghi lại nếu có chữ bị cắt.
+3. Tab **Đồ họa**: cuộn xem thư viện, gõ "bieu do", "chat", "gia" vào ô tìm. Bấm vài mẫu, kéo thả một mẫu xuống làn Đồ họa.
+4. Bấm bộ **Đen – Vàng** rồi phát thử. Sau đó bấm **Kem – Cam Serif**, rồi bấm **Ctrl+Z** một lần: mọi thứ phải về như lúc dùng Đen – Vàng.
+5. Thêm **Làm mờ + tối video nền**, **Chia đôi** (kèm một Biểu đồ cột) và **Phóng to theo từ nhấn**. Với Phóng to, cần nhấn vài từ trong phụ đề trước.
+6. **Xuất 1080p** khoảng 30–60 giây. Ghi lại thời gian xuất và thời lượng video. Mở file xuất và so với xem trước.
+7. **Font của tôi** (tab Đồ họa) hoặc ô chọn font → **Nhập font…** ở đầu danh sách. Nhập một file .ttf, dùng cho một tiêu đề rồi xuất.
+
 ## 2.4 — giai đoạn B (2026-12-04, `package.json` 2.4.0)
 
 Môi trường như giai đoạn A: container Linux 4 vCPU Xeon 2,1 GHz, không GPU, Node 22, Chromium headless (Playwright 1.63), Electron 45.5.0 chạy trong xvfb, ffmpeg/ffprobe 6.1.1. Không có Windows; không có video mẫu của người dùng (dùng video thử tạo bằng ffmpeg).

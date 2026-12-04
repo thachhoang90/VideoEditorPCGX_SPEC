@@ -1,0 +1,14 @@
+{
+  "id": "khoanh-tron",
+  "name": "Khoanh / gạch chân vẽ tay",
+  "group": "Khung & hiệu ứng",
+  "description": "Nét vẽ tay vẽ dần để chỉ vào một chỗ trong video: khoanh tròn, gạch chân, mũi tên cong, dấu tích, dấu chéo; ghi chú chữ viết tay.",
+  "defaultDuration": 2.5,
+  "thumbAt": 1.6,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/khoanh-tron",
+  "tags": ["khoanh", "gach chan", "mui ten", "ve tay", "chu thich", "annotate"],
+  "presets": [
+    { "id": "mui-ten", "name": "Mũi tên + ghi chú", "params": { "shape": "arrow", "note": "bấm vào đây", "h": 300, "width": 40 } }
+  ]
+}

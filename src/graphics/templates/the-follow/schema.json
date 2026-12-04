@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "name", "label": "Tên", "type": "text", "default": "Video Editor", "group": "Nội dung" },
+    { "key": "handle", "label": "Dòng dưới tên", "type": "text", "default": "@pcgx · 12,5 N người theo dõi", "group": "Nội dung" },
+    { "key": "initials", "label": "Chữ cái ảnh đại diện", "type": "text", "default": "VE", "group": "Nội dung" },
+    { "key": "button", "label": "Chữ trên nút", "type": "text", "default": "Theo dõi", "group": "Nội dung" },
+    { "key": "done", "label": "Chữ sau khi bấm", "type": "text", "default": "Đã theo dõi", "group": "Nội dung" },
+    { "key": "clickAt", "label": "Bấm lúc", "type": "number", "default": 1.6, "min": 0.9, "max": 60, "step": 0.1, "unit": "s", "group": "Nội dung" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 92, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "y", "label": "Dọc", "type": "number", "default": 70, "group": "Vị trí", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "slideUp", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Bật (pop)" }] }
+  ]
+}

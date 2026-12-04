@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "use": [],
+  "params": [
+    { "key": "kind", "label": "Kiểu nền", "type": "select", "default": "gradient", "group": "Nền", "options": [{ "value": "gradient", "label": "Gradient" }, { "value": "grid", "label": "Lưới" }, { "value": "particles", "label": "Hạt trôi" }, { "value": "solid", "label": "Một màu" }] },
+    { "key": "bgFrom", "label": "Màu 1", "type": "color", "default": "", "theme": "bg", "group": "Nền" },
+    { "key": "bgTo", "label": "Màu 2", "type": "color", "default": "", "theme": "bg2", "group": "Nền" },
+    { "key": "lineColor", "label": "Màu lưới / hạt", "type": "color", "default": "", "theme": "accent", "group": "Nền", "showIf": { "key": "kind", "in": ["grid", "particles"] } },
+    { "key": "count", "label": "Số hạt", "type": "number", "default": 50, "min": 5, "max": 200, "step": 5, "group": "Nền", "showIf": { "key": "kind", "in": ["particles"] } },
+    { "key": "seed", "label": "Kiểu rải hạt", "type": "number", "default": 3, "min": 1, "max": 999, "step": 1, "group": "Nền", "showIf": { "key": "kind", "in": ["particles"] } },
+    { "key": "inDur", "label": "Thời gian hiện / ẩn", "type": "number", "default": 0.3, "group": "Nền", "min": 0.05, "max": 2, "step": 0.05, "unit": "s" }
+  ]
+}

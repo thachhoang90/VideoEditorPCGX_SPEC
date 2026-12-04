@@ -1,0 +1,19 @@
+<style>
+  /* Thanh tiến độ: mỗi dòng "nhãn | phần trăm" là một thanh chạy tới giá trị, số đếm theo. */
+  .ttd2 { background: var(--th-card); color: var(--th-card-text); border-radius: var(--th-radius); box-shadow: var(--th-shadow); padding: 42px 46px 30px; text-align: left; font-family: var(--th-body-font); }
+  [data-p-card="0"] .ttd2 { background: none; box-shadow: none; padding: 0; color: var(--th-text); }
+  .ttd2-h { font-family: var(--th-title-font); font-weight: var(--th-title-weight); font-style: var(--th-title-style); font-size: 52px; line-height: 1.15; margin-bottom: 26px; }
+  .ttd2-h:empty { display: none; }
+  .ttd2-r { margin-bottom: 26px; animation: ttd2-in .4s ease-out calc(.1s + var(--i) * .3s) both; }
+  .ttd2-t { display: flex; justify-content: space-between; font: 700 38px/1.2 var(--th-body-font); margin-bottom: 12px; }
+  .ttd2-t b { font-weight: 800; color: var(--th-accent); }
+  .ttd2-b { height: 26px; border-radius: 13px; background: var(--th-card-line); overflow: hidden; }
+  [data-p-card="0"] .ttd2-b { background: rgba(255,255,255,.18); }
+  .ttd2-f { height: 100%; width: calc(var(--v) * 1%); border-radius: inherit; background: linear-gradient(90deg, var(--th-accent), var(--th-accent2)); transform-origin: 0 50%; transform: scaleX(0); animation: ttd2-fill calc(var(--p-fillDur) * 1s) cubic-bezier(.2,.8,.2,1) calc(.3s + var(--i) * .3s) forwards; }
+  @keyframes ttd2-in { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  @keyframes ttd2-fill { to { transform: scaleX(1); } }
+</style>
+<div class="ttd2">
+  <div class="ttd2-h" data-rich="title"></div>
+  <div data-list="bars"><template><div class="ttd2-r"><div class="ttd2-t"><span>{{$1}}</span><b><span data-count="$2" data-delay="0.3+0.3i" data-dur="{{fillDur}}"></span>%</b></div><div class="ttd2-b"><div class="ttd2-f" data-num="$2"></div></div></div></template></div>
+</div>

@@ -10,6 +10,8 @@ import type { RuntimeIn, RuntimeOut, Scene, SceneFont, SceneItem, SceneSubItem, 
 import { STAGE_W } from '../types';
 import { findNumbers, formatLike, graphemes, parseRich, plainText, toWords, type Run, type RunStyle, type Word } from './richtext';
 import { EASE, easeOutCubic, evenWordTimes, itemAnimations, unitKeyframes, unitsNeedBox, unitStarts, type AnimBy, type AnimSpec, type EmphKind, type InKind, type TextAnimKind } from './anims';
+import { DEFAULT_THEME, themeVars } from '../theme';
+import { ICONS } from '../icons.generated';
 
 type Params = Record<string, string | number | boolean>;
 
@@ -18,13 +20,15 @@ interface Built {
   item: SceneItem;
   root: HTMLElement;
   anims: Animation[];
-  tickers: Array<(local: number) => void>;
+  /** Per-seek updates (counters, clocks); they return what they showed (state key). */
+  tickers: Array<(local: number) => string | void>;
+  tickerOut: string[];
   offset: number;
 }
 
 const BASE_CSS = `
 html,body{margin:0;padding:0;background:transparent;overflow:hidden}
-#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;font-family:"Be Vietnam Pro",sans-serif}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;font-family:var(--th-body-font,"Be Vietnam Pro",sans-serif)}
 #seq{position:absolute;left:0;width:4px;height:1px;background:#000;display:none}
 .g-pos{position:absolute;box-sizing:border-box}
 .g-in,.g-emph{position:relative;transform-origin:50% 50%}
@@ -39,6 +43,11 @@ html,body{margin:0;padding:0;background:transparent;overflow:hidden}
 .rt-num{display:inline-block;font-variant-numeric:tabular-nums}
 .sub{text-align:center}
 .sub-l1,.sub-l2{display:block}
+.g-icon{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+.g-icon svg{width:100%;height:100%;display:block}
+.g-icon-txt{font-weight:800;font-size:.42em;letter-spacing:-.02em;line-height:1}
+.g-particles{position:absolute;inset:0;pointer-events:none}
+.g-particles>i{position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);display:block}
 .g-missing{border:3px dashed rgba(255,80,80,.9);color:#fff;background:rgba(0,0,0,.5);padding:20px;font:600 32px sans-serif;text-align:center}
 `;
 
@@ -189,8 +198,13 @@ function setView(w: number, h: number): void {
   document.documentElement.style.height = document.body.style.height = `${view.height + (exportMode ? 1 : 0)}px`;
 }
 
+function setTheme(s: Scene): void {
+  for (const [k, v] of Object.entries(themeVars(s.theme ?? DEFAULT_THEME))) stage.style.setProperty(k, v);
+}
+
 function setScene(s: Scene): void {
   scene = s;
+  setTheme(s);
   setTemplates(s.templates);
   setView(view.width, view.height);
   applySeek(lastT);
@@ -211,7 +225,7 @@ function build(item: SceneItem, key: string): Built {
   inner.append(emph);
   root.append(inner);
   stage.append(root);
-  const b: Built = { key, item, root, anims: [], tickers: [], offset: 0 };
+  const b: Built = { key, item, root, anims: [], tickers: [], tickerOut: [], offset: 0 };
   try {
     if (item.kind === 'tpl') buildTpl(item, b, inner, emph);
     else buildSub(item, b, emph);
@@ -237,7 +251,14 @@ function buildTpl(item: SceneTplItem, b: Built, inner: HTMLElement, emph: HTMLEl
   r.left = `${(num(p.x, 50) / 100) * W}px`;
   r.top = `${(num(p.y, 50) / 100) * H}px`;
   r.width = `${(num(p.width, 86) / 100) * W}px`;
-  r.transform = `translate(-50%, -50%) rotate(${num(p.rotate, 0)}deg)`;
+  const sc = num(p.scale, 1);
+  r.transform = `translate(-50%, -50%) rotate(${num(p.rotate, 0)}deg)${sc !== 1 ? ` scale(${sc})` : ''}`;
+  r.setProperty('--dur', `${item.duration + b.offset}s`);
+  r.setProperty('--dur-n', String(item.duration + b.offset));
+  r.setProperty('--stage-h', String(H));
+  for (const [k, v] of Object.entries(item.vars ?? {})) if (/^--[\w-]+$/.test(k)) r.setProperty(k, v);
+  for (const [k, v] of Object.entries(item.attrs ?? {})) if (/^data-p-[a-z0-9_]+$/.test(k)) b.root.setAttribute(k, v);
+  b.root.dataset.tpl = item.templateId;
   const markup = tplMarkup.get(item.templateId);
   if (markup === undefined) {
     emph.className += ' g-missing';
@@ -246,6 +267,8 @@ function buildTpl(item: SceneTplItem, b: Built, inner: HTMLElement, emph: HTMLEl
   }
   emph.innerHTML = markup.replace(/\{\{\s*([a-zA-Z][\w]*)\s*\}\}/g, (_m, k: string) => escapeHtml(plainText(String(p[k] ?? ''))));
   for (const t of Array.from(emph.querySelectorAll<HTMLElement>('[data-text]'))) renderText(t, String(p[t.dataset.text!] ?? ''), p, item, b);
+  expandLists(emph, p);
+  runDirectives(emph, p, b);
   const spec = itemAnimations({
     duration: item.duration,
     offset: b.offset,
@@ -262,12 +285,18 @@ function buildTpl(item: SceneTplItem, b: Built, inner: HTMLElement, emph: HTMLEl
   animate(b, emph, spec.emph);
 }
 
+/** 2.4 C: "[c=accent]", "[hl=accent2]"… = colour of the style kit. */
+const THEME_COLORS: Record<string, string> = { accent: 'var(--th-accent)', accent2: 'var(--th-accent2)', primary: 'var(--th-primary)', text: 'var(--th-text)', muted: 'var(--th-muted)', card: 'var(--th-card)' };
+function markColor(c: string): string {
+  return THEME_COLORS[c.toLowerCase()] ?? c;
+}
+
 /** Style of a run of the markup on its span. */
 function styleRun(s: HTMLElement, st: RunStyle, baseWeight: number): void {
   if (st.w) s.style.fontWeight = String(st.w);
   else if (st.b) s.style.fontWeight = String(Math.max(800, baseWeight));
   if (st.i) s.style.fontStyle = 'italic';
-  if (st.c) s.style.color = st.c;
+  if (st.c) s.style.color = markColor(st.c);
   if (st.f) s.style.fontFamily = fam(st.f);
   if (st.s) s.style.fontSize = `${st.s}em`;
 }
@@ -309,7 +338,7 @@ function layoutWords(host: HTMLElement, words: Word[], o: { chars: boolean; char
         const g: HTMLElement = el('span', hl ? 'rt-hl' : 'rt-del');
         if (hl) {
           const bg = el('i', 'rt-hlbg');
-          bg.style.background = hl === true ? o.hlColor : hl;
+          bg.style.background = hl === true ? o.hlColor : markColor(hl);
           g.append(bg);
           g.style.color = o.hlText;
           u.hlBgs.push(bg);
@@ -493,26 +522,19 @@ function renderText(host: HTMLElement, src: string, p: Params, item: SceneTplIte
   const delay = Math.max(0, num(p.textDelay, 0));
   const stagger = Math.max(0, num(p.stagger, 0.08));
   const latest = Math.max(delay, total - num(p.outDur, 0.3) - textDur);
-  const kf = unitKeyframes(anim, size * 0.28);
-  if (kf) {
-    const units: HTMLElement[][] = chars ? u.chars.map((c) => [c]) : by === 'line' ? linesOf(u.words) : u.words.map((w) => [w]);
-    const starts = unitStarts(units.length, delay, anim === 'typewriter' ? Math.max(0.01, stagger) : stagger, latest);
-    units.forEach((list, i) => {
-      for (const e of list) animate(b, e, { keyframes: kf, delay: starts[i], duration: anim === 'typewriter' ? 0.001 : textDur, fill: 'both', easing: anim === 'pop' ? 'ease-out' : EASE });
-    });
-  }
-  if (anim === 'sweep') {
-    u.hlBgs.forEach((bg, i) => animate(b, bg, { keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], delay: delay + i * textDur * 0.8, duration: textDur, fill: 'both', easing: EASE }));
-  }
-  if (anim === 'strike') {
-    u.delLines.forEach((ln, i) => animate(b, ln, { keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], delay: delay + i * textDur * 0.8, duration: textDur, fill: 'both', easing: EASE }));
-  }
+  animateUnits(b, u, { anim, by, chars, delay, stagger, dur: textDur, latest, size });
   if (anim === 'count' && u.nums.length) {
     // the final width is kept so the text does not jump while counting
     for (const n of u.nums) n.el.style.minWidth = `${n.el.getBoundingClientRect().width / (view.width / scene.width || 1)}px`;
     b.tickers.push((local) => {
       const k = easeOutCubic((local - delay) / textDur);
-      for (const n of u.nums) n.el.textContent = formatLike(n.tok, n.tok.value * k);
+      let out = '';
+      for (const n of u.nums) {
+        const v = formatLike(n.tok, n.tok.value * k);
+        n.el.textContent = v;
+        out += v + ';';
+      }
+      return out;
     });
   }
   if (anim === 'karaoke') {
@@ -528,6 +550,239 @@ function renderText(host: HTMLElement, src: string, p: Params, item: SceneTplIte
       animate(b, w, { keyframes: [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }], delay: delay + t.start, duration: Math.min(0.35, Math.max(0.1, t.end - t.start)), fill: 'none', easing: 'ease-in-out' });
     });
   }
+}
+
+// ---------------- 2.4 C directives ----------------
+
+/** "0.3" or "0.3+0.15i" (i = index of the list line the element is in). */
+function timeAttr(v: string | undefined, i: number, d: number): number {
+  if (!v) return d;
+  const m = /^\s*(-?[\d.]+)\s*(?:\+\s*([\d.]+)\s*i)?\s*$/.exec(v);
+  if (!m) return d;
+  return Math.max(0, Number(m[1]) + (m[2] ? Number(m[2]) * i : 0));
+}
+
+function rowIndex(e: HTMLElement): number {
+  const r = e.closest<HTMLElement>('[data-i]');
+  return r ? Number(r.dataset.i) || 0 : 0;
+}
+
+/** Source text of a directive: "$n" field of the list line (data-src), "@literal" or a parameter. */
+function directiveSrc(e: HTMLElement, ref: string, p: Params): string {
+  if (ref.startsWith('$')) return e.dataset.src ?? '';
+  if (ref.startsWith('@')) return ref.slice(1);
+  return String(p[ref] ?? '');
+}
+
+/**
+ * data-list="key": one copy of the inner <template> per line of the list
+ * parameter (at most 16). In the copy {{$1}}…{{$9}} are the fields of the line
+ * (split on "|"), {{$0}} the whole line, {{$i}} its number; each top-level
+ * element gets --i (0-based) and data-i, the list gets --n.
+ */
+function expandLists(scope: HTMLElement, p: Params): void {
+  for (const host of Array.from(scope.querySelectorAll<HTMLElement>('[data-list]'))) {
+    const tpl = Array.from(host.children).find((c): c is HTMLTemplateElement => c instanceof HTMLTemplateElement);
+    if (!tpl) continue;
+    const lines = String(p[host.dataset.list!] ?? '')
+      .split(/\r?\n/)
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .slice(0, 16);
+    host.style.setProperty('--n', String(lines.length));
+    const markup = tpl.innerHTML;
+    tpl.remove();
+    lines.forEach((raw, i) => {
+      // leading "-" / ">" = level (folder trees, sub-items): --lv, data-lv
+      const lv = /^[->]*/.exec(raw)![0].length;
+      const line = raw.slice(lv).trim();
+      const fields = line.split('|').map((x) => x.trim());
+      const field = (d: string) => (d === '0' ? line : (fields[Number(d) - 1] ?? ''));
+      const holder = document.createElement('template');
+      holder.innerHTML = markup.replace(/\{\{\s*\$([0-9i])\s*\}\}/g, (_m, d: string) => (d === 'i' ? String(i + 1) : escapeHtml(plainText(field(d)))));
+      for (const child of Array.from(holder.content.children) as HTMLElement[]) {
+        child.style.setProperty('--i', String(i));
+        child.style.setProperty('--lv', String(lv));
+        child.dataset.i = String(i);
+        child.dataset.lv = String(lv);
+        const refs = [child, ...Array.from(child.querySelectorAll<HTMLElement>('[data-rich],[data-icon],[data-count],[data-color],[data-num]'))];
+        for (const e of refs) {
+          const ref = e.dataset.rich ?? e.dataset.icon ?? e.dataset.count;
+          if (ref && /^\$[0-9]$/.test(ref)) e.dataset.src = field(ref.slice(1));
+          for (const k of ['color', 'num'] as const) {
+            const r2 = e.dataset[k];
+            if (r2 && /^\$[0-9]$/.test(r2)) e.dataset[`${k}Src`] = field(r2.slice(1));
+          }
+        }
+      }
+      host.append(holder.content);
+    });
+  }
+}
+
+function runDirectives(scope: HTMLElement, p: Params, b: Built): void {
+  // data-color="$3" / "key": a colour (#hex or a kit colour name) as --c; data-num="$2": a number as --v
+  for (const e of Array.from(scope.querySelectorAll<HTMLElement>('[data-color]'))) {
+    const v = (e.dataset.color!.startsWith('$') ? (e.dataset.colorSrc ?? '') : String(p[e.dataset.color!] ?? '')).trim();
+    if (/^#[0-9a-f]{3,8}$/i.test(v)) e.style.setProperty('--c', v);
+    else if (THEME_COLORS[v.toLowerCase()]) e.style.setProperty('--c', THEME_COLORS[v.toLowerCase()]);
+  }
+  for (const e of Array.from(scope.querySelectorAll<HTMLElement>('[data-num]'))) {
+    const raw = e.dataset.num!.startsWith('$') ? (e.dataset.numSrc ?? '') : String(p[e.dataset.num!] ?? '');
+    const n = Number(raw.replace(',', '.').replace(/[^\d.-]/g, ''));
+    if (Number.isFinite(n)) e.style.setProperty('--v', String(n));
+  }
+  for (const e of Array.from(scope.querySelectorAll<HTMLElement>('[data-icon]'))) renderIcon(e, directiveSrc(e, e.dataset.icon!, p));
+  for (const e of Array.from(scope.querySelectorAll<HTMLElement>('[data-particles]'))) renderParticles(e);
+  for (const e of Array.from(scope.querySelectorAll<HTMLElement>('[data-rich]'))) renderRich(e, directiveSrc(e, e.dataset.rich!, p), b, rowIndex(e));
+  for (const e of Array.from(scope.querySelectorAll<HTMLElement>('[data-count]'))) renderCount(e, directiveSrc(e, e.dataset.count!, p), b, rowIndex(e));
+  for (const e of Array.from(scope.querySelectorAll<HTMLElement>('[data-clock]'))) renderClock(e, b);
+}
+
+/** Lucide icon (inline SVG, stroke = currentColor); an unknown name shows as a text tile ("Ae", "Pr"). */
+function renderIcon(e: HTMLElement, name: string): void {
+  const n = name.trim();
+  e.classList.add('g-icon');
+  e.textContent = '';
+  const inner = ICONS[n.toLowerCase()];
+  if (inner) {
+    e.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${num(e.dataset.stroke, 2)}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+    return;
+  }
+  if (!n) return;
+  const t = el('span', 'g-icon-txt');
+  t.textContent = graphemes(n).slice(0, 3).join('');
+  e.append(t);
+}
+
+/** Deterministic pseudo-random numbers (mulberry32). */
+function rng(seed: number): () => number {
+  let a = seed >>> 0 || 1;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** data-particles="N": N <i> with --x --y (0..100), --s (0.4..1.4), --d (0..1), --r (0..360), --k (0..1); same seed → same places. */
+function renderParticles(e: HTMLElement): void {
+  const n = Math.min(80, Math.max(0, Math.round(num(e.dataset.particles, 12))));
+  const r = rng(num(e.dataset.seed, 7) * 9973 + n);
+  e.classList.add('g-particles');
+  for (let i = 0; i < n; i++) {
+    const d = el('i');
+    d.style.setProperty('--x', (r() * 100).toFixed(2));
+    d.style.setProperty('--y', (r() * 100).toFixed(2));
+    d.style.setProperty('--s', (0.4 + r()).toFixed(3));
+    d.style.setProperty('--d', r().toFixed(3));
+    d.style.setProperty('--r', String(Math.round(r() * 360)));
+    d.style.setProperty('--k', r().toFixed(3));
+    d.style.setProperty('--i', String(i));
+    e.append(d);
+  }
+}
+
+/**
+ * data-rich: rich text styled by the template's CSS, animated by
+ * data-anim (blur, slideUp, pop, typewriter, sweep, strike), data-by (word,
+ * char, line), data-delay ("0.3" or "0.3+0.15i"), data-stagger, data-dur.
+ * Highlight box colour: --hl-bg (default theme accent), its text --hl-text.
+ */
+function renderRich(host: HTMLElement, src: string, b: Built, rowI: number): void {
+  host.textContent = '';
+  const anim = (host.dataset.anim ?? 'none') as TextAnimKind;
+  const by = (host.dataset.by ?? 'word') as AnimBy;
+  let runs = parseRich(src);
+  if (anim === 'sweep' && !runs.some((r) => r.style.hl)) runs = runs.map((r) => ({ ...r, style: { ...r.style, hl: true as const } }));
+  if (anim === 'strike' && !runs.some((r) => r.style.del)) runs = runs.map((r) => ({ ...r, style: { ...r.style, del: true } }));
+  const cs = getComputedStyle(host);
+  const chars = by === 'char' || anim === 'typewriter';
+  const u = layoutWords(host, toWords(runs), {
+    chars,
+    charBox: unitsNeedBox(anim),
+    count: false,
+    baseWeight: parseInt(cs.fontWeight, 10) || 700,
+    hlColor: 'var(--hl-bg, var(--th-accent))',
+    hlText: 'var(--hl-text, #111111)',
+    delColor: 'var(--del-color, var(--th-accent))',
+  });
+  const size = parseFloat(cs.fontSize) || 60;
+  const delay = timeAttr(host.dataset.delay, rowI, 0);
+  const total = b.item.duration + b.offset;
+  animateUnits(b, u, { anim, by, chars, delay, stagger: num(host.dataset.stagger, 0.06), dur: Math.max(0.01, num(host.dataset.dur, 0.45)), latest: Math.max(delay, total - 0.6), size });
+  // data-strike="t": the [del] parts are struck through at t (after another animation)
+  if (host.dataset.strike && anim !== 'strike') {
+    const at = timeAttr(host.dataset.strike, rowI, 1);
+    u.delLines.forEach((ln, i) => animate(b, ln, { keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], delay: at + i * 0.3, duration: 0.4, fill: 'both', easing: EASE }));
+  }
+}
+
+/** Word / char / line animations, highlight sweep, strike-through (shared by data-text and data-rich). */
+function animateUnits(b: Built, u: TextUnits, o: { anim: TextAnimKind; by: AnimBy; chars: boolean; delay: number; stagger: number; dur: number; latest: number; size: number }): void {
+  const kf = unitKeyframes(o.anim, o.size * 0.28);
+  if (kf) {
+    const units: HTMLElement[][] = o.chars ? u.chars.map((c) => [c]) : o.by === 'line' ? linesOf(u.words) : u.words.map((w) => [w]);
+    const starts = unitStarts(units.length, o.delay, o.anim === 'typewriter' ? Math.max(0.01, o.stagger) : o.stagger, o.latest);
+    units.forEach((list, i) => {
+      for (const e of list) animate(b, e, { keyframes: kf, delay: starts[i], duration: o.anim === 'typewriter' ? 0.001 : o.dur, fill: 'both', easing: o.anim === 'pop' ? 'ease-out' : EASE });
+    });
+  }
+  if (o.anim === 'sweep') {
+    u.hlBgs.forEach((bg, i) => animate(b, bg, { keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], delay: o.delay + i * o.dur * 0.8, duration: o.dur, fill: 'both', easing: EASE }));
+  }
+  if (o.anim === 'strike') {
+    u.delLines.forEach((ln, i) => animate(b, ln, { keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], delay: o.delay + i * o.dur * 0.8, duration: o.dur, fill: 'both', easing: EASE }));
+  }
+}
+
+/** data-count: the numbers of the text count from data-from (default 0) over data-dur after data-delay. */
+function renderCount(host: HTMLElement, src: string, b: Built, rowI: number): void {
+  host.textContent = '';
+  const text = plainText(src);
+  const toks = findNumbers(text);
+  const nums: Array<{ el: HTMLElement; tok: (typeof toks)[number] }> = [];
+  let pos = 0;
+  for (const tok of toks) {
+    if (tok.at > pos) host.append(text.slice(pos, tok.at));
+    const n = el('span', 'rt-num');
+    n.textContent = tok.raw;
+    host.append(n);
+    nums.push({ el: n, tok });
+    pos = tok.at + tok.raw.length;
+  }
+  if (pos < text.length) host.append(text.slice(pos));
+  if (!nums.length) return;
+  const from = num(host.dataset.from, 0);
+  const delay = timeAttr(host.dataset.delay, rowI, 0.2);
+  const dur = Math.max(0.01, num(host.dataset.dur, 1.2));
+  const k0 = view.width / scene.width || 1;
+  for (const n of nums) n.el.style.minWidth = `${n.el.getBoundingClientRect().width / k0}px`;
+  b.tickers.push((local) => {
+    const k = easeOutCubic((local - delay) / dur);
+    let out = '';
+    for (const n of nums) {
+      const v = formatLike(n.tok, from + (n.tok.value - from) * k);
+      n.el.textContent = v;
+      out += v + ';';
+    }
+    return out;
+  });
+}
+
+/** data-clock="mm:ss" | "h:mm:ss": time since the item started (+ data-from seconds). */
+function renderClock(host: HTMLElement, b: Built): void {
+  const fmt = host.dataset.clock === 'h:mm:ss' ? 'h' : 'm';
+  const from = num(host.dataset.from, 0);
+  const two = (v: number) => String(v).padStart(2, '0');
+  b.tickers.push((local) => {
+    const s = Math.max(0, Math.floor(from + Math.max(0, local)));
+    const v = fmt === 'h' ? `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}` : `${two(Math.floor(s / 60))}:${two(s % 60)}`;
+    if (host.textContent !== v) host.textContent = v;
+    return v;
+  });
 }
 
 // ---------------- subtitles (HTML presets) ----------------
@@ -609,17 +864,36 @@ function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
         easing: 'ease-out',
       });
     });
-    // the box of an emphasised word sweeps in when its word is said
+    // the box of emphasised words grows word by word as they are said (2.4 C:
+    // a run of several words no longer shows an empty box past the last word said)
     let k = 0;
-    item.words.forEach((w, i) => {
-      if (!w.emph) return;
-      const bg = u.hlBgs[k];
-      const prevEmph = i > 0 && item.words[i - 1].emph && !w.br;
-      if (!prevEmph && bg) {
-        animate(b, bg, { keyframes: [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], delay: w.start, duration: 0.22, fill: 'both', easing: EASE });
-        k++;
-      }
-    });
+    const SWEEP = 0.22;
+    for (let i = 0; i < item.words.length; i++) {
+      if (!item.words[i].emph || (i > 0 && item.words[i - 1].emph && !item.words[i].br)) continue;
+      const run = [i];
+      while (run[run.length - 1] + 1 < item.words.length && item.words[run[run.length - 1] + 1].emph && !item.words[run[run.length - 1] + 1].br) run.push(run[run.length - 1] + 1);
+      const bg = u.hlBgs[k++];
+      if (!bg) continue;
+      // width reached after each word ~ its share of the characters
+      const lens = run.map((j) => Array.from(item.words[j].text).length + (j === run[0] ? 0 : 1));
+      const total = lens.reduce((a, x) => a + x, 0) || 1;
+      const t0 = item.words[run[0]].start;
+      const D = Math.max(SWEEP, item.words[run[run.length - 1]].start - t0 + SWEEP);
+      const frames: Keyframe[] = [{ offset: 0, transform: 'scaleX(0)' }];
+      let acc = 0;
+      let last = 0;
+      run.forEach((j, n) => {
+        const from = acc / total;
+        acc += lens[n];
+        const a = Math.max(last, Math.min(1, (item.words[j].start - t0) / D));
+        const z = Math.max(a, Math.min(1, (item.words[j].start - t0 + SWEEP) / D));
+        if (n > 0) frames.push({ offset: a, transform: `scaleX(${from.toFixed(4)})` });
+        frames.push({ offset: z, transform: `scaleX(${(acc / total).toFixed(4)})` });
+        last = z;
+      });
+      if (frames[frames.length - 1].offset !== 1) frames.push({ offset: 1, transform: 'scaleX(1)' });
+      animate(b, bg, { keyframes: frames, delay: t0, duration: D, fill: 'both', easing: 'linear' });
+    }
     return;
   }
   // karaoke: every word shown, the spoken one (and those before) in the accent colour
@@ -658,10 +932,30 @@ function applySeek(t: number): number {
   for (const b of built.values()) {
     const local = t - b.item.start + b.offset;
     for (const a of b.anims) a.currentTime = Math.max(0, local) * 1000;
-    for (const f of b.tickers) f(local);
+    b.tickerOut = b.tickers.map((f) => f(local) ?? '');
   }
   return built.size;
 }
+
+/**
+ * 2.4 C — what the graphics layer shows at the last seek: items, the progress
+ * of each animation (null outside its active phase), counters / clocks. Two
+ * seeks with the same key give the same pixels, so the export can reuse the
+ * previous frame (§ C5) instead of waiting for a new paint.
+ */
+function stateKey(): string {
+  const parts: string[] = [String(fontsVersion), `${view.width}x${view.height}`];
+  for (const [id, b] of built) {
+    parts.push(id);
+    for (const a of b.anims) {
+      const ct = a.effect?.getComputedTiming();
+      parts.push(ct?.progress == null ? 'n' : `${ct.progress.toFixed(4)}:${ct.currentIteration ?? 0}`);
+    }
+    parts.push(...b.tickerOut);
+  }
+  return parts.join('|');
+}
+let lastKey = '';
 
 const raf = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
 
@@ -673,8 +967,10 @@ const api = {
     seqEl.style.display = 'block';
     view = { width, height };
     scene = s;
+    setTheme(s);
     setTemplates(s.templates);
     setView(width, height);
+    lastKey = '';
     await addFonts(fonts);
     await fontsPending;
     await document.fonts.ready;
@@ -684,14 +980,22 @@ const api = {
    * Show time t; the marker row below the picture carries `seq` (RGB) so the
    * capture keeps only a frame painted after this seek (spike lesson 1).
    */
-  async seek(t: number, seq: number): Promise<number> {
+  async seek(t: number, seq: number, force = false): Promise<{ n: number; same: boolean }> {
     await fontsPending;
     const n = applySeek(t);
+    const key = stateKey();
+    if (key === lastKey && !force) return { n, same: true };
+    lastKey = key;
     seqEl.style.background = `rgb(${(seq >> 16) & 255},${(seq >> 8) & 255},${seq & 255})`;
     await document.fonts.ready;
     await raf();
     await raf();
-    return n;
+    return { n, same: false };
+  },
+  /** State key at time t (tests). */
+  keyAt(t: number): string {
+    applySeek(t);
+    return stateKey();
   },
 };
 (window as unknown as { __gfx: typeof api }).__gfx = api;

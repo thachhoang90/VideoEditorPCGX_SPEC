@@ -6,6 +6,7 @@ import { mapWordsToTimeline } from '../core/subtitles';
 import { outputSize } from '../core/exportSettings';
 import { buildScene } from './model';
 import type { Scene } from './types';
+import { layoutSegments, type LayoutSeg } from './layout';
 
 /** Output size the scene is laid out for (the export size; the aspect when there is no video yet). */
 export function sceneSize(doc: ProjectDoc): { w: number; h: number } {
@@ -21,6 +22,17 @@ export function sceneSize(doc: ProjectDoc): { w: number; h: number } {
 export function exportScene(doc: ProjectDoc, transcript: Transcript | undefined | null, outW: number, outH: number, subtitles: boolean): Scene {
   const words = transcript?.words?.length ? mapWordsToTimeline(transcript.words, mainClips(doc)) : null;
   return buildScene(doc, { outW, outH, timelineWords: words, subtitles });
+}
+
+let layoutMemo: { doc: ProjectDoc; transcript?: Transcript | null; segs: LayoutSeg[] } | null = null;
+
+/** 2.4 C: layout segments of the project (canvas layouts of the "Đồ họa" lane), memoised. */
+export function docLayout(doc: ProjectDoc, transcript: Transcript | undefined | null): LayoutSeg[] {
+  if (layoutMemo && layoutMemo.doc === doc && layoutMemo.transcript === transcript) return layoutMemo.segs;
+  const words = transcript?.words?.length ? mapWordsToTimeline(transcript.words, mainClips(doc)) : null;
+  const segs = layoutSegments(doc, words);
+  layoutMemo = { doc, transcript, segs };
+  return segs;
 }
 
 let memo: { doc: ProjectDoc; transcript?: Transcript; w: number; h: number; scene: Scene } | null = null;

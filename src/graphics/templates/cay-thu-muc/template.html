@@ -1,0 +1,12 @@
+<style>
+  /* Cây thư mục hiện dần: mỗi dòng "tên | biểu tượng", gạch đầu dòng "-" = lùi vào một cấp. */
+  .ctm { background: var(--th-card); color: var(--th-card-text); border-radius: var(--th-radius); box-shadow: var(--th-shadow); padding: 34px 40px; text-align: left; font-family: var(--th-body-font); }
+  .ctm-r { position: relative; display: flex; align-items: center; gap: 18px; height: calc(var(--p-size) * 1.75px); padding-left: calc(var(--lv) * var(--p-size) * 1.3px); font: 600 calc(var(--p-size) * 1px)/1 var(--th-body-font); white-space: nowrap; animation: ctm-in .35s cubic-bezier(.2,.8,.2,1) calc(.15s + var(--i) * var(--p-gap) * 1s) both; }
+  .ctm-r[data-lv="0"] { font-weight: 800; }
+  .ctm-r::before { content: ""; position: absolute; left: calc((var(--lv) - .55) * var(--p-size) * 1.3px); top: -20%; width: calc(var(--p-size) * .55px); height: 70%; border-left: 3px solid var(--th-card-line); border-bottom: 3px solid var(--th-card-line); border-bottom-left-radius: 10px; }
+  .ctm-r[data-lv="0"]::before { display: none; }
+  .ctm-ic { flex: none; width: calc(var(--p-size) * 1.15px); height: calc(var(--p-size) * 1.15px); color: var(--th-accent); }
+  .ctm-ic:empty { display: none; }
+  @keyframes ctm-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+</style>
+<div class="ctm" data-list="tree"><template><div class="ctm-r"><span class="ctm-ic" data-icon="$2"></span><span data-rich="$1"></span></div></template></div>

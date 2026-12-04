@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme", "backdrop"],
+  "params": [
+    { "key": "kicker", "label": "Dòng nhỏ phía trên", "type": "text", "default": "", "group": "Nội dung" },
+    { "key": "title", "label": "Tiêu đề", "type": "richtext", "default": "video ngắn đẹp\n[c=accent]cho kênh TikTok[/c]", "group": "Nội dung", "help": "[c=accent] = màu nhấn của bộ phong cách; [hl]…[/hl] = hộp đánh dấu." },
+    { "key": "sub", "label": "Dòng phụ", "type": "text", "default": "", "group": "Nội dung" },
+    { "key": "size", "label": "Cỡ tiêu đề", "type": "number", "default": 124, "min": 40, "max": 220, "step": 2, "unit": "px", "group": "Kiểu" },
+    { "key": "look", "label": "Kiểu chữ", "type": "select", "default": "fill", "group": "Kiểu", "options": [{ "value": "fill", "label": "Chữ đặc" }, { "value": "outline", "label": "Chữ viền rỗng" }, { "value": "glow", "label": "Phát sáng" }] },
+    { "key": "uppercase", "label": "Chữ in hoa", "type": "bool", "default": false, "group": "Kiểu" },
+    { "key": "align", "label": "Canh lề", "type": "select", "default": "center", "group": "Kiểu", "options": [{ "value": "center", "label": "Giữa" }, { "value": "left", "label": "Trái" }] },
+    { "key": "anim", "label": "Hoạt ảnh chữ", "type": "select", "default": "blur", "group": "Kiểu", "options": [{ "value": "none", "label": "Không" }, { "value": "blur", "label": "Mờ → nét" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Bật (pop)" }, { "value": "typewriter", "label": "Gõ chữ" }] },
+    { "key": "y", "label": "Dọc", "type": "number", "default": 34, "group": "Vị trí", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 90, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "none", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "blur", "label": "Mờ → nét" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Bật (pop)" }, { "value": "zoom", "label": "Thu nhỏ vào" }] },
+    { "key": "out", "label": "Ra", "type": "select", "default": "blur", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Mờ dần" }, { "value": "blur", "label": "Nét → mờ" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Thu nhỏ (pop)" }, { "value": "zoom", "label": "Phóng to ra" }] }
+  ]
+}

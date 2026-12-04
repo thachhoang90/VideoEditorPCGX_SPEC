@@ -1,0 +1,20 @@
+<style>
+  /* Khung chọn kiểu phần mềm thiết kế: khung kéo ra từ góc theo con trỏ có nhãn tên, 4 tay nắm, nhãn kích thước; chữ bên trong tùy chọn. */
+  .kcf { position: relative; height: calc(var(--p-boxH) * 1px); }
+  .kcf-b { position: absolute; inset: 0; border: 4px solid var(--p-color); background: color-mix(in srgb, var(--p-color) 8%, transparent); transform-origin: 0 0; transform: scale(0); animation: kcf-drag .8s cubic-bezier(.4,0,.2,1) .35s forwards; }
+  .kcf-h { position: absolute; width: 26px; height: 26px; margin: -15px; background: #fff; border: 4px solid var(--p-color); box-sizing: border-box; opacity: 0; animation: kcf-show .1s linear 1.15s forwards; }
+  .kcf-h:nth-child(1) { left: 0; top: 0; } .kcf-h:nth-child(2) { right: 0; top: 0; margin-right: -15px; } .kcf-h:nth-child(3) { left: 0; bottom: 0; margin-bottom: -15px; } .kcf-h:nth-child(4) { right: 0; bottom: 0; margin: 0 -15px -15px 0; }
+  .kcf-sz { position: absolute; left: 50%; bottom: -66px; transform: translateX(-50%); background: var(--p-color); color: #fff; font: 700 28px/1 var(--th-body-font); padding: 10px 16px; border-radius: 8px; white-space: nowrap; opacity: 0; animation: kcf-show .1s linear 1.15s forwards; }
+  .kcf-t { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; font-family: var(--th-title-font); font-weight: var(--th-title-weight); font-style: var(--th-title-style); font-size: calc(var(--p-size) * 1px); line-height: 1.1; color: var(--th-text); text-shadow: 0 4px 20px rgba(0,0,0,.4); }
+  .kcf-cur { position: absolute; left: 100%; top: 100%; width: 70px; height: 70px; margin: -8px 0 0 -8px; color: var(--p-color); opacity: 0; animation: kcf-cur .8s cubic-bezier(.4,0,.2,1) .35s forwards; filter: drop-shadow(0 4px 6px rgba(0,0,0,.35)); }
+  .kcf-cur svg { fill: var(--p-color); stroke: #fff; stroke-width: 1.4; }
+  .kcf-nm { position: absolute; left: 58px; top: 58px; background: var(--p-color); color: #fff; font: 700 28px/1 var(--th-body-font); padding: 10px 16px; border-radius: 6px 18px 18px 18px; white-space: nowrap; }
+  @keyframes kcf-drag { from { transform: scale(0); } to { transform: scale(1); } }
+  @keyframes kcf-show { to { opacity: 1; } }
+  @keyframes kcf-cur { from { opacity: 1; left: 0; top: 0; } to { opacity: 1; left: 100%; top: 100%; } }
+</style>
+<div class="kcf">
+  <div class="kcf-b"><i class="kcf-h"></i><i class="kcf-h"></i><i class="kcf-h"></i><i class="kcf-h"></i><span class="kcf-sz">{{sizeLabel}}</span></div>
+  <div class="kcf-t" data-rich="text" data-anim="blur" data-delay="1.2"></div>
+  <div class="kcf-cur"><span data-icon="@cursor"></span><span class="kcf-nm">{{name}}</span></div>
+</div>

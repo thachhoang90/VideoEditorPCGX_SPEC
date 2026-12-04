@@ -249,6 +249,12 @@ input[type='checkbox'] {
   gap: 6px;
   align-items: center;
 }
+.row.field {
+  /* a checkbox with its label on one line (graphics properties) */
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+}
 .row.wrap {
   flex-wrap: wrap;
 }
@@ -1571,6 +1577,27 @@ textarea {
     width: 150px;
   }
 }
+/* 2.4 C: Windows at 125–150 % (1920×1080 → 1536 / 1280 px, 1366×768 → 1093 px) */
+.topbar .tb-short {
+  display: none;
+}
+@media (max-width: 1320px) {
+  .topbar .tb-label3 {
+    display: none;
+  }
+}
+@media (max-width: 1200px) {
+  .topbar .tb-long,
+  .topbar .tb-brand {
+    display: none;
+  }
+  .topbar .tb-short {
+    display: inline;
+  }
+  .topbar .name {
+    width: 120px;
+  }
+}
 
 /* ---------- 2.3.8: resizable panels ---------- */
 .col-resizer,
@@ -1791,26 +1818,47 @@ pre.err-log {
 .graphics-library .tpl-group {
   margin-bottom: 14px;
 }
+.graphics-library .tpl-group.kit {
+  padding: 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
 .tpl-cards {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 6px;
   margin-top: 6px;
 }
 .tpl-card {
-  min-height: 40px;
-  padding: 6px 8px;
+  min-width: 0;
+  padding: 4px;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--panel-3);
   color: var(--text);
   font: inherit;
   font-size: 12px;
+  line-height: 1.3;
   text-align: left;
   display: flex;
-  align-items: center;
-  gap: 5px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
   cursor: grab;
+}
+.tpl-thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  height: auto;
+  object-fit: cover;
+  border-radius: calc(var(--radius) - 2px);
+  background: #18181b;
+  pointer-events: none;
+}
+.tpl-label {
+  padding: 0 2px 2px;
+  overflow-wrap: anywhere;
 }
 .tpl-card:hover:not(:disabled) {
   border-color: var(--accent);
@@ -1818,6 +1866,80 @@ pre.err-log {
 .tpl-card:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+.tpl-search {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 12px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+.tpl-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  padding: 7px 0;
+  outline: none;
+}
+.kit-picker {
+  margin-bottom: 10px;
+}
+.kit-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+}
+.kit-card {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel-3);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.kit-card.on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent) inset;
+}
+.kit-card:hover {
+  border-color: var(--accent);
+}
+.kit-name {
+  overflow-wrap: anywhere;
+  padding-right: 14px;
+}
+.kit-check {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  color: var(--accent);
+}
+.kit-swatches {
+  display: flex;
+  gap: 3px;
+}
+.kit-swatches i {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
 }
 .rt-toolbar {
   gap: 2px;
@@ -1831,6 +1953,8 @@ pre.err-log {
   height: 26px;
   padding: 0 4px;
   font-size: 12px;
+  flex: 1 1 130px;
+  min-width: 0;
   width: auto;
 }
 .font-picker {
@@ -1903,10 +2027,41 @@ pre.err-log {
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.font-menu-foot {
-  border-top: 1px solid var(--border);
-  margin-top: 4px;
-  padding: 6px 4px 2px;
+.font-menu-head {
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  margin: -4px -4px 4px;
+  padding: 6px 8px;
+}
+.my-fonts {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  margin-bottom: 10px;
+}
+.my-fonts-head {
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.my-fonts-list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.my-fonts-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px;
+  border-radius: 6px;
+  background: var(--panel-3);
 }
 .word-chips {
   display: flex;

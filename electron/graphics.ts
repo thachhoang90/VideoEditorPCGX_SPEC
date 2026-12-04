@@ -42,6 +42,8 @@ export interface GfxFrame {
 export interface GfxStats {
   frames: number;
   empty: number;
+  /** 2.4 C: frames answered "same" (layer unchanged, no paint waited for). */
+  reused: number;
   retries: number;
   ms: number;
   scale: number;
@@ -57,6 +59,8 @@ interface Job {
   want: number;
   waiting: ((img: NativeImage) => void) | null;
   queue: Promise<unknown>;
+  /** A frame was sent to the export since the window opened ("same" needs one). */
+  delivered: boolean;
   stats: GfxStats;
 }
 
@@ -172,12 +176,20 @@ async function load(job: Job, a: GfxOpenArgs, cssW: number, cssH: number): Promi
   await win.webContents.executeJavaScript(`window.__gfx.load(${JSON.stringify(a.scene)}, ${JSON.stringify(a.fonts)}, ${cssW}, ${cssH})`);
 }
 
-/** Seek to t and wait for the matching paint (marker row). */
-async function frameAt(job: Job, t: number): Promise<NativeImage> {
+/**
+ * Seek to t and wait for the matching paint (marker row). 2.4 C: when the
+ * page reports the same state as at the previous seek (same animation
+ * progress, counters, items), no paint is waited for: "same".
+ */
+async function frameAt(job: Job, t: number, allowSame = false): Promise<NativeImage | 'same'> {
   job.seq = (job.seq + 1) & 0xffffff || 1;
   job.want = job.seq;
   const image = new Promise<NativeImage>((resolve) => (job.waiting = resolve));
-  await job.win.webContents.executeJavaScript(`window.__gfx.seek(${Number(t)}, ${job.seq})`);
+  const r = (await job.win.webContents.executeJavaScript(`window.__gfx.seek(${Number(t)}, ${job.seq}, ${allowSame ? 'false' : 'true'})`)) as { same?: boolean } | null;
+  if (r?.same && allowSame) {
+    job.waiting = null;
+    return 'same';
+  }
   job.win.webContents.invalidate();
   for (let tries = 0; ; tries++) {
     const r = await Promise.race([image, new Promise<null>((ok) => setTimeout(() => ok(null), 400))]);
@@ -207,10 +219,10 @@ export async function gfxOpen(a: GfxOpenArgs): Promise<{ id: number; scale: numb
   let lastSize = '';
   for (const scale of scales) {
     const win = makeWindow(w / scale, h / scale, scale);
-    const job: Job = { win, w, h, scale, seq: 0, want: -1, waiting: null, queue: Promise.resolve(), stats: { frames: 0, empty: 0, retries: 0, ms: 0, scale } };
+    const job: Job = { win, w, h, scale, seq: 0, want: -1, waiting: null, queue: Promise.resolve(), delivered: false, stats: { frames: 0, empty: 0, reused: 0, retries: 0, ms: 0, scale } };
     try {
       await load(job, a, w / scale, h / scale);
-      const img = await frameAt(job, 0);
+      const img = (await frameAt(job, 0)) as NativeImage;
       const size = img.getSize();
       if (size.width === w && size.height >= h + scale) {
         const id = nextId++;
@@ -228,12 +240,20 @@ export async function gfxOpen(a: GfxOpenArgs): Promise<{ id: number; scale: numb
 }
 
 /** Graphics at time t, cropped (null = nothing visible). Calls of one job run in order. */
-export function gfxFrame(id: number, t: number): Promise<GfxFrame | null> {
+export function gfxFrame(id: number, t: number): Promise<GfxFrame | null | { same: true }> {
   const job = jobs.get(id);
   if (!job) return Promise.reject(new Error('Phiên chụp đồ họa đã đóng'));
   const run = async () => {
     const t0 = performance.now();
-    const img = await frameAt(job, t);
+    // PCGX_GFX_NO_REUSE: tests measure the export without frame reuse
+    const img = await frameAt(job, t, job.delivered && !process.env.PCGX_GFX_NO_REUSE);
+    job.delivered = true;
+    if (img === 'same') {
+      job.stats.frames++;
+      job.stats.reused++;
+      job.stats.ms += performance.now() - t0;
+      return { same: true as const };
+    }
     const size = img.getSize();
     if (size.width !== job.w || size.height < job.h + job.scale) throw new Error(`Khung đồ họa sai cỡ: ${size.width}×${size.height}, cần ${job.w}×${job.h}.`);
     const out = crop(img.toBitmap(), size.width, job.w, job.h);

@@ -9,7 +9,7 @@ import { engine } from '../media/player';
 import { hashHead, mediaUrl, matchesSource, probeSource, refName, refSize, SourceError, type SourceRef } from '../media/source';
 import { pickOutputSink, SaveCancelled } from '../media/outputSink';
 import { ExportCancelled, runExport, verifyOutput, type GraphicsProvider } from '../media/exportClient';
-import { exportScene } from '../graphics/docScene';
+import { docLayout, exportScene } from '../graphics/docScene';
 import { graphicsRanges, isHtmlPreset, sceneFamilies } from '../graphics/model';
 import { hostHtml } from '../graphics/host';
 import type { ExportJob } from '../media/exportTypes';
@@ -409,6 +409,8 @@ export async function exportVideo(): Promise<void> {
       includeAudio: src.hasAudio && !audioTrack?.muted,
       ...extras,
       graphics: gfx.ranges ? { ranges: gfx.ranges } : null,
+      // 2.4 C: the canvas layouts belong to the "Đồ họa" lane: desktop only, like the graphics
+      layout: gfx.layouts ? docLayout(doc, useEditor.getState().transcript) : [],
     },
     sink,
     (p, detail) => task.update(p, detail),
@@ -431,7 +433,7 @@ export async function exportVideo(): Promise<void> {
       if (okDur && okSize) toast('success', text, undefined, 9000);
       else toast('warning', `${text} Kết quả lệch so với dự kiến (${size.width}×${size.height}, ${formatSeconds(duration)}).`, undefined, 12000);
       const graphics = result.graphics ? { ...result.graphics, captureMs: Math.round(capture?.ms ?? 0), retries: capture?.retries ?? 0, scale: capture?.scale ?? 1 } : undefined;
-      const done: NonNullable<typeof lastExport> = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions, overlays: result.overlays, graphics, encodeMs: Math.round(encodeMs) };
+      const done: NonNullable<typeof lastExport> = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions, overlays: result.overlays, graphics, layout: result.layout, encodeMs: Math.round(encodeMs) };
       postRunning = true;
       // set when the file is final (after the FFmpeg audio step, desktop)
       lastExport = { ...done, ...(await postProcessAudio(sink.path, v.hasAudio, doc, task)) };
@@ -461,8 +463,8 @@ async function prepareGraphics(
   outH: number,
   duration: number,
   burnSubs: boolean,
-): Promise<{ ranges: Array<[number, number]> | null; provider?: GraphicsProvider; subtitlesInGraphics: boolean; close: () => Promise<GfxStats | null> }> {
-  const none = { ranges: null, subtitlesInGraphics: false, close: async () => null };
+): Promise<{ ranges: Array<[number, number]> | null; provider?: GraphicsProvider; subtitlesInGraphics: boolean; layouts: boolean; close: () => Promise<GfxStats | null> }> {
+  const none = { ranges: null, subtitlesInGraphics: false, layouts: false, close: async () => null };
   const el = electron();
   const htmlSubs = burnSubs && isHtmlPreset(subtitleStyle(doc));
   const transcript = useEditor.getState().transcript;
@@ -472,12 +474,12 @@ async function prepareGraphics(
   const graphicCount = scene.items.filter((it) => it.kind === 'tpl').length;
   if (!canCapture) {
     if (graphicCount || htmlSubs) {
-      const parts = [graphicCount ? `thiếu ${graphicCount} mục đồ họa` : '', htmlSubs ? 'phụ đề vẽ theo kiểu Cổ điển' : ''].filter(Boolean);
+      const parts = [graphicCount ? `thiếu ${graphicCount} mục đồ họa (cả bố cục làm mờ, chia đôi, nền, phóng to)` : '', htmlSubs ? 'phụ đề vẽ theo kiểu Cổ điển' : ''].filter(Boolean);
       toast('warning', `Bản web chưa xuất được lớp đồ họa. Trong video xuất ra: ${parts.join('; ')}. Dùng bản Windows để xuất đủ.`, undefined, 12000);
     }
     return none;
   }
-  if (!scene.items.length) return none;
+  if (!scene.items.length) return { ...none, layouts: true };
   const { fonts, missing } = await sceneFonts(sceneFamilies(scene), 'base64');
   if (missing.length) toast('warning', `Thiếu font ${missing.map((f) => `"${f}"`).join(', ')}: đồ họa dùng tạm Be Vietnam Pro.`, undefined, 9000);
   let opened: { id: number; scale: number };
@@ -491,6 +493,7 @@ async function prepareGraphics(
     ranges: graphicsRanges(scene),
     provider: (t) => el!.gfxFrame!(opened.id, t),
     subtitlesInGraphics: htmlSubs,
+    layouts: true,
     close: () => (closed ??= el!.gfxClose!(opened.id).catch(() => null)),
   };
 }
@@ -607,5 +610,5 @@ async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 
 
 /** Last verified export (read by E2E tests and the export dialog). */
 export let lastExport:
-  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number }; denoised?: boolean; graphics?: { frames: number; empty: number; waitMs: number; captureMs: number; retries: number; scale: number }; encodeMs?: number })
+  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number }; denoised?: boolean; graphics?: { frames: number; empty: number; reused?: number; waitMs: number; captureMs: number; retries: number; scale: number }; layout?: { frames: number }; encodeMs?: number })
   | null = null;

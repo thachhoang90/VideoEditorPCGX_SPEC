@@ -2,14 +2,13 @@
 // fonts the user imported, each shown in its own face with a Vietnamese
 // sentence. "Nhập font…" adds a .ttf / .otf / .woff / .woff2 file.
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Upload, X } from 'lucide-react';
-import { ensureDocumentFamily, FontImportError, importUserFont, loadUserFonts, pickerGroups, PREVIEW_SENTENCE, removeUserFont, useFonts, isKnownFamily } from '../fonts/library';
-import { toast } from '../state/store';
+import { ChevronDown, X } from 'lucide-react';
+import { ensureDocumentFamily, loadUserFonts, pickerGroups, PREVIEW_SENTENCE, removeUserFont, useFonts, isKnownFamily } from '../fonts/library';
+import { FontImportButton } from './MyFonts';
 
 export function FontPicker({ value, onChange, testId, label = 'Font' }: { value: string; onChange: (family: string) => void; testId?: string; label?: string }) {
   const [open, setOpen] = useState(false);
   const user = useFonts((s) => s.user);
-  const fileRef = useRef<HTMLInputElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const groups = pickerGroups();
 
@@ -29,16 +28,6 @@ export function FontPicker({ value, onChange, testId, label = 'Font' }: { value:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, user.length]);
 
-  const onFile = async (f: File) => {
-    try {
-      const font = await importUserFont(f);
-      toast('success', `Đã nhập font "${font.family}". Kiểm tra câu mẫu tiếng Việt trong danh sách: font nhập không được kiểm tra dấu tự động.`, undefined, 9000);
-      onChange(font.family);
-    } catch (e) {
-      toast('error', e instanceof FontImportError ? e.message : `Không nhập được font: ${(e as Error).message}`);
-    }
-  };
-
   return (
     <div className="field font-picker" ref={boxRef}>
       <span className="field-label">{label}</span>
@@ -49,6 +38,15 @@ export function FontPicker({ value, onChange, testId, label = 'Font' }: { value:
       </button>
       {open && (
         <div className="font-menu" role="listbox" data-testid="font-menu">
+          <div className="font-menu-head">
+            <FontImportButton
+              testId="font-import"
+              onFont={(f) => {
+                onChange(f.family);
+                setOpen(false);
+              }}
+            />
+          </div>
           {groups.map((g) => (
             <div key={g.group}>
               <div className="font-group">{g.group}</div>
@@ -79,25 +77,8 @@ export function FontPicker({ value, onChange, testId, label = 'Font' }: { value:
               })}
             </div>
           ))}
-          <div className="font-menu-foot">
-            <button className="btn small" onClick={() => fileRef.current?.click()} data-testid="font-import">
-              <Upload size={13} /> Nhập font (.ttf, .otf, .woff2)…
-            </button>
-          </div>
         </div>
       )}
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"
-        style={{ display: 'none' }}
-        data-testid="font-file"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) void onFile(f);
-          e.target.value = '';
-        }}
-      />
     </div>
   );
 }

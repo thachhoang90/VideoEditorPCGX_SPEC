@@ -1,0 +1,15 @@
+{
+  "id": "binh-luan-tim",
+  "name": "Bình luận + tim",
+  "group": "Mạng xã hội",
+  "description": "Thẻ bình luận kiểu mạng xã hội video ngắn: tên, nội dung, tim bật lên đổi màu đỏ và số lượt thích tăng.",
+  "defaultDuration": 3.5,
+  "thumbAt": 2.6,
+  "sfx": "pop",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/binh-luan-tim",
+  "tags": ["binh luan", "comment", "tim", "heart", "like", "tiktok"],
+  "presets": [
+    { "id": "toi", "name": "Bình luận nền tối", "params": { "bg": "#1F1F23", "fg": "#FFFFFF" } }
+  ]
+}

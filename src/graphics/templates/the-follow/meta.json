@@ -1,0 +1,12 @@
+{
+  "id": "the-follow",
+  "name": "Thẻ follow + con trỏ bấm",
+  "group": "Mạng xã hội",
+  "description": "Thẻ kênh với nút Theo dõi; con trỏ chuột đi tới, bấm, nút đổi thành \"Đã theo dõi\". Dùng ở cuối video kêu gọi theo dõi.",
+  "defaultDuration": 3.5,
+  "thumbAt": 2.4,
+  "sfx": "click",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/the-follow",
+  "tags": ["follow", "theo doi", "subscribe", "dang ky", "con tro", "cta"]
+}

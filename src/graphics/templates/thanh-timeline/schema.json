@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "title", "label": "Tiêu đề", "type": "text", "default": "video_final.mp4", "group": "Nội dung" },
+    { "key": "track1", "label": "Làn 1 (đoạn video)", "type": "list", "fields": ["tên", "độ dài tương đối"], "default": "Mở đầu | 2\nNội dung | 4\nKết | 1.5", "group": "Nội dung" },
+    { "key": "track2", "label": "Làn 2", "type": "list", "fields": ["tên", "độ dài tương đối"], "default": "Phụ đề | 5\nTiêu đề | 2.5", "group": "Nội dung" },
+    { "key": "track3", "label": "Làn 3", "type": "list", "fields": ["tên", "độ dài tương đối"], "default": "Nhạc nền | 1", "group": "Nội dung" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 92, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "y", "label": "Dọc", "type": "number", "default": 74, "group": "Vị trí", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "slideUp", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }, { "value": "pop", "label": "Bật (pop)" }] }
+  ]
+}

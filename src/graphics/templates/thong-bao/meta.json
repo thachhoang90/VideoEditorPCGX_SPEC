@@ -1,0 +1,12 @@
+{
+  "id": "thong-bao",
+  "name": "Thông báo",
+  "group": "Mạng xã hội",
+  "description": "Thẻ thông báo kiểu điện thoại trượt xuống từ phía trên: biểu tượng app, tên app, giờ, tiêu đề và nội dung.",
+  "defaultDuration": 3,
+  "thumbAt": 1.5,
+  "sfx": "ding",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/thong-bao",
+  "tags": ["thong bao", "notification", "push", "dien thoai", "tin moi"]
+}

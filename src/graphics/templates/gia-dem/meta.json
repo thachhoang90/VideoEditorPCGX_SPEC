@@ -1,0 +1,12 @@
+{
+  "id": "gia-dem",
+  "name": "Giá đếm nhảy",
+  "group": "Số liệu",
+  "description": "Thẻ giá: giá cũ bị gạch, giá mới đếm nhảy từ số cũ, nhãn giảm giá bật ra khi đếm xong.",
+  "defaultDuration": 3.5,
+  "thumbAt": 2.4,
+  "sfx": "cash",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/gia-dem",
+  "tags": ["gia", "price", "khuyen mai", "giam gia", "dem so", "sale"]
+}

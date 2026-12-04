@@ -1,0 +1,12 @@
+{
+  "id": "chu-pop-lap-lanh",
+  "name": "Chữ pop + lấp lánh",
+  "group": "Chữ & tiêu đề",
+  "description": "Chữ bật lên từng ký tự, các ngôi sao lấp lánh quanh chữ.",
+  "defaultDuration": 2.5,
+  "thumbAt": 1.0,
+  "sfx": "pop",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/chu-pop-lap-lanh",
+  "tags": ["pop", "lap lanh", "sparkle", "sao", "wow"]
+}

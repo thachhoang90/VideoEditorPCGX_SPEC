@@ -43,10 +43,12 @@ test.describe('2.4 — Đồ họa', () => {
     await loadFixture(page);
     await keepFirstSeconds(page, 10);
 
-    // library: the "Chữ" template, blank + 8 presets
+    // library: the "Chữ" template, blank + 8 presets (2.4 C: among 55 entries)
     await page.getByTestId('tab-graphic').click();
     await expect(page.getByTestId('graphics-library')).toBeVisible();
-    await expect(page.locator('.tpl-card')).toHaveCount(9);
+    await expect(page.locator('.tpl-card')).toHaveCount(55);
+    await expect(page.getByTestId('tpl-chu')).toHaveCount(1);
+    for (const p of ['hop-vang', 'serif-nhan', 'tieu-de-pop', 'go-chu', 'gach-ngang', 'dem-so', 'karaoke', 'gradient-sang']) await expect(page.getByTestId(`tpl-chu-${p}`)).toHaveCount(1);
     await expect(page.getByTestId('tpl-problems')).toHaveCount(0);
     await page.evaluate(() => (window as any).__pcgx.engine.seek(1));
     await page.getByTestId('tpl-chu-hop-vang').click();

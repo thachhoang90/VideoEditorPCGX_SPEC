@@ -1,0 +1,18 @@
+<style>
+  /* Chip / pill: mỗi dòng của danh sách là một chip (biểu tượng | chữ), bật lên lần lượt. */
+  .chp { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px 18px; }
+  .chp-i { display: inline-flex; align-items: center; gap: .45em; padding: .42em .9em .42em .5em; border-radius: 999px; font: 700 calc(var(--p-size) * 1px)/1.1 var(--th-body-font); white-space: nowrap; animation: chp-pop .42s cubic-bezier(.34,1.56,.64,1) calc(.1s + var(--i) * var(--p-gap) * 1s) both; box-shadow: var(--th-shadow); }
+  .chp-ic { width: 1.5em; height: 1.5em; border-radius: 50%; padding: .28em; box-sizing: border-box; }
+  .chp-ic:empty { display: none; }
+  .chp-i:has(.chp-ic:empty) { padding-left: .9em; }
+  [data-p-look="solid"] .chp-i { background: var(--th-accent); color: #141414; }
+  [data-p-look="solid"] .chp-ic { background: rgba(0,0,0,.12); color: #141414; }
+  [data-p-look="card"] .chp-i { background: var(--th-card); color: var(--th-card-text); }
+  [data-p-look="card"] .chp-ic { background: var(--th-accent); color: var(--th-card); }
+  [data-p-look="outline"] .chp-i { background: rgba(0,0,0,.28); color: var(--th-text); border: 3px solid var(--th-accent); box-shadow: none; }
+  [data-p-look="outline"] .chp-ic { color: var(--th-accent); padding: .15em; }
+  [data-p-look="glass"] .chp-i { background: rgba(255,255,255,.16); color: #fff; border: 2px solid rgba(255,255,255,.35); box-shadow: 0 8px 30px rgba(0,0,0,.25); }
+  [data-p-look="glass"] .chp-ic { background: #fff; color: #111; }
+  @keyframes chp-pop { from { opacity: 0; transform: scale(.4) translateY(20px); } to { opacity: 1; transform: none; } }
+</style>
+<div class="chp" data-list="chips"><template><span class="chp-i"><span class="chp-ic" data-icon="$1"></span><span data-rich="$2"></span></span></template></div>

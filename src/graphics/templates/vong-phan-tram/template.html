@@ -1,0 +1,17 @@
+<style>
+  /* Phần trăm trong vòng tròn: vòng vẽ dần tới giá trị, số ở giữa đếm lên, nhãn bên dưới. */
+  .vpt { display: flex; flex-direction: column; align-items: center; gap: 26px; }
+  .vpt-r { position: relative; width: calc(var(--p-size) * 1px); height: calc(var(--p-size) * 1px); }
+  .vpt-r svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+  .vpt-bg { fill: none; stroke: rgba(255,255,255,.14); stroke-width: 9; }
+  .vpt-fg { fill: none; stroke: var(--th-accent); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 100; animation: vpt-fill calc(var(--p-countDur) * 1s) cubic-bezier(.2,.8,.2,1) .3s forwards; filter: drop-shadow(0 0 6px var(--th-accent)); }
+  .vpt-n { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: var(--th-title-font); font-style: var(--th-title-style); font-weight: 900; font-size: calc(var(--p-size) * .3px); color: var(--th-text); }
+  .vpt-n small { font-size: .5em; margin-left: .05em; opacity: .85; }
+  .vpt-l { font: 700 calc(var(--p-size) * .12px)/1.25 var(--th-body-font); color: var(--th-text); text-align: center; text-shadow: 0 2px 12px rgba(0,0,0,.5); animation: vpt-up .4s ease-out .5s both; }
+  @keyframes vpt-fill { to { stroke-dashoffset: calc(100 - var(--p-percent)); } }
+  @keyframes vpt-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+</style>
+<div class="vpt">
+  <div class="vpt-r"><svg viewBox="0 0 100 100"><circle class="vpt-bg" cx="50" cy="50" r="44" /><circle class="vpt-fg" cx="50" cy="50" r="44" pathLength="100" /></svg><div class="vpt-n"><span data-count="percent" data-delay="0.3" data-dur="{{countDur}}"></span><small>%</small></div></div>
+  <div class="vpt-l" data-rich="label"></div>
+</div>

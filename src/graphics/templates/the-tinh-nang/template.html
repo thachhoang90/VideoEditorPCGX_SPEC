@@ -1,0 +1,18 @@
+<style>
+  /* Thẻ tính năng: lưới thẻ (biểu tượng | tiêu đề | mô tả); thẻ được chọn có viền màu nhấn, lần lượt chuyển qua từng thẻ. */
+  .ttn { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; }
+  [data-p-cols="1"] .ttn { grid-template-columns: 1fr; }
+  [data-p-cols="3"] .ttn { grid-template-columns: 1fr 1fr 1fr; }
+  .ttn-c { position: relative; background: var(--th-card); color: var(--th-card-text); border-radius: var(--th-radius); box-shadow: var(--th-shadow); padding: 34px 32px 36px; text-align: left; border: 4px solid transparent; animation: ttn-in .5s cubic-bezier(.2,.8,.2,1) calc(.08s + var(--i) * .12s) both; }
+  .ttn-c::after { content: ""; position: absolute; inset: -4px; border-radius: inherit; border: 5px solid var(--th-accent); opacity: 0; animation: ttn-on calc(var(--p-step) * 1s) linear calc(var(--p-first) * 1s + var(--i) * var(--p-step) * 1s) 1; }
+  [data-p-cycle="0"] .ttn-c::after { animation: none; }
+  [data-p-cycle="0"] .ttn-c:first-child::after { opacity: 1; }
+  .ttn-ic { width: 104px; height: 104px; border-radius: calc(var(--th-radius) * .6); background: var(--th-card-line); color: var(--th-accent); padding: 24px; box-sizing: border-box; margin-bottom: 26px; font-family: var(--th-title-font); }
+  .ttn-ic .g-icon-txt { font-size: 52px; font-weight: 700; font-style: var(--th-title-style); }
+  .ttn-t { font: 800 calc(var(--p-size) * 1px)/1.15 var(--th-body-font); }
+  .ttn-d { margin-top: 10px; font: 500 calc(var(--p-size) * .74px)/1.35 var(--th-body-font); color: var(--th-muted); }
+  .ttn-d:empty { display: none; }
+  @keyframes ttn-in { from { opacity: 0; transform: translateY(40px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes ttn-on { 0% { opacity: 0; } 8%, 92% { opacity: 1; } 100% { opacity: 0; } }
+</style>
+<div class="ttn" data-list="cards"><template><div class="ttn-c"><div class="ttn-ic" data-icon="$1"></div><div class="ttn-t" data-rich="$2"></div><div class="ttn-d">{{$3}}</div></div></template></div>

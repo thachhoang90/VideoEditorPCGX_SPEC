@@ -1,11 +1,11 @@
-# Schema file dự án `.timeline.json` (version 6)
+# Schema file dự án `.timeline.json` (version 7)
 
 Tài liệu này mô tả đầy đủ file dự án của Video Editor PCGX - thsky, để có thể nhờ AI (hoặc tự viết tay) tạo/sửa file rồi mở vào app sửa tiếp.
 
 Nguyên tắc chung:
 
 - File là JSON UTF-8. Mọi thời gian tính bằng **giây** (số thực). Tọa độ khung cắt **chuẩn hóa 0..1** theo khung hình gốc.
-- Trường `version` nên có; app hiện ghi `6` (từ 2.4 giai đoạn B) và đọc được `1`–`5` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4, v4 → v5 và v5 → v6 chỉ thêm trường hoặc track không bắt buộc: file cũ có thêm làn Video phủ và làn Đồ họa rỗng). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4, bản 2.4 giai đoạn A không mở được file có làn Đồ họa).
+- Trường `version` nên có; app hiện ghi `7` (từ 2.4 giai đoạn C) và đọc được `1`–`6` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4, v4 → v5, v5 → v6 và v6 → v7 chỉ thêm trường hoặc track không bắt buộc: file cũ có thêm làn Video phủ và làn Đồ họa rỗng; file v6 mở ra không có bộ phong cách và giữ giao diện của giai đoạn B). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4, bản 2.4 giai đoạn A không mở được file có làn Đồ họa, bản 2.4 giai đoạn B không mở được file v7).
 - Trường không bắt buộc có thể bỏ; app tự điền mặc định khi mở. Trường lạ bị bỏ qua.
 - **Không bao giờ** chứa API key.
 - Khi mở trên bản web, app yêu cầu chọn lại video nguồn và kiểm tra khớp bằng `source.name` + `source.size` + `source.hash1mb`. Bản Electron dùng `source.path` để tự mở.
@@ -15,7 +15,7 @@ Nguyên tắc chung:
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `app` | `"video-editor-pcgx"` | không | Dấu nhận diện file |
-| `version` | số nguyên | nên có | Phiên bản schema, hiện là `6` |
+| `version` | số nguyên | nên có | Phiên bản schema, hiện là `7` |
 | `name` | chuỗi | không | Tên dự án (dùng cho tên file xuất) |
 | `savedAt` | chuỗi ISO 8601 | không | Thời điểm lưu |
 | `source` | object \| null | không | Thông tin video nguồn (xem dưới) |
@@ -30,6 +30,8 @@ Nguyên tắc chung:
 | `analysis` | object | không | Cache phân tích (thumbnail, waveform, cảnh, khoảng lặng, reframe) |
 | `transcript` | object | không | Bản chép lời có mốc thời gian từng từ |
 | `fonts` | mảng | không | *(v6)* Font người dùng tự nhập mà dự án dùng: `{ "family", "hash", "name" }` (xem dưới) |
+| `theme` | object | không | *(v7)* Màu, font, độ bo, bóng mà mọi đồ họa đọc theo (xem `theme` dưới). Thiếu = theme mặc định (như giai đoạn B) |
+| `styleKit` | chuỗi | không | *(v7)* Bộ phong cách đang dùng: `"den-vang"` (Đen – Vàng) hoặc `"kem-cam-serif"` (Kem – Cam Serif). Chỉ để hiện bộ đang chọn trong tab Đồ họa; thứ được vẽ là `theme` |
 
 ### `source`
 
@@ -83,7 +85,7 @@ Nguyên tắc chung:
 | `flipH` | boolean | không | *(2.3.6)* Lật ngang hình |
 | `adjust` | object | không | *(2.3.6)* `{ "brightness": 1, "contrast": 1, "saturation": 1 }` (0..2, 1 = giữ nguyên) |
 | `groupId` | chuỗi | không | *(2.3.6)* Mục cùng `groupId` (ở mọi track) là một nhóm: chọn, kéo, xóa cùng nhau. Đoạn âm thanh thêm, ảnh, dòng phụ đề cũng có trường này |
-| `transitionIn` | object | không | *(2.3.8)* Chuyển cảnh từ đoạn trước vào đoạn này (chỉ khi hai đoạn liền nhau trên timeline): `{ "kind": "morph" \| "dissolve" \| "fade" \| "flash" \| "blur" \| "zoom" \| "whip", "dur": 0.24, "auto": "cut" \| "style" }`. Vẽ trong `dur` giây đầu của đoạn (không đổi thời lượng). `morph` = morph cut (đo chuyển động giữa hai khung, uốn và hòa trộn); `fade` / `flash` = qua đen / qua trắng; `zoom` = phóng từ 115 % về 100 %; `whip` = lướt ngang. `auto` đánh dấu chuyển cảnh do "Làm mượt điểm cắt" (`cut`) hoặc "Áp dụng phong cách" (`style`) đặt, sẽ bị thay khi chạy lại |
+| `transitionIn` | object | không | *(2.3.8)* Chuyển cảnh từ đoạn trước vào đoạn này (chỉ khi hai đoạn liền nhau trên timeline): `{ "kind": "morph" \| "dissolve" \| "fade" \| "flash" \| "blur" \| "zoom" \| "whip", "dur": 0.24, "auto": "cut" \| "style" \| "kit" }`. Vẽ trong `dur` giây đầu của đoạn (không đổi thời lượng). `morph` = morph cut (đo chuyển động giữa hai khung, uốn và hòa trộn); `fade` / `flash` = qua đen / qua trắng; `zoom` = phóng từ 115 % về 100 %; `whip` = lướt ngang. `auto` đánh dấu chuyển cảnh do "Làm mượt điểm cắt" (`cut`), "Áp dụng phong cách" (`style`) hoặc bộ phong cách *(v7, `kit`)* đặt, sẽ bị thay khi chạy lại. Đổi / bỏ bộ phong cách chỉ thay chuyển cảnh `kit`; chuyển cảnh tự tay, `cut` và `style` được giữ |
 | `fx` | object | không | *(2.3.8)* Zoom / rung của đoạn: `{ "zoomFrom": 1, "zoomTo": 1.15, "shake": 0.6, "auto": "cut" \| "style" }`. `zoomFrom` / `zoomTo` 1..2 là độ phóng thêm ở đầu / cuối đoạn (bằng nhau = zoom đứng yên, ví dụ zoom giật 1.12); `shake` là biên độ rung theo % bề ngang khung (0..5) |
 
 Thứ tự phát = thứ tự thời gian (`start`). Có thể dùng một đoạn nguồn nhiều lần hoặc đảo thứ tự. Chỗ trống giữa các đoạn (khi `magnetic: false`) xuất ra màn đen; ảnh, phụ đề, âm thanh thêm vẫn hiện.
@@ -164,6 +166,8 @@ Mỗi mục là một đồ họa HTML dựng từ một **mẫu** (template) c�
 | `params` | object | Tham số theo `schema.json` của mẫu: khóa `^[a-zA-Z][a-zA-Z0-9_]{0,39}$`, giá trị chuỗi (≤ 4000 ký tự), số hữu hạn hoặc boolean. Tham số thiếu lấy giá trị mặc định của mẫu, sai kiểu thì bị bỏ |
 | `groupId` | chuỗi | Nhóm (xem `clips[]` của track video) |
 
+*(v7)* Tham số gắn với theme (trong `schema.json` có `"theme": "accent"`…, ví dụ `thAccent`, `thCard`, `thTitleFont`, hay `hlColor` của mẫu Chữ) có mặc định là chuỗi rỗng `""`, nghĩa là **theo bộ phong cách**: app lấy giá trị từ `theme` của dự án. Ghi một màu / font vào đó thì mục này giữ màu / font riêng. Áp một bộ phong cách sẽ xóa các giá trị riêng đó.
+
 Khóa bắt đầu bằng `_` là của app, không hiện trong form: `_offset` (giây) là phần đã trôi qua của mục gốc khi mục được tách đôi, để hoạt ảnh của nửa sau chạy tiếp thay vì chạy lại từ đầu.
 
 Chữ giàu định dạng (`params.text` của mẫu Chữ) dùng thẻ trong ngoặc vuông:
@@ -194,6 +198,42 @@ Ví dụ:
 { "id": "g_1", "templateId": "chu", "start": 2.0, "duration": 3, "row": 0,
   "params": { "text": "[hl]quá đẳng cấp[/hl]", "size": 118, "textAnim": "sweep", "in": "pop", "y": 50 } }
 ```
+
+**Các mẫu khác** *(v7, 2.4 C)*: thư mục `src/graphics/templates/<id>` (34 mẫu, ví dụ `tieu-de-lon`, `the-tinh-nang`, `chip`, `gia-dem`, `bieu-do-cot`, `the-trich-dan`, `vong-phan-tram`, `o-chat`, `dien-thoai`…). Tham số của từng mẫu nằm trong `schema.json` của mẫu đó. Hầu hết mẫu dùng thêm các nhóm chung:
+
+- **Vị trí**: `x`, `y` (% khung), `width` (%), `scale`, `rotate`.
+- **Vào / nhấn / ra**: `in`, `inDur`, `emph`, `emphAt`, `emphDur`, `out`, `outDur`.
+- **Màu & font (theo bộ phong cách)**: `thAccent`, `thPrimary`, `thCard`, `thCardText`, `thText`, `thTitleFont`, `thBodyFont`. Mặc định `""` là theo bộ.
+- **Video nền khi hiện**: `bgBlur` (0..40 px trên khung rộng 1080) và `bgDim` (0..0,9), làm mờ / tối video dưới đồ họa trong lúc mục hiện.
+
+Tham số dạng danh sách (ví dụ `cards` của Thẻ tính năng) là chuỗi nhiều dòng; mỗi dòng là một mục, các trường cách nhau bằng `|`.
+
+**Mẫu bố cục** (nhóm "Bố cục") thay đổi cả khung video, được vẽ dưới phụ đề và đồ họa:
+
+| `templateId` | Bố cục | Tham số chính |
+|---|---|---|
+| `lam-mo-nen` | Làm mờ + tối video nền | `bgBlur`, `bgDim`, `inDur` |
+| `chia-doi` | Người nói thu vào thẻ bo góc ở nửa dưới / trên, nền gradient | `pos`, `cardH`, `cardW`, `radius`, `focusY`, `bgFrom`, `bgTo`, `inDur`, `label` |
+| `nen-toan-man-hinh` | Nền che hết video | `kind` (`gradient` / `grid` / `particles` / `solid`), `bgFrom`, `bgTo`, `lineColor`, `count`, `seed`, `inDur`. Màu để trống thì theo bộ |
+| `phong-to` | Phóng to video | `mode` (`emph`: ở mỗi từ nhấn của phụ đề; `hold`: suốt thời gian của mục), `zoom`, `ax`, `ay` |
+
+Ví dụ một thẻ tính năng theo bộ phong cách, video nền mờ 12 và tối 35 %:
+
+```json
+{ "id": "g_2", "templateId": "the-tinh-nang", "start": 3.4, "duration": 3.8, "row": 0,
+  "params": { "cards": "Aa | Phụ đề đẹp | Font, màu\nzap | Nhanh | Gấp 3 lần", "bgBlur": 12, "bgDim": 0.35 } }
+```
+
+### `theme` (v7)
+
+```json
+{ "primary": "#FFFFFF", "accent": "#F2E36B", "accent2": "#7EF0C8", "text": "#FFFFFF",
+  "card": "#1C1C1E", "cardText": "#FFFFFF", "muted": "#A1A1AA", "bg": "#111114", "bg2": "#2A2A31",
+  "titleFont": "Be Vietnam Pro", "bodyFont": "Be Vietnam Pro", "titleWeight": 800, "titleItalic": false,
+  "radius": 28, "shadow": 0.35 }
+```
+
+Đây là theme mặc định. Màu là `#RRGGBB`. `text` là màu chữ đặt thẳng trên video hoặc nền, `cardText` là chữ trên thẻ, `bg` / `bg2` là màu nền toàn màn hình. `titleWeight` 100..900, `radius` 0..120 px (trên khung rộng 1080), `shadow` 0..1. Trường sai hoặc thiếu lấy theo theme mặc định. Runtime đưa các giá trị này vào biến CSS `--th-*` để mẫu dùng.
 
 ### `fonts[]` (font người dùng nhập, v6)
 

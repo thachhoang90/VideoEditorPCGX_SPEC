@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme", "backdrop"],
+  "params": [
+    { "key": "steps", "label": "Các bước", "type": "list", "fields": ["biểu tượng hoặc số", "chữ"], "default": "1 | Quay video\n2 | Thả vào app\n3 | Bấm \"Tối ưu\"\n4 | Xuất và đăng", "group": "Nội dung" },
+    { "key": "dir", "label": "Hướng", "type": "select", "default": "col", "group": "Kiểu", "options": [{ "value": "col", "label": "Dọc" }, { "value": "row", "label": "Ngang" }] },
+    { "key": "size", "label": "Cỡ chữ", "type": "number", "default": 44, "min": 20, "max": 80, "step": 1, "unit": "px", "group": "Kiểu" },
+    { "key": "gap", "label": "Cách nhau (thời gian)", "type": "number", "default": 0.6, "min": 0.1, "max": 3, "step": 0.05, "unit": "s", "group": "Kiểu" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 70, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "none", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }] }
+  ]
+}

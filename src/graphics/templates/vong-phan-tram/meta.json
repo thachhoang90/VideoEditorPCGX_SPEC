@@ -1,0 +1,11 @@
+{
+  "id": "vong-phan-tram",
+  "name": "Phần trăm trong vòng tròn",
+  "group": "Số liệu",
+  "description": "Vòng tròn vẽ dần tới giá trị phần trăm, số ở giữa đếm lên cùng lúc, nhãn bên dưới.",
+  "defaultDuration": 3,
+  "thumbAt": 2.2,
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/vong-phan-tram",
+  "tags": ["phan tram", "percent", "vong tron", "ring", "so lieu", "chart"]
+}

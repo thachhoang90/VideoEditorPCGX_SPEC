@@ -1,0 +1,15 @@
+{
+  "id": "hat-lap-lanh",
+  "name": "Hạt lấp lánh / sao",
+  "group": "Khung & hiệu ứng",
+  "description": "Hạt sao, chấm sáng, dấu cộng hoặc tim rải khắp khung, nhấp nháy và trôi lên nhẹ; cùng \"kiểu rải\" thì cùng vị trí.",
+  "defaultDuration": 4,
+  "thumbAt": 2,
+  "sfx": "sparkle",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/hat-lap-lanh",
+  "tags": ["hat", "lap lanh", "sao", "particles", "sparkle", "tim"],
+  "presets": [
+    { "id": "tim-bay", "name": "Tim bay", "params": { "kind": "heart", "count": "24", "size": 54 } }
+  ]
+}

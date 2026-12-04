@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "use": ["theme"],
+  "params": [
+    { "key": "pos", "label": "Thẻ người nói ở", "type": "select", "default": "bottom", "group": "Bố cục", "options": [{ "value": "bottom", "label": "Nửa dưới" }, { "value": "top", "label": "Nửa trên" }] },
+    { "key": "cardH", "label": "Chiều cao thẻ", "type": "number", "default": 47, "min": 20, "max": 90, "step": 1, "unit": "%", "group": "Bố cục" },
+    { "key": "cardW", "label": "Bề rộng thẻ", "type": "number", "default": 92, "min": 30, "max": 100, "step": 1, "unit": "%", "group": "Bố cục" },
+    { "key": "radius", "label": "Bo góc", "type": "number", "default": 44, "min": 0, "max": 160, "step": 2, "unit": "px", "group": "Bố cục" },
+    { "key": "focusY", "label": "Phần video hiện trong thẻ (dọc)", "type": "number", "default": 38, "min": 0, "max": 100, "step": 1, "unit": "%", "group": "Bố cục", "help": "0 = phần trên cùng của video, 100 = phần dưới cùng." },
+    { "key": "bgFrom", "label": "Nền (trên)", "type": "color", "default": "", "theme": "bg", "group": "Bố cục" },
+    { "key": "bgTo", "label": "Nền (dưới)", "type": "color", "default": "", "theme": "bg2", "group": "Bố cục" },
+    { "key": "inDur", "label": "Thời gian chuyển", "type": "number", "default": 0.4, "group": "Bố cục", "min": 0.05, "max": 2, "step": 0.05, "unit": "s" },
+    { "key": "label", "label": "Nhãn (có thể trống)", "type": "text", "default": "", "group": "Nhãn" },
+    { "key": "x", "label": "Nhãn: ngang", "type": "number", "default": 50, "group": "Nhãn", "min": -20, "max": 120, "step": 0.5, "unit": "%" },
+    { "key": "y", "label": "Nhãn: dọc", "type": "number", "default": 50, "group": "Nhãn", "min": -20, "max": 120, "step": 0.5, "unit": "%" }
+  ]
+}

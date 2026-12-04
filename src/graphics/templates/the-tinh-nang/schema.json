@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme", "backdrop"],
+  "params": [
+    { "key": "cards", "label": "Các thẻ", "type": "list", "fields": ["biểu tượng", "tiêu đề", "mô tả"], "default": "Aa | Phụ đề đẹp | Font, màu, hiệu ứng\nshapes | Đồ họa động | 35 mẫu có sẵn\nspline | Chuyển cảnh | Mờ → nét, zoom\naudio | Âm thanh | Lọc ồn, cân âm lượng", "group": "Nội dung" },
+    { "key": "cols", "label": "Số cột", "type": "select", "default": "2", "group": "Kiểu", "options": [{ "value": "1", "label": "1 cột" }, { "value": "2", "label": "2 cột" }, { "value": "3", "label": "3 cột" }] },
+    { "key": "size", "label": "Cỡ tiêu đề thẻ", "type": "number", "default": 44, "min": 24, "max": 90, "step": 1, "unit": "px", "group": "Kiểu" },
+    { "key": "cycle", "label": "Lần lượt làm nổi từng thẻ", "type": "bool", "default": true, "group": "Kiểu" },
+    { "key": "first", "label": "Bắt đầu làm nổi lúc", "type": "number", "default": 0.8, "min": 0, "max": 30, "step": 0.1, "unit": "s", "group": "Kiểu", "showIf": { "key": "cycle", "in": [true] } },
+    { "key": "step", "label": "Mỗi thẻ nổi trong", "type": "number", "default": 1, "min": 0.2, "max": 10, "step": 0.1, "unit": "s", "group": "Kiểu", "showIf": { "key": "cycle", "in": [true] } },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 90, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "none", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "blur", "label": "Mờ → nét" }, { "value": "pop", "label": "Bật (pop)" }] },
+    { "key": "bgBlur", "label": "Làm mờ video nền", "type": "number", "default": 18, "group": "Video nền khi hiện", "min": 0, "max": 40, "step": 1, "unit": "px" },
+    { "key": "bgDim", "label": "Làm tối video nền", "type": "number", "default": 0.45, "group": "Video nền khi hiện", "min": 0, "max": 0.9, "step": 0.05 }
+  ]
+}

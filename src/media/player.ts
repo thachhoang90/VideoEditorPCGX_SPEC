@@ -14,6 +14,9 @@ import { TransitionCompositor } from './transitions';
 import { assetRuntime, useAssets } from './assets';
 import { useEditor } from '../state/store';
 import { usePlayback } from '../state/playback';
+import { docLayout } from '../graphics/docScene';
+import { layoutAt } from '../graphics/layoutState';
+import { LayoutPainter } from './layoutDraw';
 
 const CONTIGUOUS = 0.04; // seconds: clips closer than this play without a swap
 const OVERLAY_PREROLL = 1.2; // s: overlay videos are loaded and cued this long before they show
@@ -510,7 +513,17 @@ class PreviewEngine {
 
   // ---------- overlays ("Video phủ", images, subtitles) ----------
 
+  private layoutPainter = new LayoutPainter();
+
+  /** Frames drawn with a canvas layout (tests). */
+  layoutStats(): { frames: number } {
+    return { ...this.layoutPainter.stats };
+  }
+
   private drawOverlays(ctx: CanvasRenderingContext2D, doc: ProjectDoc, t: number, W: number, H: number): void {
+    // 2.4 C: canvas layouts (blur / split / full-screen background / punch-in) on the main picture, under everything else
+    const segs = docLayout(doc, useEditor.getState().transcript);
+    if (segs.length) this.layoutPainter.paint(ctx, layoutAt(segs, t), W, H);
     if (!getTrack(doc, 'overlay')?.hidden) {
       for (const c of overlaysInDrawOrder(items(doc, 'overlay'))) {
         if (!isOverlayActive(c, t)) continue;

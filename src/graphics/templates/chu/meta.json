@@ -1,7 +1,7 @@
 {
   "id": "chu",
   "name": "Chữ",
-  "group": "Chữ",
+  "group": "Chữ & tiêu đề",
   "description": "Khối chữ giàu định dạng: nhiều font, màu, hộp đánh dấu, viền, bóng, phát sáng, gradient; hoạt ảnh theo từ hoặc ký tự (mờ → nét, trượt lên, pop, gõ chữ, quét đánh dấu, gạch ngang, đếm số, karaoke).",
   "defaultDuration": 3,
   "sfx": "whoosh",
@@ -15,7 +15,6 @@
         "text": "[hl]quá đẳng cấp[/hl]",
         "weight": 900,
         "size": 118,
-        "hlColor": "#F2E36B",
         "hlText": "#111111",
         "shadow": 0,
         "textAnim": "sweep",
@@ -70,7 +69,7 @@
     {
       "id": "karaoke",
       "name": "Karaoke",
-      "params": { "text": "từng chữ đổi màu theo lời nói", "weight": 800, "size": 76, "textAnim": "karaoke", "hlColor": "#F2E36B", "in": "fade", "out": "fade" }
+      "params": { "text": "từng chữ đổi màu theo lời nói", "weight": 800, "size": 76, "textAnim": "karaoke", "in": "fade", "out": "fade" }
     },
     {
       "id": "gradient-sang",

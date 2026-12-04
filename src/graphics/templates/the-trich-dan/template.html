@@ -1,0 +1,17 @@
+<style>
+  /* Thẻ trích dẫn: dấu ngoặc lớn màu nhấn, câu trích (font tiêu đề), tác giả + vai trò, ảnh đại diện chữ cái. */
+  .ttd { position: relative; background: var(--th-card); color: var(--th-card-text); border-radius: var(--th-radius); box-shadow: var(--th-shadow); padding: 70px 64px 52px; text-align: left; }
+  .ttd-q { position: absolute; left: 48px; top: -54px; width: 108px; height: 108px; border-radius: 50%; background: var(--th-accent); color: var(--th-card); display: flex; align-items: center; justify-content: center; font: 900 120px/1 Georgia, serif; padding-top: 44px; box-sizing: border-box; animation: ttd-pop .45s cubic-bezier(.34,1.56,.64,1) .1s both; }
+  .ttd-t { font-family: var(--th-title-font); font-style: var(--th-title-style); font-weight: 600; font-size: calc(var(--p-size) * 1px); line-height: 1.28; }
+  .ttd-a { display: flex; align-items: center; gap: 22px; margin-top: 40px; padding-top: 30px; border-top: 2px solid var(--th-card-line); animation: ttd-up .5s cubic-bezier(.2,.8,.2,1) .9s both; }
+  .ttd-av { flex: none; width: 84px; height: 84px; border-radius: 50%; background: var(--th-accent-soft); color: var(--th-accent); font: 800 34px/84px var(--th-body-font); text-align: center; }
+  .ttd-n { font: 800 36px/1.2 var(--th-body-font); }
+  .ttd-r { font: 500 28px/1.3 var(--th-body-font); color: var(--th-muted); }
+  @keyframes ttd-pop { from { transform: scale(0); } to { transform: none; } }
+  @keyframes ttd-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+</style>
+<div class="ttd">
+  <div class="ttd-q">“</div>
+  <div class="ttd-t" data-rich="quote" data-anim="blur" data-stagger="0.04" data-delay="0.25"></div>
+  <div class="ttd-a"><div class="ttd-av">{{initials}}</div><div><div class="ttd-n">{{author}}</div><div class="ttd-r">{{role}}</div></div></div>
+</div>

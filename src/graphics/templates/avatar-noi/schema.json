@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "use": ["position", "motion", "theme"],
+  "params": [
+    { "key": "people", "label": "Các người / bước", "type": "list", "fields": ["chữ cái", "tên", "màu #rrggbb"], "default": "A | Biên kịch\nB | Quay phim\nC | Dựng video\nD | Đăng bài", "group": "Nội dung" },
+    { "key": "size", "label": "Cỡ vòng tròn", "type": "number", "default": 150, "min": 60, "max": 260, "step": 2, "unit": "px", "group": "Kiểu" },
+    { "key": "width", "label": "Bề rộng", "type": "number", "default": 92, "group": "Vị trí", "min": 10, "max": 100, "step": 1, "unit": "%" },
+    { "key": "in", "label": "Vào", "type": "select", "default": "none", "group": "Vào / nhấn / ra", "options": [{ "value": "none", "label": "Không" }, { "value": "fade", "label": "Hiện dần" }, { "value": "slideUp", "label": "Trượt lên" }] }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "the-nghieng-3d",
+  "name": "Thẻ nghiêng 3D bay quanh người nói",
+  "group": "Khung & hiệu ứng",
+  "description": "Các thẻ nghiêng 3D bay vào từ hai bên rồi lơ lửng nhẹ quanh người nói (giữa khung để trống); chữ viền rỗng lớn phía trên.",
+  "defaultDuration": 4,
+  "thumbAt": 2.2,
+  "sfx": "whoosh",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/the-nghieng-3d",
+  "tags": ["3d", "the nghieng", "bay", "quanh nguoi noi", "card", "hieu ung"]
+}
