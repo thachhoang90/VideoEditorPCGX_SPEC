@@ -35,6 +35,8 @@ export interface StyleKit {
   transition: { kind: TransitionKind; dur: number };
   /** Templates / presets shown first in the library ("templateId" or "templateId:presetId"). */
   preferred: string[];
+  /** 2.4 D: sound set (src/audio/sfxSets.ts) of the automatic graphic sounds; applying the kit suggests turning them on. */
+  sfxSet?: string;
 }
 
 export const STYLE_KITS: StyleKit[] = [
@@ -62,6 +64,7 @@ export const STYLE_KITS: StyleKit[] = [
     subtitle: { preset: 'highlight', accent: '#F2E36B', font: 'Be Vietnam Pro', color: '#FFFFFF', outline: false, uppercase: false },
     transition: { kind: 'blur', dur: 0.35 },
     preferred: ['the-tinh-nang', 'tieu-de-lon', 'chip', 'chu:hop-vang', 'checklist', 'bieu-tuong-app', 'gia-dem', 'dien-thoai'],
+    sfxSet: 'pop-whoosh',
   },
   {
     id: 'kem-cam-serif',
@@ -113,6 +116,7 @@ export const STYLE_KITS: StyleKit[] = [
     subtitle: { preset: 'follow', accent: '#2563EB', font: 'Be Vietnam Pro', color: '#FFFFFF', outline: false, uppercase: false },
     transition: { kind: 'dissolve', dur: 0.3 },
     preferred: ['thong-bao', 'so-lieu', 'vong-phan-tram', 'checklist', 'mui-ten-buoc', 'the-tinh-nang', 'tieu-de-lon', 'chip'],
+    sfxSet: 'nhe',
   },
   {
     id: 'hong-pastel',
@@ -213,6 +217,7 @@ export const STYLE_KITS: StyleKit[] = [
     subtitle: { preset: 'classic', color: '#FFFFFF', box: true, boxColor: '#D71920', boxOpacity: 0.92, outline: false, uppercase: false },
     transition: { kind: 'whip', dur: 0.25 },
     preferred: ['tieu-de-lon', 'thong-bao', 'chip', 'so-lieu', 'rec-dong-ho', 'thanh-timeline', 'the-trich-dan', 'nhan-dan'],
+    sfxSet: 'tin-tuc',
   },
 ];
 

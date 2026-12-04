@@ -1,7 +1,7 @@
 // Core data model. Everything here is plain JSON-serialisable data.
 // See docs/timeline-schema.md for the on-disk (.timeline.json) description.
 
-export const PROJECT_SCHEMA_VERSION = 7;
+export const PROJECT_SCHEMA_VERSION = 8;
 
 export type AspectPresetId = '9:16' | '3:4' | 'free' | (string & {});
 
@@ -175,6 +175,10 @@ export interface AudioClip {
   fadeIn: number;
   fadeOut: number;
   groupId?: string;
+  /** 2.4 D: lowered while someone speaks ("Hạ nhạc khi có giọng", settings in ProjectDoc.audio.duck). */
+  duck?: boolean;
+  /** 2.4 D: this clip is a voice-over: it counts as voice for the ducking (and is never ducked). */
+  voice?: boolean;
 }
 
 export interface MusicTrack extends TrackBase {
@@ -373,7 +377,82 @@ export interface UserFontRef {
   name: string;
 }
 
-export type Track = VideoTrack | LinkedAudioTrack | MusicTrack | ImageTrack | SubtitleTrack | OverlayTrack | GraphicTrack;
+// ---------------- 2.4 D: "Tiếng hiệu ứng" (sound effects lane) ----------------
+
+/** Sounds made by the app's own generator (src/audio/sfx.ts): no file, no copyright. */
+export type SfxKind = 'whoosh' | 'swoosh-up' | 'swoosh-down' | 'pop' | 'click' | 'tick' | 'type' | 'ding' | 'cash' | 'sparkle';
+
+/**
+ * What a sound effect plays: a generated sound (kind, variant seed, length in
+ * seconds, brightness 0..1 — same numbers → same samples everywhere), or a
+ * sound file the user imported (kept in the app's storage by SHA-256, like
+ * imported fonts; the project only stores the hash and the name).
+ */
+export type SfxSound = GenSound | UserSoundRef;
+export interface GenSound {
+  gen: SfxKind;
+  seed: number;
+  len: number;
+  bright: number;
+}
+export interface UserSoundRef {
+  /** SHA-256 of the file (hex), key in the app's sound store. */
+  user: string;
+  name: string;
+  /** Seconds. */
+  duration: number;
+}
+
+export interface SfxClip {
+  id: string;
+  /** Timeline position (s). */
+  start: number;
+  /** Length played (s): at most the sound's length minus `offset`. */
+  duration: number;
+  /** Start inside the sound (s): the left edge was trimmed. */
+  offset: number;
+  /** Layer in the lane (0 = bottom). Two sounds of a row never overlap in time. */
+  row: number;
+  /** 0..2 */
+  volume: number;
+  sound: SfxSound;
+  /** Added for a graphic ("Đồ họa" lane): follows it when it moves, goes when it is deleted. */
+  graphicId?: string;
+  /** Which moment of the graphic: its entrance or its exit. */
+  at?: 'in' | 'out';
+  groupId?: string;
+}
+
+export interface SfxTrack extends TrackBase {
+  kind: 'sfx';
+  clips: SfxClip[];
+}
+
+/** 2.4 D: "Hạ nhạc khi có giọng" settings of a project. */
+export interface DuckSettings {
+  /** How far the music goes down (dB, negative). */
+  depthDb: number;
+  /** Voice = level above this (dBFS, RMS over 10 ms). */
+  thresholdDb: number;
+  /** Seconds to go down (before the voice starts) and to come back up. */
+  attack: number;
+  release: number;
+  /** Pauses shorter than this (s) keep the music down. */
+  hold: number;
+}
+
+/** 2.4 D: sound settings of a project (all optional). */
+export interface AudioSettings {
+  duck?: Partial<DuckSettings>;
+  /** Equal-power crossfade at the cuts of the original audio (ms, 0 = a 5 ms fade like ≤ 2.4 C). Default 16. */
+  xfadeMs?: number;
+  /** Add the template's suggested sound when a graphic is added (default off). */
+  autoSfx?: boolean;
+  /** Sound set (id in src/audio/sfxSets.ts) the automatic sounds use; none = the style kit's, else "chuẩn". */
+  sfxSet?: string;
+}
+
+export type Track = VideoTrack | LinkedAudioTrack | MusicTrack | ImageTrack | SubtitleTrack | OverlayTrack | GraphicTrack | SfxTrack;
 export type TrackKind = Track['kind'];
 export type TrackOf<K extends TrackKind> = Extract<Track, { kind: K }>;
 
@@ -600,6 +679,8 @@ export interface ProjectDoc {
   styleKit?: string;
   /** 2.4 C: theme the graphics read (colours, fonts, radius, shadow); none = default theme. */
   theme?: GraphicsTheme;
+  /** 2.4 D: ducking, crossfades at cuts, automatic sound effects. */
+  audio?: AudioSettings;
 }
 
 /** 2.4 C: same shape as Theme in src/graphics/types.ts (kept here so core does not import graphics). */

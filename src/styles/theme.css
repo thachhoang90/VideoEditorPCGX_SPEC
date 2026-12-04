@@ -986,6 +986,21 @@ details.advanced summary {
 .free-item.graphic {
   background: #7a2f5e;
 }
+.free-item.sfx {
+  background: #245a3c;
+}
+.free-item.sfx .sfx-wave path {
+  fill: rgba(170, 255, 205, 0.45);
+}
+.free-item.sfx .free-label {
+  font-size: 11px;
+}
+.free-item.sfx .sfx-link {
+  position: relative;
+  flex: none;
+  margin-left: 4px;
+  color: #b8ffd8;
+}
 .free-item .ov-kf {
   position: absolute;
   bottom: 2px;
@@ -2101,4 +2116,98 @@ pre.err-log {
 }
 .notice.warn b {
   color: var(--warning);
+}
+
+/* 2.4 D: sound */
+label.check {
+  margin-bottom: 6px;
+  gap: 6px;
+  cursor: pointer;
+}
+.voice-badge {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  font-size: 10px;
+  line-height: 14px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: rgba(245, 197, 66, 0.9);
+  color: #1a1a1a;
+  pointer-events: none;
+}
+
+/* 2.4 D: sound effects library */
+.sfx-library .sfx-auto {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.sfx-library .sfx-auto label.check {
+  margin-bottom: 0;
+}
+.sfx-library .sfx-suggest {
+  border-radius: 6px;
+  font-size: 12px;
+}
+.sfx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sfx-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+}
+.sfx-row .sfx-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text);
+  padding: 3px 6px;
+  border-radius: 4px;
+  cursor: grab;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sfx-row .sfx-name:hover:not(:disabled) {
+  background: var(--panel-2, rgba(255, 255, 255, 0.06));
+  border-color: var(--border);
+}
+.sfx-row .sfx-name:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sfx-row .sfx-seed {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.sfx-row .sfx-seed > span {
+  min-width: 26px;
+  text-align: center;
+}
+.sfx-mine {
+  margin-top: 12px;
+}
+.sfx-mine .sub-title {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.sfx-follow {
+  border-radius: 6px;
+  margin-top: 8px;
+  font-size: 12px;
 }

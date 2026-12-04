@@ -259,7 +259,7 @@ async function run(job: ExportJob): Promise<void> {
   const vTrack = await input.getPrimaryVideoTrack();
   if (!vTrack) throw new Error('Không tìm thấy track video trong file nguồn');
   const srcAudio = await input.getPrimaryAudioTrack();
-  const hasAnyAudio = (job.includeAudio && !!srcAudio) || job.music.length > 0;
+  const hasAnyAudio = (job.includeAudio && !!srcAudio) || job.music.length > 0 || (job.sfx?.length ?? 0) > 0;
 
   const vQuality = new Quality({ bitrate: job.videoBitrate });
   if (!(await canEncodeVideo('avc', { width: job.outW, height: job.outH, frameRate: job.fps, quality: vQuality }))) {
@@ -312,6 +312,9 @@ async function run(job: ExportJob): Promise<void> {
         outRate,
         channels,
         duration: totalFrames / fps,
+        duck: job.duck ?? null,
+        sfx: job.sfx,
+        userSounds: job.userSounds,
       })
     : null;
   let audioTime = 0;

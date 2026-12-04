@@ -228,7 +228,7 @@ describe('project schema v5', () => {
     expect(back.assets[0].hasAudio).toBe(true);
     const v4 = JSON.stringify({ version: 4, tracks: [{ id: 'v1', kind: 'video', clips: [{ sourceStart: 0, sourceEnd: 3 }] }] });
     const f = parseProject(v4);
-    expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'overlay', 'image', 'graphic', 'subtitle']);
+    expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'sfx', 'overlay', 'image', 'graphic', 'subtitle']);
     expect(items(f, 'overlay')).toEqual([]);
   });
 

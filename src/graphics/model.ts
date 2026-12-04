@@ -1,6 +1,7 @@
 // 2.4 B — graphics model: template library, template validator, parameters
 // with defaults, scene building for the runtime (graphics of the "Đồ họa" lane
 // and HTML subtitle presets), splitting. Pure (no DOM): unit-tested.
+import { isSfxKind, SFX_KINDS } from '../core/sfx';
 import type { GraphicClip, GraphicParamValue, ProjectDoc, SubtitleCue, SubtitlePreset, SubtitleStyle, TranscriptWord } from '../core/types';
 import { uid } from '../core/timeline';
 import { imagesInDrawOrder, items, getTrack, subtitleStyle } from '../core/tracks';
@@ -78,6 +79,11 @@ export function validateTemplate(def: TemplateDef): string[] {
   if (!m?.group?.trim()) e.push('meta.json: thiếu "group"');
   if (!(typeof m?.defaultDuration === 'number' && m.defaultDuration > 0 && m.defaultDuration <= 600)) e.push('meta.json: "defaultDuration" phải trong 0–600 giây');
   if (!m?.license?.trim() || !m?.source?.trim()) e.push('meta.json: thiếu "license" hoặc "source"');
+  if (m?.sfx !== undefined) {
+    const s = m.sfx as unknown;
+    const ok = isSfxKind(s) || (!!s && typeof s === 'object' && Object.entries(s).every(([k, v]) => (k === 'in' || k === 'out') && isSfxKind(v)));
+    if (!ok) e.push(`meta.json: "sfx" phải là một tiếng (${SFX_KINDS.join(', ')}) hoặc { "in": …, "out": … }`);
+  }
   const params = def.schema?.params;
   if (!Array.isArray(params)) {
     e.push('schema.json: thiếu "params"');

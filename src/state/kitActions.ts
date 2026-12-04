@@ -5,6 +5,7 @@ import { applyKit, kitReportText, type KitApplyReport } from '../graphics/kitApp
 import { kitById } from '../graphics/theme';
 import { syncFontRefs } from './graphicActions';
 import { toast, useEditor } from './store';
+import { kitSuggestsSounds } from './soundActions';
 
 export function applyStyleKit(kitId: string | null): KitApplyReport | null {
   const kit = kitId ? kitById(kitId) : null;
@@ -19,5 +20,8 @@ export function applyStyleKit(kitId: string | null): KitApplyReport | null {
     return syncFontRefs(r.doc);
   });
   if (report) toast('info', kitReportText(kit ?? null, report));
+  // 2.4 D: the kit has a sound set and the automatic sounds are off → suggest them
+  const set = kitSuggestsSounds(useEditor.getState().doc);
+  if (kit && set) toast('info', `Bộ "${kit.name}" có bộ tiếng "${set.name}". Bật "Tự gắn tiếng hiệu ứng" ở tab Âm thanh để đồ họa có tiếng (hoặc bấm "Gắn tiếng cho mọi đồ họa").`, undefined, 9000);
   return report;
 }

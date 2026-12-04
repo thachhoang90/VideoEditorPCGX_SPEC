@@ -64,7 +64,8 @@ export function dropAssetOnTimeline(assetId: string, lane: string | null, t: num
   const start = t < 0.5 ? 0 : t;
   if (asset.kind === 'audio') {
     const replace = lane === 'audio';
-    const clip = makeAudioClip(asset, start);
+    // 2.4 D: added music is lowered under the voice by default (not when it replaces the original audio)
+    const clip = makeAudioClip(asset, start, replace ? {} : { duck: true });
     st.commit(replace ? `Thay âm thanh gốc bằng "${asset.name}"` : `Thêm âm thanh "${asset.name}"`, (d) => {
       let nd: ProjectDoc = addAudioClip(d, clip);
       if (replace) nd = { ...nd, tracks: nd.tracks.map((tr) => (tr.kind === 'audio' ? { ...tr, muted: true } : tr)) };

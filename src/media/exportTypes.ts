@@ -1,5 +1,6 @@
 import type { LayoutSeg } from '../graphics/layoutState';
-import type { AspectSetting, AudioClip, Clip, CropKeyframe, ImageClip, OverlayClip, SubtitleCue, SubtitleStyle } from '../core/types';
+import type { AspectSetting, AudioClip, Clip, CropKeyframe, ImageClip, OverlayClip, SfxClip, SubtitleCue, SubtitleStyle } from '../core/types';
+import type { PcmSound } from '../audio/sfxRender';
 import type { SourceRef } from './source';
 
 export interface ExportJob {
@@ -40,6 +41,11 @@ export interface ExportJob {
   graphics?: { ranges: Array<[number, number]> } | null;
   /** 2.4 C: canvas layouts (blur, split, full-screen background, punch-in), drawn before the overlays. */
   layout?: LayoutSeg[];
+  /** 2.4 D: ducking curve of the music (same curve as the preview). */
+  duck?: { rate: number; gain: Float32Array } | null;
+  /** 2.4 D: sound effects lane (not muted) and the decoded user sounds it plays (by SHA-256). */
+  sfx?: SfxClip[];
+  userSounds?: Record<string, PcmSound>;
 }
 
 /** A frame of the graphics layer: the non-transparent box, BGRA premultiplied. */

@@ -17,6 +17,11 @@ import { graphicsPreviewState } from '../ui/GraphicsLayer';
 import * as fontLib from '../fonts/library';
 import * as kits from '../state/kitActions';
 import { faceProbe, facesInPreview } from '../media/faceProbe';
+import * as audio from '../state/audioActions';
+import * as sound from '../state/soundActions';
+import * as sfx from '../core/sfx';
+import { renderSfxPreview } from '../media/sfxPlayer';
+import { serializeProject } from '../core/project';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -38,5 +43,10 @@ export function installTestHooks(): void {
     kits,
     faceProbe,
     faces: facesInPreview,
+    audio,
+    sound,
+    sfx,
+    sfxPreview: renderSfxPreview,
+    serialize: () => serializeProject(useEditor.getState().doc),
   };
 }

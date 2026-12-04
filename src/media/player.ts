@@ -17,9 +17,14 @@ import { usePlayback } from '../state/playback';
 import { docLayout } from '../graphics/docScene';
 import { layoutAt } from '../graphics/layoutState';
 import { LayoutPainter } from './layoutDraw';
+import { gainAt, isDucked } from '../core/duck';
+import { currentDuck } from '../state/audioActions';
+import { SfxVoices } from './sfxPlayer';
 
 const CONTIGUOUS = 0.04; // seconds: clips closer than this play without a swap
 const OVERLAY_PREROLL = 1.2; // s: overlay videos are loaded and cued this long before they show
+/** 2.4 D: gains are ramped to their value this far ahead (s), re-planned every frame (no zipper noise). */
+const GAIN_RAMP = 0.05;
 
 function makeVideo(): HTMLVideoElement {
   const v = document.createElement('video');
@@ -49,6 +54,8 @@ class PreviewEngine {
   private clock: { t0: number; wall0: number } | null = null;
   /** 2.3.8: transitions between clips (keeps the last frame of the clip that ends). */
   private tc = new TransitionCompositor();
+  /** 2.4 D: sound effects lane (AudioBuffers on the AudioContext clock). */
+  private sfx = new SfxVoices(() => this.audioCtx);
 
   init(): void {
     if (this.videos.length) return;
@@ -190,6 +197,7 @@ class PreviewEngine {
     } else {
       this.enterClock(t, loc ? loc.index : -1);
     }
+    this.sfx.stopAll(); // (re)start: the effects are scheduled again from t
     this.syncMusic(t, true);
     this.prepareStandby();
   }
@@ -206,6 +214,7 @@ class PreviewEngine {
     for (const v of this.videos) v.pause();
     for (const m of this.music.values()) m.el.pause();
     for (const m of this.ovVideos.values()) m.el.pause();
+    this.sfx.stopAll();
     this.clock = null;
     if (usePlayback.getState().playing) usePlayback.setState({ playing: false });
   }
@@ -671,6 +680,21 @@ class PreviewEngine {
   // ---------- added audio (music track) ----------
 
   private music = new Map<string, { el: HTMLAudioElement; gain: GainNode | null; url: string }>();
+  /** 2.4 D (tests): gains applied to the added audio while playing (timeline time, clip, gain, ducking part). */
+  private gainTrace: Array<{ t: number; id: string; g: number; duck: number }> | null = null;
+
+  /** Tests: sound effects started while playing (timeline time of the tick, context time). */
+  sfxTrace(on: boolean): Array<{ id: string; t: number; when: number }> {
+    const out = this.sfx.trace ?? [];
+    this.sfx.trace = on ? [] : null;
+    return out;
+  }
+
+  traceGains(on: boolean): Array<{ t: number; id: string; g: number; duck: number }> {
+    const out = this.gainTrace ?? [];
+    this.gainTrace = on ? [] : null;
+    return out;
+  }
 
   /**
    * Keep one <audio> per sounding item in step with the timeline: the added
@@ -679,6 +703,7 @@ class PreviewEngine {
    */
   private syncMusic(t: number, playing: boolean): void {
     const doc = useEditor.getState().doc;
+    this.sfx.sync(doc, t, playing);
     const track = getTrack(doc, 'music');
     const audioTrack = doc.tracks.find((x) => x.kind === 'audio');
     interface Voice {
@@ -692,10 +717,13 @@ class PreviewEngine {
       volume: number;
       fadeIn: number;
       fadeOut: number;
+      /** 2.4 D: follows the ducking curve. */
+      ducked?: boolean;
     }
+    const duck = currentDuck();
     const voices: Voice[] = items(doc, 'music').map((c) => {
       const rt = assetRuntime(c.assetId);
-      return { ...c, url: rt?.url, ready: rt?.status === 'ready' && !!rt.url, volume: track?.muted ? 0 : c.volume };
+      return { ...c, url: rt?.url, ready: rt?.status === 'ready' && !!rt.url, volume: track?.muted ? 0 : c.volume, ducked: !!duck && isDucked(c) };
     });
     for (const c of mainClips(doc)) {
       if (!c.audioOffset || isImageClip(c) || !this.url) continue;
@@ -748,11 +776,24 @@ class PreviewEngine {
         this.music.set(c.id, m);
       }
       const local = t - c.start;
-      let g = c.volume;
-      if (c.fadeIn > 0 && local < c.fadeIn) g *= local / c.fadeIn;
-      if (c.fadeOut > 0 && end - t < c.fadeOut) g *= (end - t) / c.fadeOut;
-      if (m.gain) m.gain.gain.value = g;
-      else m.el.volume = Math.min(1, Math.max(0, g));
+      // volume × fades × (2.4 D) ducking curve: the same numbers as the export mix
+      const gainOf = (tt: number) => {
+        let g = c.volume;
+        const lc = tt - c.start;
+        if (c.fadeIn > 0 && lc < c.fadeIn) g *= Math.max(0, lc) / c.fadeIn;
+        if (c.fadeOut > 0 && end - tt < c.fadeOut) g *= Math.max(0, end - tt) / c.fadeOut;
+        if (c.ducked) g *= gainAt(duck, tt);
+        return g;
+      };
+      const g = gainOf(t);
+      if (this.gainTrace && playing) this.gainTrace.push({ t, id: c.id, g, duck: c.ducked ? gainAt(duck, t) : 1 });
+      if (m.gain && this.audioCtx) {
+        const p = m.gain.gain;
+        const now = this.audioCtx.currentTime;
+        p.cancelScheduledValues(now);
+        p.setValueAtTime(m.el.paused ? g : p.value, now);
+        p.linearRampToValueAtTime(gainOf(t + GAIN_RAMP), now + GAIN_RAMP);
+      } else m.el.volume = Math.min(1, Math.max(0, g));
       if (Math.abs(m.el.playbackRate - c.speed) > 1e-6) {
         m.el.preservesPitch = true;
         m.el.playbackRate = c.speed;

@@ -1,9 +1,10 @@
 // Minimal promise wrapper around IndexedDB (one key-value store per name).
 
 const DB_NAME = 'pcgx';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 // 2.4 B: "fonts" = fonts the user imported (key = SHA-256 of the file)
-const STORES = ['sessions', 'analysis', 'assets', 'fonts'] as const;
+// 2.4 D: "sounds" = sound effects the user imported (key = SHA-256 of the file)
+const STORES = ['sessions', 'analysis', 'assets', 'fonts', 'sounds'] as const;
 export type StoreName = (typeof STORES)[number];
 
 let dbPromise: Promise<IDBDatabase> | null = null;

@@ -176,6 +176,8 @@ test.describe('2.2.5', () => {
     await expect(page.getByTestId('image-item')).toHaveCount(2);
     const h2 = (await lane.boundingBox())!.height;
     expect(h2).toBeGreaterThan(h1 + 40); // 2 rows in use + 1 empty row
+    // 2.4 D: the "Tiếng hiệu ứng" lane pushes the picture lane to the bottom edge
+    await lane.scrollIntoViewIfNeeded();
     const red = page.locator('[data-testid=image-item][data-row="0"]');
     const blue = page.locator('[data-testid=image-item][data-row="1"]');
     const rb = (await red.boundingBox())!;

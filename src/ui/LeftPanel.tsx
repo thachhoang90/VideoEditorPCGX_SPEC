@@ -10,6 +10,7 @@ import { ANALYSIS_TASK_LABEL, ANALYSIS_VERSION, startAnalysis, stopAnalysis } fr
 import { AiOptionsList } from './AiOptionsList';
 import { CleanupPanel } from './CleanupPanel';
 import { GraphicsLibrary } from './GraphicsLibrary';
+import { SfxLibrary } from './SfxLibrary';
 
 type Tab = 'video' | 'audio' | 'image' | 'graphic' | 'short' | 'edit';
 
@@ -50,6 +51,7 @@ export function LeftPanel() {
           </div>
         )}
         {tab === 'audio' && <AssetLibrary kind="audio" />}
+        {tab === 'audio' && <SfxLibrary />}
         {tab === 'image' && <AssetLibrary kind="image" />}
         {tab === 'graphic' && <GraphicsLibrary />}
       </div>

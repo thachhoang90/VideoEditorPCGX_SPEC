@@ -4,9 +4,11 @@
 // speed, fades), resampled to one output rate.
 // Produces fixed-size planar Float32 blocks.
 import { AudioSampleSink, type Input } from 'mediabunny';
-import type { AudioClip, Clip } from '../core/types';
+import type { AudioClip, Clip, SfxClip } from '../core/types';
 import { Resampler, TimeStretcher } from '../core/timeStretch';
+import { gainAt, isDucked } from '../core/duck';
 import { openInput, type SourceRef } from './source';
+import { sfxClipSamples, type PcmSound } from '../audio/sfxRender';
 
 export interface MixJob {
   main: SourceRef | null;
@@ -18,6 +20,12 @@ export interface MixJob {
   channels: number;
   /** Total length of the mix (s) — the timeline duration. */
   duration: number;
+  /** 2.4 D: ducking curve (linear gain, `rate` values per second of timeline) for the music clips with duck on. */
+  duck?: { rate: number; gain: Float32Array } | null;
+  /** 2.4 D: sound effects lane (generated sounds are made here; user sounds come decoded, by hash). */
+  sfx?: SfxClip[];
+  sfxMuted?: boolean;
+  userSounds?: Record<string, PcmSound>;
 }
 
 const EDGE_FADE = 0.005; // s, avoids clicks at cut points
@@ -163,6 +171,8 @@ interface Entry {
   fadeOut: number;
   /** null = the main source (shared input). */
   source: SourceRef | null;
+  /** 2.4 D: follows the ducking curve. */
+  duck?: boolean;
 }
 
 /**
@@ -186,7 +196,7 @@ function mixEntries(job: MixJob): Entry[] {
       out.push({ start, sourceStart, sourceEnd: c.sourceEnd, speed: sp, volume: c.volume, fadeIn: 0, fadeOut: 0, source: null });
     }
   }
-  if (!job.musicMuted) for (const m of job.music) out.push({ ...m.clip, speed: m.clip.speed || 1, source: m.source });
+  if (!job.musicMuted) for (const m of job.music) out.push({ ...m.clip, speed: m.clip.speed || 1, source: m.source, duck: isDucked(m.clip) });
   return out;
 }
 
@@ -196,8 +206,11 @@ async function* entryStream(job: MixJob, e: Entry, input: Input | null, outLen: 
   const fo = Math.round(e.fadeOut * job.outRate);
   const fadeN = Math.round(EDGE_FADE * job.outRate);
   const full = Math.round(((e.sourceEnd - e.sourceStart) / e.speed) * job.outRate);
+  const duck = e.duck && job.duck ? job.duck : null;
+  const t0 = Math.round(e.start * job.outRate) / job.outRate;
   const gain = (i: number) => {
     let g = e.volume;
+    if (duck) g *= gainAt(duck, t0 + i / job.outRate);
     const inN = Math.max(fi, fadeN);
     const outN = Math.max(fo, fadeN);
     if (i < inN) g *= i / inN;
@@ -219,6 +232,12 @@ export async function* renderMix(job: MixJob, blockSize = 24000): AsyncGenerator
     })
     .filter((m) => m.endIdx > m.startIdx && m.startIdx < total)
     .sort((a, b) => a.startIdx - b.startIdx);
+  const fx = (job.sfxMuted ? [] : job.sfx ?? [])
+    .map((clip) => {
+      const startIdx = Math.round(clip.start * job.outRate);
+      return { clip, startIdx, endIdx: Math.min(total, startIdx + Math.round(clip.duration * job.outRate)), data: null as Float32Array | null };
+    })
+    .filter((x) => x.endIdx > x.startIdx && x.clip.volume > 0);
   try {
     for (let pos = 0; pos < total; pos += blockSize) {
       const n = Math.min(blockSize, total - pos);
@@ -244,6 +263,18 @@ export async function* renderMix(job: MixJob, blockSize = 24000): AsyncGenerator
           m.input = null;
           m.endIdx = -1; // finished
         }
+      }
+      // 2.4 D: sound effects (mono, same samples as the preview), centred
+      for (const x of fx) {
+        if (x.endIdx <= pos || x.startIdx >= pos + n) continue;
+        if (!x.data) x.data = sfxClipSamples(x.clip, job.outRate, (h) => job.userSounds?.[h] ?? null) ?? new Float32Array(0);
+        const a = Math.max(pos, x.startIdx);
+        const b = Math.min(pos + n, x.endIdx, x.startIdx + x.data.length);
+        for (let c = 0; c < job.channels; c++) {
+          const dst = planes[c];
+          for (let i = a; i < b; i++) dst[i - pos] += x.data[i - x.startIdx];
+        }
+        if (pos + n >= x.endIdx) x.data = new Float32Array(0); // done: free it
       }
       for (const p of planes) for (let i = 0; i < p.length; i++) p[i] = p[i] > 1 ? 1 : p[i] < -1 ? -1 : p[i];
       yield { planes, start: pos / job.outRate };

@@ -13,6 +13,8 @@ import { docLayout, exportScene } from '../graphics/docScene';
 import { graphicsRanges, isHtmlPreset, sceneFamilies } from '../graphics/model';
 import { hostHtml } from '../graphics/host';
 import type { ExportJob } from '../media/exportTypes';
+import { duckForExport } from './audioActions';
+import { userSoundsFor } from './soundActions';
 import { assetById, getTrack, items, subtitleStyle } from '../core/tracks';
 import { overlaysInDrawOrder } from '../core/overlay';
 import { assetRuntime, forgetAsset, restoreAssets } from '../media/assets';
@@ -383,8 +385,11 @@ export async function exportVideo(): Promise<void> {
   const audioTrack = doc.tracks.find((t) => t.kind === 'audio');
   let extras: Awaited<ReturnType<typeof exportExtras>>;
   let gfx: Awaited<ReturnType<typeof prepareGraphics>>;
+  let duck: ExportJob['duck'] = null;
   try {
     extras = await exportExtras(doc);
+    // 2.4 D: the same ducking curve as the preview (the voice level is measured first when needed)
+    duck = await duckForExport();
     gfx = await prepareGraphics(doc, size.width, size.height, duration, !!extras.subtitles);
     if (gfx.subtitlesInGraphics) extras = { ...extras, subtitles: null };
   } catch (e) {
@@ -411,6 +416,7 @@ export async function exportVideo(): Promise<void> {
       graphics: gfx.ranges ? { ranges: gfx.ranges } : null,
       // 2.4 C: the canvas layouts belong to the "Đồ họa" lane: desktop only, like the graphics
       layout: gfx.layouts ? docLayout(doc, useEditor.getState().transcript) : [],
+      duck,
     },
     sink,
     (p, detail) => task.update(p, detail),
@@ -433,7 +439,7 @@ export async function exportVideo(): Promise<void> {
       if (okDur && okSize) toast('success', text, undefined, 9000);
       else toast('warning', `${text} Kết quả lệch so với dự kiến (${size.width}×${size.height}, ${formatSeconds(duration)}).`, undefined, 12000);
       const graphics = result.graphics ? { ...result.graphics, captureMs: Math.round(capture?.ms ?? 0), retries: capture?.retries ?? 0, scale: capture?.scale ?? 1 } : undefined;
-      const done: NonNullable<typeof lastExport> = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions, overlays: result.overlays, graphics, layout: result.layout, encodeMs: Math.round(encodeMs) };
+      const done: NonNullable<typeof lastExport> = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions, overlays: result.overlays, graphics, layout: result.layout, encodeMs: Math.round(encodeMs), audioEncoder: result.audioEncoder };
       postRunning = true;
       // set when the file is final (after the FFmpeg audio step, desktop)
       lastExport = { ...done, ...(await postProcessAudio(sink.path, v.hasAudio, doc, task)) };
@@ -531,7 +537,7 @@ async function postProcessAudio(
 }
 
 /** Added audio, "Video phủ" overlays, image overlays (decoded bitmaps), subtitles and fonts for the export worker. */
-async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 'images' | 'overlays' | 'mainImages' | 'subtitles' | 'fonts'>> {
+async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 'images' | 'overlays' | 'mainImages' | 'subtitles' | 'fonts' | 'sfx' | 'userSounds'>> {
   const total = timelineDuration(doc);
   const musicTrack = getTrack(doc, 'music');
   const music: ExportJob['music'] = [];
@@ -600,15 +606,19 @@ async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 
     }
     mainImages.push({ assetId: id, bitmap: await createImageBitmap(rt.image) });
   }
+  // 2.4 D: sound effects (generated in the worker; user sounds decoded here)
+  const sfx = getTrack(doc, 'sfx')?.muted ? [] : items(doc, 'sfx').filter((c) => c.start < total && c.volume > 0);
+  const userSounds = await userSoundsFor(sfx);
+  for (const c of sfx) if (!('gen' in c.sound) && !userSounds[c.sound.user]) missing.push(c.sound.name);
   if (missing.length) toast('warning', `Bỏ qua file thiếu khi xuất: ${Array.from(new Set(missing)).join(', ')}. Gắn lại ở thư viện để dùng.`);
   const subTrack = getTrack(doc, 'subtitle');
   const cues = items(doc, 'subtitle').filter((c) => c.start < total);
   const subtitles = doc.exportSettings.burnSubtitles && !subTrack?.hidden && cues.length ? { cues, style: subtitleStyle(doc) } : null;
   const titled = overlays.some((o) => o.clip.frame === 'mac' && !!o.clip.frameTitle);
-  return { music, images, overlays, mainImages, subtitles, fonts: subtitles || titled ? SUBTITLE_FONT_FILES : [] };
+  return { music, images, overlays, mainImages, subtitles, fonts: subtitles || titled ? SUBTITLE_FONT_FILES : [], sfx, userSounds };
 }
 
 /** Last verified export (read by E2E tests and the export dialog). */
 export let lastExport:
-  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number }; denoised?: boolean; graphics?: { frames: number; empty: number; reused?: number; waitMs: number; captureMs: number; retries: number; scale: number }; layout?: { frames: number }; encodeMs?: number })
+  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number }; denoised?: boolean; graphics?: { frames: number; empty: number; reused?: number; waitMs: number; captureMs: number; retries: number; scale: number }; layout?: { frames: number }; encodeMs?: number; audioEncoder?: string })
   | null = null;

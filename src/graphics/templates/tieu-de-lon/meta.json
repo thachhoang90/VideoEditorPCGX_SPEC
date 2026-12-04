@@ -4,7 +4,7 @@
   "group": "Chữ & tiêu đề",
   "description": "Tiêu đề to theo font và màu của bộ phong cách, có dòng nhỏ phía trên và dòng phụ; chữ đặc, viền rỗng hoặc phát sáng.",
   "defaultDuration": 3,
-  "sfx": "whoosh",
+  "sfx": { "in": "whoosh", "out": "swoosh-down" },
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/tieu-de-lon",
   "tags": ["tieu de", "title", "chu to", "headline"],

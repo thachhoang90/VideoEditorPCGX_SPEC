@@ -4,6 +4,7 @@
   "group": "Bố cục",
   "description": "Làm mờ và tối video chính trong khoảng thời gian của mục (chuyển mờ → nét ở hai đầu). Đặt dưới thẻ, tiêu đề để chữ nổi rõ. Các mẫu thẻ đã tự làm mờ, chỉnh ở nhóm \"Video nền khi hiện\".",
   "defaultDuration": 3,
+  "sfx": "swoosh-up",
   "layout": "blur",
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/lam-mo-nen",

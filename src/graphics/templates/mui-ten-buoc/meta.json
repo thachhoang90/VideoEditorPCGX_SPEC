@@ -4,6 +4,7 @@
   "group": "Sơ đồ & quy trình",
   "description": "Các bước của một quy trình hiện lần lượt, mũi tên vẽ dần nối bước trước với bước sau; xếp dọc hoặc ngang.",
   "defaultDuration": 4,
+  "sfx": "whoosh",
   "thumbAt": 3.2,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/mui-ten-buoc",

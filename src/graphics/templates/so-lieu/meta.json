@@ -4,6 +4,7 @@
   "group": "Số liệu",
   "description": "Thẻ một con số: biểu tượng, số lớn đếm lên, nhãn và chip xu hướng tăng / giảm.",
   "defaultDuration": 3.5,
+  "sfx": "tick",
   "thumbAt": 2.4,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/so-lieu",

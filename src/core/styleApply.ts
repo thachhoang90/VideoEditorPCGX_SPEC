@@ -251,7 +251,7 @@ export function applyStyle(doc: ProjectDoc, f: StyleFormula, o: StyleApplyOption
     const vol = Math.min(0.6, Math.max(0.05, f.music.relative ?? 0.2));
     const end = Math.min(a.duration ?? dur, dur);
     if (end > 1) {
-      d = addAudioClip(d, makeAudioClip(a, 0, { id: uid('sm'), sourceEnd: end, volume: Math.round(vol * 100) / 100, fadeIn: 1, fadeOut: Math.min(2, end / 4) }));
+      d = addAudioClip(d, makeAudioClip(a, 0, { id: uid('sm'), sourceEnd: end, volume: Math.round(vol * 100) / 100, fadeIn: 1, fadeOut: Math.min(2, end / 4), duck: true }));
       report.push(`Nhạc nền: "${a.name}" ở ${Math.round(vol * 100)}% âm lượng, mờ dần ở đầu và cuối.`);
     }
   }

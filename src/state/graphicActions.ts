@@ -11,6 +11,7 @@ import { avoidFaceShift, subtitleBand } from '../graphics/faceAvoid';
 import { faceProbe, facesInPreview } from '../media/faceProbe';
 import { graphicBoxAt } from '../ui/GraphicsLayer';
 import { usePlayback } from './playback';
+import { withAutoSounds } from './soundActions';
 
 /** Drag data of a template dragged from the library onto the timeline. */
 export const GRAPHIC_DND_TYPE = 'application/x-pcgx-graphic';
@@ -52,7 +53,8 @@ export function addGraphicAt(templateId: string, presetId: string | undefined, t
   }
   const clip = makeGraphicClip(def, Math.max(0, t), presetId, row ?? 0);
   const preset = def.meta.presets?.find((p) => p.id === presetId);
-  useEditor.getState().commit(`Thêm đồ họa "${preset?.name ?? def.meta.name}"`, (d) => syncFontRefs(addGraphicClip(d, clip)));
+  // 2.4 D: with "Tự gắn tiếng hiệu ứng" on, its sounds come in the same undo step
+  useEditor.getState().commit(`Thêm đồ họa "${preset?.name ?? def.meta.name}"`, (d) => withAutoSounds(syncFontRefs(addGraphicClip(d, clip)), [clip.id]));
   select('graphic', [clip.id]);
   window.dispatchEvent(new CustomEvent('pcgx:edit-graphic', { detail: clip.id }));
   // 2.4 C: added at the playhead (the frame shown) → move it off a face

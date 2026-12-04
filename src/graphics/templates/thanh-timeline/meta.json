@@ -4,6 +4,7 @@
   "group": "Khung & hiệu ứng",
   "description": "Khung giống trình dựng video với 3 làn đoạn màu và đầu phát chạy từ trái sang phải trong suốt thời gian của mục.",
   "defaultDuration": 5,
+  "sfx": "whoosh",
   "thumbAt": 2.5,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/thanh-timeline",

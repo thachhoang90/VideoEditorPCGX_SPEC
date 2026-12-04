@@ -4,6 +4,7 @@
   "group": "Số liệu",
   "description": "Vòng tròn vẽ dần tới giá trị phần trăm, số ở giữa đếm lên cùng lúc, nhãn bên dưới.",
   "defaultDuration": 3,
+  "sfx": "swoosh-up",
   "thumbAt": 2.2,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/vong-phan-tram",

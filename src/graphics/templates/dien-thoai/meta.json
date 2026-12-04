@@ -4,6 +4,7 @@
   "group": "Khung & hiệu ứng",
   "description": "Viền điện thoại có màn hình trong suốt: đặt một \"Video phủ\" (quay màn hình) đúng vào màn hình. Video nền tự mờ và tối.",
   "defaultDuration": 4,
+  "sfx": { "in": "whoosh", "out": "swoosh-down" },
   "thumbAt": 1,
   "thumbFrame": true,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",

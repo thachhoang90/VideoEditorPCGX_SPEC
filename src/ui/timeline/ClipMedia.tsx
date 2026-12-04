@@ -1,7 +1,9 @@
 // Thumbnail strip and waveform painted for the visible part of a clip only
 // (a 2-hour clip zoomed in would exceed canvas size limits otherwise).
 import { useEffect, useRef } from 'react';
-import type { AudioClip, Clip } from '../../core/types';
+import type { AudioClip, Clip, SfxClip } from '../../core/types';
+import { sfxClipSamples } from '../../audio/sfxRender';
+import { userPcm } from '../../state/soundActions';
 import { PEAK_RATE } from '../../media/assets';
 import { useEditor } from '../../state/store';
 import { getThumbImages, getAudioArrays, useMediaVersion } from '../mediaCache';
@@ -123,4 +125,80 @@ export function MusicWave({ clip, peaks, left, width, height, view, pps }: { cli
     }
   }, [peaks, x0, w, height, pps, clip.sourceStart, clip.speed, clip.volume]);
   return <canvas ref={ref} style={{ position: 'absolute', left: x0, top: 0, width: w, height }} />;
+}
+
+/**
+ * 2.4 D: ducking curve over a music clip: a line at the top = untouched,
+ * lower = music lowered under the voice (scale: the project's depth = 70 % of
+ * the clip height). Painted for the visible part only.
+ */
+export function DuckLine({ clip, curve, depthDb, left, width, height, view, pps }: { clip: AudioClip; curve: { rate: number; db: Float32Array }; depthDb: number; left: number; width: number; height: number; view: { left: number; width: number }; pps: number }) {
+  const { x0, w } = visibleSpan(left, width, view);
+  if (w <= 0) return null;
+  const top = 3;
+  const span = (height - 8) * 0.7;
+  const scale = span / Math.max(1, Math.abs(depthDb));
+  const pts: string[] = [];
+  let low = 0;
+  for (let x = 0; x <= w; x += 2) {
+    const t = clip.start + (x0 + x) / pps;
+    const i = Math.min(curve.db.length - 1, Math.max(0, Math.round(t * curve.rate)));
+    const db = curve.db[i] ?? 0;
+    if (db < low) low = db;
+    pts.push(`${x},${(top + -db * scale).toFixed(1)}`);
+  }
+  return (
+    <svg className="duck-line" style={{ position: 'absolute', left: x0, top: 0, width: w, height, pointerEvents: 'none' }} data-testid="duck-line" data-low={low.toFixed(1)}>
+      <polyline points={pts.join(' ')} fill="none" stroke="#f5c542" strokeWidth={1.5} />
+    </svg>
+  );
+}
+
+// 2.4 D: outline of a sound effect clip (the same samples the preview and the export play)
+const sfxPeaks = new Map<string, Float32Array>();
+const SFX_VIEW_RATE = 8000;
+const SFX_BINS_PER_S = 200;
+
+function peaksOf(clip: SfxClip): Float32Array | null {
+  const key = `${JSON.stringify(clip.sound)}|${clip.offset}|${clip.duration}`;
+  let p = sfxPeaks.get(key);
+  if (p) return p;
+  const x = sfxClipSamples({ ...clip, volume: 1 }, SFX_VIEW_RATE, userPcm);
+  if (!x) return null;
+  const per = SFX_VIEW_RATE / SFX_BINS_PER_S;
+  p = new Float32Array(Math.ceil(x.length / per));
+  for (let i = 0; i < x.length; i++) {
+    const v = Math.abs(x[i]);
+    const b = Math.floor(i / per);
+    if (v > p[b]) p[b] = v;
+  }
+  if (sfxPeaks.size > 300) sfxPeaks.delete(sfxPeaks.keys().next().value as string);
+  sfxPeaks.set(key, p);
+  return p;
+}
+
+export function SfxWave({ clip, width, height }: { clip: SfxClip; width: number; height: number }) {
+  const peaks = peaksOf(clip);
+  if (!peaks || width < 6) return null;
+  const mid = height / 2;
+  const amp = (height / 2 - 3) * Math.min(1.4, Math.max(0.35, clip.volume)) / 0.708;
+  const n = Math.max(2, Math.min(400, Math.round(width / 2)));
+  let d = `M0,${mid}`;
+  const up: string[] = [];
+  for (let k = 0; k < n; k++) {
+    const b = Math.min(peaks.length - 1, Math.floor((k / n) * peaks.length));
+    const y = Math.min(mid - 1, peaks[b] * amp);
+    up.push(`${((k / (n - 1)) * width).toFixed(1)},${(mid - y).toFixed(1)}`);
+  }
+  d += ` L${up.join(' L')}`;
+  for (let k = n - 1; k >= 0; k--) {
+    const b = Math.min(peaks.length - 1, Math.floor((k / n) * peaks.length));
+    const y = Math.min(mid - 1, peaks[b] * amp);
+    d += ` L${((k / (n - 1)) * width).toFixed(1)},${(mid + y).toFixed(1)}`;
+  }
+  return (
+    <svg className="sfx-wave" style={{ position: 'absolute', left: 0, top: 0, width, height, pointerEvents: 'none' }} aria-hidden>
+      <path d={`${d} Z`} />
+    </svg>
+  );
 }

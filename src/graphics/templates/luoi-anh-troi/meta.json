@@ -4,6 +4,7 @@
   "group": "Khung & hiệu ứng",
   "description": "Hai hàng ô màu (biểu tượng, chữ) trôi ngang ngược chiều nhau suốt thời gian của mục: giới thiệu chủ đề, danh mục, sản phẩm.",
   "defaultDuration": 5,
+  "sfx": "whoosh",
   "thumbAt": 2.5,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/luoi-anh-troi",

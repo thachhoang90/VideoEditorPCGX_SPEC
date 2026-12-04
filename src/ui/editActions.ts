@@ -3,7 +3,7 @@
 import { deleteClips, duplicateClips, locate, mainClips, splitAt } from '../core/timeline';
 import { duplicateItems, itemEnd, items, removeItems, updateItems, withTrack, type FreeKind } from '../core/tracks';
 import { uid } from '../core/timeline';
-import type { AudioClip, GraphicClip, ImageClip, OverlayClip, SubtitleCue } from '../core/types';
+import type { AudioClip, GraphicClip, ImageClip, OverlayClip, ProjectDoc, SfxClip, SubtitleCue } from '../core/types';
 import { splitGraphicClip } from '../graphics/model';
 import { splitOverlayClip } from '../core/overlay';
 import { useEditor, toast, select, selectionMap, selectMap, type SelKind } from '../state/store';
@@ -11,18 +11,21 @@ import { deleteSelection, groupSelection, selCount, ungroupSelection } from '../
 import { setMagnetic, isMagnetic } from '../core/timeline';
 import { usePlayback } from '../state/playback';
 
-const KIND_LABEL: Record<SelKind, string> = { video: 'đoạn', audio: 'đoạn âm thanh', music: 'đoạn âm thanh thêm', image: 'ảnh', subtitle: 'phụ đề', overlay: 'video phủ', graphic: 'đồ họa' };
+const KIND_LABEL: Record<SelKind, string> = { video: 'đoạn', audio: 'đoạn âm thanh', music: 'đoạn âm thanh thêm', image: 'ảnh', subtitle: 'phụ đề', overlay: 'video phủ', graphic: 'đồ họa', sfx: 'tiếng hiệu ứng' };
 
 export function splitAtPlayhead(): void {
   const st = useEditor.getState();
   const t = usePlayback.getState().time;
   const sel = st.selection;
   // Free items (music / image / subtitle) under the playhead that are selected.
-  if (sel && (sel.kind === 'music' || sel.kind === 'image' || sel.kind === 'subtitle' || sel.kind === 'overlay' || sel.kind === 'graphic')) {
-    const list = items(st.doc, sel.kind) as Array<AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip>;
+  if (sel && (sel.kind === 'music' || sel.kind === 'image' || sel.kind === 'subtitle' || sel.kind === 'overlay' || sel.kind === 'graphic' || sel.kind === 'sfx')) {
+    const list = items(st.doc, sel.kind) as Array<AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip | SfxClip>;
     const hit = list.filter((c) => sel.ids.includes(c.id) && c.start + 0.1 < t && itemEnd(c) - 0.1 > t);
     if (hit.length) {
-      st.commit(`Tách ${KIND_LABEL[sel.kind]}`, (d) => splitFree(d, sel.kind as FreeKind, hit.map((h) => h.id), t));
+      st.commit(`Tách ${KIND_LABEL[sel.kind]}`, (d) => {
+        const next = splitFree(d, sel.kind as FreeKind, hit.map((h) => h.id), t);
+        return sel.kind === 'graphic' ? exitSoundsToSecondHalf(d, next) : next;
+      });
       return;
     }
   }
@@ -35,10 +38,27 @@ export function splitAtPlayhead(): void {
   if (newId) select('video', [newId]);
 }
 
-function splitFree(d: ReturnType<typeof useEditor.getState>['doc'], kind: FreeKind, ids: string[], t: number) {
+/**
+ * 2.4 D: a split graphic exits with its second half (the first keeps the id
+ * and no longer exits), so the exit sounds of the graphic follow the second half.
+ */
+function exitSoundsToSecondHalf(prev: ProjectDoc, next: ProjectDoc): ProjectDoc {
+  const before = new Map(items(prev, 'graphic').map((g) => [g.id, g]));
+  const second = new Map<string, string>();
+  for (const g of items(next, 'graphic')) {
+    const old = before.get(g.id);
+    if (!old || Math.abs(g.start + g.duration - (old.start + old.duration)) < 1e-9) continue;
+    const tail = items(next, 'graphic').find((x) => !before.has(x.id) && x.templateId === g.templateId && Math.abs(x.start - (g.start + g.duration)) < 1e-6);
+    if (tail) second.set(g.id, tail.id);
+  }
+  if (!second.size) return next;
+  return updateItems(next, 'sfx', items(next, 'sfx').filter((s) => s.at === 'out' && s.graphicId && second.has(s.graphicId)).map((s) => s.id), (s: SfxClip) => ({ ...s, graphicId: second.get(s.graphicId!) }));
+}
+
+function splitFree(d: ProjectDoc, kind: FreeKind, ids: string[], t: number) {
   return withTrack(d, kind, (tr) => {
-    const out: Array<AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip> = [];
-    for (const c of tr.clips as Array<AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip>) {
+    const out: Array<AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip | SfxClip> = [];
+    for (const c of tr.clips as Array<AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip | SfxClip>) {
       if (!ids.includes(c.id)) {
         out.push(c);
         continue;
@@ -51,6 +71,11 @@ function splitFree(d: ReturnType<typeof useEditor.getState>['doc'], kind: FreeKi
         out.push(...splitOverlayClip(c as OverlayClip, t));
       } else if (kind === 'graphic') {
         out.push(...splitGraphicClip(c as GraphicClip, t));
+      } else if (kind === 'sfx') {
+        // the second half no longer follows the graphic
+        const x = c as SfxClip;
+        const { graphicId: _g, at: _a, ...rest } = x;
+        out.push({ ...x, duration: t - x.start }, { ...rest, id: uid('x'), start: t, offset: x.offset + (t - x.start), duration: x.start + x.duration - t });
       } else if (kind === 'image') {
         const im = c as ImageClip;
         out.push({ ...im, duration: t - im.start }, { ...im, id: uid('i'), start: t, duration: im.start + im.duration - t });

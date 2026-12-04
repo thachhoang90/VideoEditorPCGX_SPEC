@@ -13,6 +13,8 @@ import { defaultTransitionDur, TRANSITION_LABEL } from '../core/fx';
 import { deleteSelected } from './editActions';
 import { PropSection, SliderField, SpeedControl, TimeField } from './fields';
 import { OverlayEditor } from './OverlayEditor';
+import { DuckControls } from './DuckControls';
+import { SfxEditor } from './SfxEditor';
 import { GraphicEditor } from './GraphicEditor';
 import { SubtitlePresetTools, CueWordChips } from './SubtitlePresets';
 import { autoSubtitles, exportSrtFile, importSrtFile } from '../state/subtitleActions';
@@ -29,7 +31,7 @@ const NO_INTERVALS: Array<{ start: number; end: number }> = [];
 type PTab = 'video' | 'audio' | 'overlay' | 'image' | 'graphic' | 'subtitle';
 
 function tabFor(kind: SelKind): PTab {
-  return kind === 'video' ? 'video' : kind === 'audio' || kind === 'music' ? 'audio' : kind === 'image' ? 'image' : kind === 'overlay' ? 'overlay' : kind === 'graphic' ? 'graphic' : 'subtitle';
+  return kind === 'video' ? 'video' : kind === 'audio' || kind === 'music' || kind === 'sfx' ? 'audio' : kind === 'image' ? 'image' : kind === 'overlay' ? 'overlay' : kind === 'graphic' ? 'graphic' : 'subtitle';
 }
 
 const PTABS: Array<{ id: PTab; label: string; icon: React.ReactNode }> = [
@@ -64,8 +66,9 @@ export function RightPanel() {
     body = clipIds.length ? <VideoEditor ids={clipIds} implicit={implicit} /> : <div className="hint">Chọn một hoặc nhiều đoạn trên làn Video (Ctrl/Shift+click hoặc kéo vùng trống) để chỉnh.</div>;
   } else if (tab === 'audio') {
     if (selection?.kind === 'music') body = <MusicEditor sel={selection} />;
+    else if (selection?.kind === 'sfx') body = <SfxEditor sel={selection} />;
     else if (clipIds.length) body = <AudioSegEditor ids={clipIds} />;
-    else body = <div className="hint">Chọn một đoạn âm thanh gốc (làn Âm thanh gốc) hoặc âm thanh tải lên (làn Âm thanh thêm) để chỉnh âm lượng.</div>;
+    else body = <div className="hint">Chọn một đoạn âm thanh gốc (làn Âm thanh gốc), âm thanh tải lên (làn Âm thanh thêm) hoặc tiếng hiệu ứng để chỉnh.</div>;
   } else if (tab === 'overlay') {
     body =
       selection?.kind === 'overlay' ? (
@@ -569,6 +572,7 @@ function MusicEditor({ sel }: { sel: Selection }) {
           <input type="number" min={0} max={30} step={0.5} defaultValue={c0.fadeOut} key={`fo${c0.id}${c0.fadeOut}`} onBlur={(e) => upd({ fadeOut: Math.max(0, Number(e.target.value) || 0) }, false, 'Đổi fade out')} />
         </div>
       </div>
+      <DuckControls ids={sel.ids} />
       <button className="btn" onClick={deleteSelected}>
         <Trash size={14} /> Xóa
       </button>

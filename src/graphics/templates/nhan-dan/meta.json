@@ -4,6 +4,7 @@
   "group": "Chữ & tiêu đề",
   "description": "Một dòng chữ trên dải màu như bút dạ quang, dải quét từ trái sang rồi chữ hiện.",
   "defaultDuration": 3,
+  "sfx": "pop",
   "thumbAt": 1.2,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/nhan-dan",

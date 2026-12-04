@@ -4,6 +4,7 @@
   "group": "Khung & hiệu ứng",
   "description": "Nét vẽ tay vẽ dần để chỉ vào một chỗ trong video: khoanh tròn, gạch chân, mũi tên cong, dấu tích, dấu chéo; ghi chú chữ viết tay.",
   "defaultDuration": 2.5,
+  "sfx": "swoosh-up",
   "thumbAt": 1.6,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/khoanh-tron",

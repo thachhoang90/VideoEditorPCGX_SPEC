@@ -4,7 +4,17 @@
 
 Phiên đang làm ghi vào đây ở mỗi điểm lưu (commit + push): mục đã xong (kèm commit), mục đang dở và dở chỗ nào, bước kế tiếp, giả định đã chọn, kết quả test gần nhất. Phiên mới đọc mục này trước tiên.
 
-- **Giai đoạn D (Âm thanh): chưa bắt đầu.** Prompt: `docs/prompts/2.4-giai-doan-D.md`. Phiên bị ngắt thì dùng "Prompt nối tiếp" ở cuối file đó.
+**Giai đoạn D (Âm thanh) — đang làm** trên nhánh `claude/dazzling-brown-3ywxr6`. Prompt: `docs/prompts/2.4-giai-doan-D.md` (phiên bị ngắt thì dùng "Prompt nối tiếp" ở cuối file đó).
+
+- **Điểm lưu 1+2 (commit ngay sau mục này): hạ nhạc + tiếng hiệu ứng + tiếng của người dùng.** Hai điểm lưu gộp một commit vì phần tiếng hiệu ứng sửa chung file với phần hạ nhạc (types, audioMix, actions, Timeline). Phần hạ nhạc đã qua đủ E2E 48/48 và 4 smoke Electron trước khi làm tiếp.
+  - Hạ nhạc khi có giọng: `core/duck.ts` (thuần), `state/audioActions.ts`, xem trước bằng GainNode (`media/player.ts`), xuất trong `media/audioMix.ts`, đường cong vẽ trên đoạn nhạc, bảng "Hạ nhạc khi có giọng" (`ui/DuckControls.tsx`).
+  - Tiếng hiệu ứng tạo bằng thuật toán: `audio/sfxSynth.ts` (10 loại, tất định theo seed), `audio/sfxRender.ts` (`sfxClipSamples`: một hàm cho nghe thử, xem trước, xuất), `audio/sfxSets.ts` (4 bộ tiếng, đặt tiếng theo hiệu ứng vào/ra, "Gắn tiếng cho mọi đồ họa"), `media/sfxPlayer.ts` (AudioBuffer trên đồng hồ AudioContext), làn "Tiếng hiệu ứng" (`x1`, nhiều hàng), `ui/SfxLibrary.tsx` (tab Âm thanh), `ui/SfxEditor.tsx` (cột Thuộc tính). Cả 34 mẫu có `meta.json` "sfx".
+  - Tiếng của người dùng: `state/soundActions.ts`, IndexedDB store `sounds` (DB version 4), khóa SHA-256, dự án chỉ ghi hash + tên, báo thiếu khi mở.
+  - Schema dự án **v8** (đọc được v1–v7).
+- **Kế tiếp:** (3) hòa âm cân công suất 16 ms ở điểm cắt âm thanh gốc (`AudioSettings.xfadeMs`), (4) kiểm tra loudnorm −14 LUFS + giới hạn −1 dBTP khi có tiếng hiệu ứng và hạ nhạc, smoke Electron âm thanh mới, đo tốc độ xuất; (5) tài liệu cuối giai đoạn, `docs/prompts/2.4-giai-doan-E.md`.
+- **Giả định đã chọn:** nhạc thêm mới bật hạ nhạc sẵn; mặc định −12 dB, ngưỡng −40 dBFS, xuống 0,15 s, lên 0,5 s, giữ 0,35 s; hạ nhạc nhìn trước (nhạc xuống trước khi giọng bắt đầu); "Tự gắn tiếng hiệu ứng" mặc định tắt; Đen – Vàng = bộ "Pop + whoosh", Đỏ tin tức = "Tin tức mạnh", Trắng – Xanh y tế = "Nhẹ nhàng"; tiếng nhập tối đa 30 giây, 20 MB.
+- **Phát hiện khi đo:** bộ mã hóa AAC dạng wasm (máy không có AAC gốc, như máy test Linux) làm nhòe đầu các cú gõ phím, tiếng "Gõ phím" trong file xuất thấp hơn ~2 dB so với xem trước. Bộ trộn đúng từng mẫu (unit `sfxMix.test.ts`); whoosh / ding / pop lệch ≤ 0,1 dB.
+- **Test gần nhất (điểm lưu 1+2):** typecheck sạch; unit 286/286 (29 file); E2E 50/50 (5,1 phút; 1 test cũ của làn Ảnh phải cuộn làn vào khung vì làn "Tiếng hiệu ứng" mới đẩy làn Ảnh xuống mép dưới cửa sổ 900 px); smoke Electron dưới xvfb: `electron-smoke` đạt, `smoke-24` 19/19, `smoke-gfx` 12/12, `smoke-gfxc` 38/38.
 
 ## 1. Mục tiêu và mốc hiện tại
 

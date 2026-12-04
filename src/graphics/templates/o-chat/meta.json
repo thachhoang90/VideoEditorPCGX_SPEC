@@ -5,7 +5,7 @@
   "description": "Tin nhắn trong bong bóng chat: ba chấm đang gõ, chữ gõ dần, phần [del] bị gạch ngang; có thể thêm tin trả lời.",
   "defaultDuration": 4.5,
   "thumbAt": 2.9,
-  "sfx": "tick",
+  "sfx": "type",
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/o-chat",
   "tags": ["chat", "tin nhan", "message", "dang go", "typing", "gach ngang"],

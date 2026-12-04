@@ -1,20 +1,21 @@
 // Operations on the free-position tracks: added audio ("music"), image
 // overlays and subtitles. All immutable.
-import type { AudioClip, GraphicClip, ImageClip, MediaAsset, OverlayClip, ProjectDoc, SubtitleCue, SubtitleStyle, Track, TrackKind, TrackOf } from './types';
+import type { AudioClip, GraphicClip, ImageClip, MediaAsset, OverlayClip, ProjectDoc, SfxClip, SubtitleCue, SubtitleStyle, Track, TrackKind, TrackOf } from './types';
 import { resolveOverlayRows, MAX_OVERLAY_ROWS } from './overlay';
 import { clamp, clampSpeed, uid } from './timeline';
 
-export type FreeKind = 'music' | 'image' | 'subtitle' | 'overlay' | 'graphic';
-export type FreeItem = AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip;
+export type FreeKind = 'music' | 'image' | 'subtitle' | 'overlay' | 'graphic' | 'sfx';
+export type FreeItem = AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip | SfxClip;
 export interface FreeItemMap {
   music: AudioClip;
   image: ImageClip;
   subtitle: SubtitleCue;
   overlay: OverlayClip;
   graphic: GraphicClip;
+  sfx: SfxClip;
 }
 /** Lanes made of layers (rows) of items with start + duration. */
-export type RowKind = 'image' | 'graphic';
+export type RowKind = 'image' | 'graphic' | 'sfx';
 
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
   size: 0.05,
@@ -31,6 +32,8 @@ export function defaultTracks(): Track[] {
     { id: 'v1', kind: 'video', name: 'Video chính', magnetic: false, clips: [] },
     { id: 'a1', kind: 'audio', name: 'Âm thanh gốc', linkedTrackId: 'v1', clips: [] },
     { id: 'm1', kind: 'music', name: 'Âm thanh thêm', clips: [] },
+    // 2.4 D: sound effects (generated or the user's own), several rows
+    { id: 'x1', kind: 'sfx', name: 'Tiếng hiệu ứng', clips: [] },
     // 2.4: second videos / pictures in a card over the main video
     { id: 'o1', kind: 'overlay', name: 'Video phủ', clips: [] },
     { id: 'i1', kind: 'image', name: 'Ảnh', clips: [] },
@@ -44,7 +47,7 @@ export function defaultTracks(): Track[] {
 export function ensureTracks(tracks: Track[]): Track[] {
   const out = tracks.slice();
   for (const t of defaultTracks()) if (!out.some((x) => x.kind === t.kind)) out.push(t);
-  const order: TrackKind[] = ['video', 'audio', 'music', 'overlay', 'image', 'graphic', 'subtitle'];
+  const order: TrackKind[] = ['video', 'audio', 'music', 'sfx', 'overlay', 'image', 'graphic', 'subtitle'];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
@@ -132,7 +135,7 @@ export function duplicateItems(doc: ProjectDoc, kind: FreeKind, ids: string[]): 
   });
   const newIds = copies.map((c) => c.id);
   let next = withTrack(doc, kind, (t) => ({ ...t, clips: sortByStart([...(t.clips as FreeItem[]), ...copies]) }) as typeof t);
-  if (kind === 'image' || kind === 'graphic') next = resolveRows(next, kind, newIds);
+  if (kind === 'image' || kind === 'graphic' || kind === 'sfx') next = resolveRows(next, kind, newIds);
   if (kind === 'overlay') next = withOverlayRows(next, newIds);
   return { doc: next, newIds };
 }
@@ -205,12 +208,14 @@ export function addImageClip(doc: ProjectDoc, clip: ImageClip): ProjectDoc {
 export const MAX_IMAGE_ROWS = 8;
 /** 2.4 B: rows of the "Đồ họa" lane. */
 export const MAX_GRAPHIC_ROWS = 8;
+/** 2.4 D: rows of the "Tiếng hiệu ứng" lane. */
+export const MAX_SFX_ROWS = 6;
 const ROW_EPS = 1e-3;
 
 type RowItem = { id: string; start: number; duration: number; row: number };
 
 function maxRows(kind: RowKind): number {
-  return kind === 'graphic' ? MAX_GRAPHIC_ROWS : MAX_IMAGE_ROWS;
+  return kind === 'graphic' ? MAX_GRAPHIC_ROWS : kind === 'sfx' ? MAX_SFX_ROWS : MAX_IMAGE_ROWS;
 }
 
 function clampRowOf(r: number, max: number): number {

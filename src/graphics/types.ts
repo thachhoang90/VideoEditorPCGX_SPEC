@@ -1,6 +1,6 @@
 // 2.4 B — types shared by the app and the HTML graphics runtime: the template
 // format (schema.json / meta.json) and the scene sent to the runtime.
-import type { GraphicParamValue, SubtitlePreset } from '../core/types';
+import type { GraphicParamValue, SfxKind, SubtitlePreset } from '../core/types';
 
 export type ParamType = 'text' | 'richtext' | 'number' | 'color' | 'select' | 'bool' | 'font' | 'list';
 
@@ -94,8 +94,8 @@ export interface TemplateMeta {
   description: string;
   /** Seconds. */
   defaultDuration: number;
-  /** Suggested sound effect (stage C). */
-  sfx?: string;
+  /** 2.4 D: suggested sound effects (a generated kind, see src/core/sfx.ts): for the entrance, or { in, out }. */
+  sfx?: SfxKind | { in?: SfxKind; out?: SfxKind };
   license: string;
   source: string;
   presets?: TemplatePreset[];

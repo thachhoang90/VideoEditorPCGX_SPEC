@@ -1,8 +1,8 @@
 // Timeline: ruler + lanes (video, crop keyframes, original audio, added audio,
-// 2.4: "Video phủ" overlays, images, 2.4 B: "Đồ họa" graphics, subtitles). Multi-selection: click, Ctrl/Cmd+click (toggle),
+// 2.4: "Video phủ" overlays, images, 2.4 B: "Đồ họa" graphics, 2.4 D: "Tiếng hiệu ứng", subtitles). Multi-selection: click, Ctrl/Cmd+click (toggle),
 // Shift+click (range), drag on empty space (marquee), Ctrl+A.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Copy, Magnet, Scissors, Trash, ZoomIn, ZoomOut, Maximize2, Volume2, VolumeX, Film, Crop, Music, Image as ImageIcon, Captions, Plus, EyeOff, Crosshair, Group, Ungroup, Layers, Sparkles } from 'lucide-react';
+import { Copy, Magnet, Scissors, Trash, ZoomIn, ZoomOut, Maximize2, Volume2, VolumeX, Film, Crop, Music, Image as ImageIcon, Captions, Plus, EyeOff, Crosshair, Group, Ungroup, Layers, Sparkles, AudioLines, Link2 } from 'lucide-react';
 import { clickSelect, select, selectionMap, selectItem, useEditor, type SelKind } from '../../state/store';
 import { usePlayback } from '../../state/playback';
 import { engine } from '../../media/player';
@@ -10,15 +10,19 @@ import { useAssets } from '../../media/assets';
 import { clipDuration, clipEdges, clipEnd, isImageClip, isMagnetic, mainClips, snapTime, timelineDuration, trimClip, updateClips } from '../../core/timeline';
 import { TRANSITION_LABEL } from '../../core/fx';
 import { moveSelectionInTime, reorderSelection, type SelMap } from '../../core/groups';
-import { addCue, itemEnd, items, MAX_GRAPHIC_ROWS, MAX_IMAGE_ROWS, moveItems, moveOverlays, moveRowItems, rowTrimBounds, trimAudioClip, updateItems, usedImageRows, withOverlayRows, type FreeItem, type FreeKind } from '../../core/tracks';
+import { addCue, itemEnd, items, MAX_GRAPHIC_ROWS, MAX_IMAGE_ROWS, MAX_SFX_ROWS, moveItems, moveOverlays, moveRowItems, rowTrimBounds, trimAudioClip, updateItems, usedImageRows, withOverlayRows, type FreeItem, type FreeKind } from '../../core/tracks';
 import { graphicLabel } from '../../graphics/model';
 import { addGraphicAt, GRAPHIC_DND_TYPE } from '../../state/graphicActions';
 import { MAX_OVERLAY_ROWS, overlayTrimBounds, trimOverlay, usedOverlayRows } from '../../core/overlay';
 import { removeManualKeyframe } from '../../core/cropOps';
-import type { AudioClip, Clip, GraphicClip, ImageClip, OverlayClip, ProjectDoc, SubtitleCue } from '../../core/types';
+import type { AudioClip, Clip, GraphicClip, ImageClip, OverlayClip, ProjectDoc, SfxClip, SfxSound, SubtitleCue } from '../../core/types';
+import { soundLabel, trimSfx } from '../../core/sfx';
+import { addSfxAt, SFX_DND_TYPE, useSounds } from '../../state/soundActions';
 import { hideTip, showTip } from '../tooltip';
 import { deleteSelected, duplicateSelected, groupSelected, splitAtPlayhead, toggleMagnet, ungroupSelected } from '../editActions';
-import { ClipThumbs, ClipWave, MusicWave } from './ClipMedia';
+import { ClipThumbs, ClipWave, DuckLine, MusicWave, SfxWave } from './ClipMedia';
+import { useDuck } from '../../state/audioActions';
+import { duckSettings, isDucked } from '../../core/duck';
 import { dropAssetOnTimeline, ASSET_DND_TYPE } from '../../state/assetActions';
 
 const RULER_H = 26;
@@ -31,13 +35,15 @@ const GAP = 4;
 const IMG_ROW_H = 26;
 /** Height of one row of the "Video phủ" lane. */
 const OV_ROW_H = 30;
+/** Height of one row of the "Tiếng hiệu ứng" lane. */
+const SFX_ROW_H = 22;
 /** Height of one row of the "Đồ họa" lane. */
 const GR_ROW_H = 26;
 
-type LaneKind = 'video' | 'kf' | 'audio' | 'music' | 'overlay' | 'image' | 'graphic' | 'subtitle';
+type LaneKind = 'video' | 'kf' | 'audio' | 'music' | 'sfx' | 'overlay' | 'image' | 'graphic' | 'subtitle';
 /** Lanes made of rows (layers): the highest row is drawn on top and shown at the top of the lane. */
-type RowLane = 'image' | 'overlay' | 'graphic';
-const isRowLane = (k: LaneKind | FreeKind | null): k is RowLane => k === 'image' || k === 'overlay' || k === 'graphic';
+type RowLane = 'image' | 'overlay' | 'graphic' | 'sfx';
+const isRowLane = (k: LaneKind | FreeKind | null): k is RowLane => k === 'image' || k === 'overlay' || k === 'graphic' || k === 'sfx';
 interface LaneDef {
   kind: LaneKind;
   h: number;
@@ -53,14 +59,17 @@ interface Layout {
   overlayRows: number;
   /** Same for the "Đồ họa" lane. */
   graphicRows: number;
+  /** Same for the "Tiếng hiệu ứng" lane. */
+  sfxRows: number;
 }
 
-function buildLayout(imageRows: number, overlayRows: number, graphicRows: number): Layout {
+function buildLayout(imageRows: number, overlayRows: number, graphicRows: number, sfxRows: number): Layout {
   const lanes: LaneDef[] = [
     { kind: 'video', h: 56, label: 'Video' },
     { kind: 'kf', h: 16, label: 'Khung' },
     { kind: 'audio', h: 36, label: 'Âm thanh gốc' },
     { kind: 'music', h: 36, label: 'Âm thanh thêm' },
+    { kind: 'sfx', h: sfxRows > 1 ? sfxRows * SFX_ROW_H : 26, label: 'Tiếng hiệu ứng' },
     { kind: 'overlay', h: overlayRows > 1 ? overlayRows * OV_ROW_H : 34, label: 'Video phủ' },
     { kind: 'image', h: imageRows > 1 ? imageRows * IMG_ROW_H : 30, label: 'Ảnh' },
     { kind: 'graphic', h: graphicRows > 1 ? graphicRows * GR_ROW_H : 30, label: 'Đồ họa' },
@@ -72,7 +81,7 @@ function buildLayout(imageRows: number, overlayRows: number, graphicRows: number
     tops[l.kind] = y;
     y += l.h + GAP;
   }
-  return { lanes, tops, totalH: y + 6, imageRows, overlayRows, graphicRows };
+  return { lanes, tops, totalH: y + 6, imageRows, overlayRows, graphicRows, sfxRows };
 }
 
 function laneH(layout: Layout, kind: LaneKind): number {
@@ -85,7 +94,7 @@ function laneAt(layout: Layout, y: number): LaneKind | null {
 }
 
 function rowsOf(layout: Layout, kind: RowLane): number {
-  return kind === 'image' ? layout.imageRows : kind === 'graphic' ? layout.graphicRows : layout.overlayRows;
+  return kind === 'image' ? layout.imageRows : kind === 'graphic' ? layout.graphicRows : kind === 'sfx' ? layout.sfxRows : layout.overlayRows;
 }
 
 /** Row under a y position inside a row lane (top of the lane = highest row). */
@@ -117,11 +126,13 @@ export function Timeline() {
   const overlayRows = rowOverlays.length ? Math.min(MAX_OVERLAY_ROWS, usedOverlayRows(rowOverlays) + 1) : 1;
   const rowGraphics = items(rowDoc, 'graphic');
   const graphicRows = rowGraphics.length ? Math.min(MAX_GRAPHIC_ROWS, usedImageRows(rowGraphics) + 1) : 1;
-  const layout = buildLayout(imageRows, overlayRows, graphicRows);
+  const rowSfx = items(rowDoc, 'sfx');
+  const sfxRows = rowSfx.length ? Math.min(MAX_SFX_ROWS, usedImageRows(rowSfx) + 1) : 1;
+  const layout = buildLayout(imageRows, overlayRows, graphicRows, sfxRows);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const duration = timelineDuration(doc);
-  const freeEnd = Math.max(0, ...(['music', 'overlay', 'image', 'graphic', 'subtitle'] as FreeKind[]).flatMap((k) => (items(doc, k) as FreeItem[]).map(itemEnd)));
+  const freeEnd = Math.max(0, ...(['music', 'sfx', 'overlay', 'image', 'graphic', 'subtitle'] as FreeKind[]).flatMap((k) => (items(doc, k) as FreeItem[]).map(itemEnd)));
   const contentW = Math.max(view.width, Math.max(duration, freeEnd) * pps + 240);
 
   useLayoutEffect(() => {
@@ -217,7 +228,7 @@ export function Timeline() {
   const snapCandidates = (exclude: Set<string>): number[] => {
     const d = useEditor.getState().doc;
     const out = [usePlayback.getState().time, ...clipEdges(d)];
-    for (const k of ['music', 'overlay', 'image', 'graphic', 'subtitle'] as FreeKind[]) {
+    for (const k of ['music', 'sfx', 'overlay', 'image', 'graphic', 'subtitle'] as FreeKind[]) {
       for (const it of items(d, k) as FreeItem[]) if (!exclude.has(it.id)) out.push(it.start, itemEnd(it));
     }
     return out;
@@ -298,10 +309,16 @@ export function Timeline() {
   // ---- drag & drop from the media library ----
   const onDragOver = (e: React.DragEvent) => {
     const tpl = e.dataTransfer.types.includes(GRAPHIC_DND_TYPE);
-    if (!e.dataTransfer.types.includes(ASSET_DND_TYPE) && !tpl) return;
+    const fx = e.dataTransfer.types.includes(SFX_DND_TYPE);
+    if (!e.dataTransfer.types.includes(ASSET_DND_TYPE) && !tpl && !fx) return;
     e.preventDefault();
     const p = contentXY(e.clientX, e.clientY);
     const lane = laneAt(layoutRef.current, p.y);
+    // 2.4 D: sound effects always go to the "Tiếng hiệu ứng" lane
+    if (fx) {
+      setDropHint({ lane: 'sfx', t: p.x / useEditor.getState().pxPerSec, row: lane === 'sfx' ? rowAt(layoutRef.current, 'sfx', p.y) : 0 });
+      return;
+    }
     // graphics templates always go to the "Đồ họa" lane
     if (tpl && lane !== 'graphic') {
       setDropHint({ lane: 'graphic', t: p.x / useEditor.getState().pxPerSec, row: 0 });
@@ -310,6 +327,15 @@ export function Timeline() {
     setDropHint(lane ? { lane, t: p.x / useEditor.getState().pxPerSec, row: isRowLane(lane) ? rowAt(layoutRef.current, lane, p.y) : 0 } : null);
   };
   const onDrop = (e: React.DragEvent) => {
+    const fxRaw = e.dataTransfer.getData(SFX_DND_TYPE);
+    if (fxRaw) {
+      e.preventDefault();
+      setDropHint(null);
+      const p = contentXY(e.clientX, e.clientY);
+      const lane = laneAt(layoutRef.current, p.y);
+      addSfxAt(JSON.parse(fxRaw) as SfxSound, p.x / useEditor.getState().pxPerSec, lane === 'sfx' ? rowAt(layoutRef.current, 'sfx', p.y) : 0);
+      return;
+    }
     const tplRaw = e.dataTransfer.getData(GRAPHIC_DND_TYPE);
     if (tplRaw) {
       e.preventDefault();
@@ -335,7 +361,8 @@ export function Timeline() {
   const overlayTrack = doc.tracks.find((t) => t.kind === 'overlay');
   const subTrack = doc.tracks.find((t) => t.kind === 'subtitle');
   const graphicTrack = doc.tracks.find((t) => t.kind === 'graphic');
-  const toggleTrack = (kind: 'audio' | 'music' | 'overlay' | 'image' | 'graphic' | 'subtitle', prop: 'muted' | 'hidden', label: string) =>
+  const sfxTrack = doc.tracks.find((t) => t.kind === 'sfx');
+  const toggleTrack = (kind: 'audio' | 'music' | 'sfx' | 'overlay' | 'image' | 'graphic' | 'subtitle', prop: 'muted' | 'hidden', label: string) =>
     useEditor.getState().commit(label, (d) => ({ ...d, tracks: d.tracks.map((t) => (t.kind === kind ? { ...t, [prop]: !(t as unknown as Record<string, unknown>)[prop] } : t)) }));
   const selMapNow = selectionMap(selection);
   const selLanes = Object.keys(selMapNow).length;
@@ -375,7 +402,7 @@ export function Timeline() {
         {selCount > 0 && (
           <span className="sel-badge" data-testid="sel-count">
             Đã chọn {selCount}{' '}
-            {selLanes > 1 ? 'mục (nhiều làn)' : selection!.kind === 'video' ? 'đoạn' : selection!.kind === 'subtitle' ? 'phụ đề' : selection!.kind === 'image' ? 'ảnh' : selection!.kind === 'overlay' ? 'video phủ' : selection!.kind === 'graphic' ? 'đồ họa' : 'đoạn âm thanh'}
+            {selLanes > 1 ? 'mục (nhiều làn)' : selection!.kind === 'video' ? 'đoạn' : selection!.kind === 'subtitle' ? 'phụ đề' : selection!.kind === 'image' ? 'ảnh' : selection!.kind === 'overlay' ? 'video phủ' : selection!.kind === 'graphic' ? 'đồ họa' : selection!.kind === 'sfx' ? 'tiếng hiệu ứng' : 'đoạn âm thanh'}
           </span>
         )}
         <div className="grow" />
@@ -424,7 +451,9 @@ export function Timeline() {
                     ? 'Video phủ (quay màn hình, B-roll, ảnh có khung) nằm trên hình chính, dưới ảnh và phụ đề. Hàng trên đè hàng dưới; kéo lên/xuống để đổi lớp.'
                     : l.kind === 'graphic'
                       ? 'Đồ họa (chữ động…) nằm trên cùng, đè lên mọi làn khác. Hàng trên đè hàng dưới; kéo lên/xuống để đổi lớp. Xuất video có đồ họa cần bản Windows.'
-                      : undefined
+                      : l.kind === 'sfx'
+                        ? 'Tiếng hiệu ứng (whoosh, pop, ding…) tạo bằng thuật toán hoặc tiếng của bạn. Tiếng có biểu tượng mắt xích đi theo đồ họa của nó. Thêm ở tab Âm thanh bên trái.'
+                        : undefined
               }
             >
               {l.kind === 'video' && <Film size={13} />}
@@ -437,6 +466,11 @@ export function Timeline() {
               {l.kind === 'music' && (
                 <button className="btn ghost icon tiny" onClick={() => toggleTrack('music', 'muted', musicTrack?.muted ? 'Bật âm thanh thêm' : 'Tắt âm thanh thêm')} title="Bật/tắt tiếng âm thanh thêm">
                   {musicTrack?.muted ? <VolumeX size={13} /> : <Music size={13} />}
+                </button>
+              )}
+              {l.kind === 'sfx' && (
+                <button className="btn ghost icon tiny" onClick={() => toggleTrack('sfx', 'muted', sfxTrack?.muted ? 'Bật tiếng hiệu ứng' : 'Tắt tiếng hiệu ứng')} title="Bật/tắt tiếng hiệu ứng" data-testid="mute-sfx">
+                  {sfxTrack?.muted ? <VolumeX size={13} /> : <AudioLines size={13} />}
                 </button>
               )}
               {l.kind === 'overlay' && (
@@ -491,6 +525,7 @@ export function Timeline() {
             <KeyframeLane top={layout.tops.kf} h={laneH(layout, 'kf')} pps={pps} />
             <AudioLane top={layout.tops.audio} h={laneH(layout, 'audio')} pps={pps} view={view} muted={!!audioTrack?.muted} snapOn={snapOn} setSnapLine={setSnapLine} />
             <FreeLane kind="music" top={layout.tops.music} h={laneH(layout, 'music')} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} snapCandidates={snapCandidates} dim={!!musicTrack?.muted} />
+            <FreeLane kind="sfx" top={layout.tops.sfx} h={laneH(layout, 'sfx')} rows={layout.sfxRows} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} snapCandidates={snapCandidates} dim={!!sfxTrack?.muted} />
             <FreeLane kind="overlay" top={layout.tops.overlay} h={laneH(layout, 'overlay')} rows={layout.overlayRows} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} snapCandidates={snapCandidates} dim={!!overlayTrack?.hidden} />
             <FreeLane kind="image" top={layout.tops.image} h={laneH(layout, 'image')} rows={layout.imageRows} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} snapCandidates={snapCandidates} dim={!!imageTrack?.hidden} />
             <FreeLane kind="graphic" top={layout.tops.graphic} h={laneH(layout, 'graphic')} rows={layout.graphicRows} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} snapCandidates={snapCandidates} dim={!!graphicTrack?.hidden} />
@@ -498,9 +533,11 @@ export function Timeline() {
             <Playhead pps={pps} />
             {snapLine !== null && <div className="snap-line" style={{ left: snapLine * pps }} />}
             {marquee && <div className="marquee" style={{ left: marquee.x0, top: marquee.y0, width: marquee.x1 - marquee.x0, height: marquee.y1 - marquee.y0 }} />}
-            {dropHint && (dropHint.lane === 'audio' || dropHint.lane === 'music' || dropHint.lane === 'image' || dropHint.lane === 'video' || dropHint.lane === 'overlay' || dropHint.lane === 'graphic') && (
+            {dropHint && (dropHint.lane === 'audio' || dropHint.lane === 'music' || dropHint.lane === 'image' || dropHint.lane === 'video' || dropHint.lane === 'overlay' || dropHint.lane === 'graphic' || dropHint.lane === 'sfx') && (
               <div className="drop-hint" style={dropHintBox(layout, dropHint, pps)}>
-                {dropHint.lane === 'audio'
+                {dropHint.lane === 'sfx'
+                  ? 'Thả để thêm tiếng hiệu ứng'
+                  : dropHint.lane === 'audio'
                   ? 'Thả để thay âm thanh gốc'
                   : dropHint.lane === 'music'
                     ? 'Thả để thêm âm thanh'
@@ -1041,10 +1078,15 @@ function FreeLane({
   const order = list.map((c) => c.id);
   const selected = new Set(selectionMap(selection)[kind] ?? []);
   const rowH0 = h / rows;
+  // 2.4 D: ducking curve drawn over the ducked music clips
+  const duck = useDuck();
+  const depthDb = duckSettings(doc).depthDb;
+  // 2.4 D: user sounds decoded later redraw their outline
+  useSounds((s) => (kind === 'sfx' ? s.ver : 0));
   const rowed = isRowLane(kind);
   /** Vertical box of an item: rows are stacked, the highest row on top. */
   const itemBox = (it: FreeItem): React.CSSProperties | undefined =>
-    rowed && rows > 1 ? { top: (rows - 1 - Math.min(rows - 1, (it as ImageClip | OverlayClip | GraphicClip).row ?? 0)) * rowH0 + 1, height: rowH0 - 2 } : undefined;
+    rowed && rows > 1 ? { top: (rows - 1 - Math.min(rows - 1, (it as ImageClip | OverlayClip | GraphicClip | SfxClip).row ?? 0)) * rowH0 + 1, height: rowH0 - 2 } : undefined;
 
   const startDrag = (e: React.PointerEvent, it: FreeItem, mode: 'move' | 'l' | 'r') => {
     if (e.button !== 0) return;
@@ -1070,7 +1112,7 @@ function FreeLane({
     const exclude = new Set(group);
     const base = st.doc;
     // images / overlays: drag only into the rows shown (the empty top row included)
-    const topRow = rowed ? Math.max(...(items(base, kind as RowLane) as Array<ImageClip | OverlayClip | GraphicClip>).filter((c) => exclude.has(c.id)).map((c) => c.row ?? 0)) : 0;
+    const topRow = rowed ? Math.max(...(items(base, kind as RowLane) as Array<ImageClip | OverlayClip | GraphicClip | SfxClip>).filter((c) => exclude.has(c.id)).map((c) => c.row ?? 0)) : 0;
     let moved = false;
     const groupStart = Math.min(...list.filter((c) => exclude.has(c.id)).map((c) => c.start));
     const groupEnd = Math.max(...list.filter((c) => exclude.has(c.id)).map(itemEnd));
@@ -1107,7 +1149,7 @@ function FreeLane({
         }
       }
       setSnapLine(snapped);
-      useEditor.getState().liveUpdate(() => (multiLane ? moveSelectionInTime(base, smap, dt, kind === 'image' || kind === 'graphic' ? dRow : 0) : applyFreeDrag(base, kind, it, group, mode, dt, dRow)));
+      useEditor.getState().liveUpdate(() => (multiLane ? moveSelectionInTime(base, smap, dt, kind === 'image' || kind === 'graphic' || kind === 'sfx' ? dRow : 0) : applyFreeDrag(base, kind, it, group, mode, dt, dRow)));
     };
     const onUp = () => {
       el.removeEventListener('pointermove', onMove);
@@ -1139,16 +1181,20 @@ function FreeLane({
             onDoubleClick={() => (kind === 'subtitle' ? window.dispatchEvent(new CustomEvent('pcgx:edit-cue', { detail: it.id })) : kind === 'graphic' && window.dispatchEvent(new CustomEvent('pcgx:edit-graphic', { detail: it.id })))}
             data-testid={`${kind}-item`}
             data-id={it.id}
-            data-row={rowed ? (it as ImageClip | OverlayClip | GraphicClip).row : undefined}
-            title={kind === 'subtitle' ? (it as SubtitleCue).text : kind === 'graphic' ? `${graphicLabel(it as GraphicClip)} — bấm đúp để sửa` : asset?.name}
+            data-row={rowed ? (it as ImageClip | OverlayClip | GraphicClip | SfxClip).row : undefined}
+            title={kind === 'subtitle' ? (it as SubtitleCue).text : kind === 'graphic' ? `${graphicLabel(it as GraphicClip)} — bấm đúp để sửa` : kind === 'sfx' ? sfxTitle(it as SfxClip) : asset?.name}
           >
+            {kind === 'sfx' && visible && <SfxWave clip={it as SfxClip} width={width} height={rowed && rows > 1 ? rowH0 - 2 : h} />}
+            {kind === 'sfx' && (it as SfxClip).graphicId && <Link2 size={10} className="sfx-link" aria-label="Đi theo đồ họa" />}
             {kind === 'music' && visible && rt?.peaks && <MusicWave clip={it as AudioClip} peaks={rt.peaks} left={left} width={width} height={h} view={view} pps={pps} />}
             {kind === 'music' && <FadeMarks clip={it as AudioClip} pps={pps} h={h} />}
+            {kind === 'music' && visible && duck && isDucked(it as AudioClip) && <DuckLine clip={it as AudioClip} curve={duck} depthDb={depthDb} left={left} width={width} height={h} view={view} pps={pps} />}
+            {kind === 'music' && (it as AudioClip).voice && <span className="voice-badge" title="Giọng đọc: nhạc được hạ khi đoạn này có tiếng">Giọng</span>}
             {kind === 'image' && rt?.url && <img className="img-thumb" src={rt.url} alt="" draggable={false} />}
             {kind === 'overlay' && (rt?.thumb || (asset?.kind === 'image' && rt?.url)) && <img className="img-thumb" src={rt.thumb ?? rt.url} alt="" draggable={false} />}
             {kind === 'overlay' && (it as OverlayClip).keyframes.length > 0 && <OverlayKfMarks clip={it as OverlayClip} pps={pps} />}
             <span className="free-label">
-              {kind === 'subtitle' ? (it as SubtitleCue).text.replace(/\n/g, ' / ') : kind === 'graphic' ? graphicLabel(it as GraphicClip) : `${asset?.name ?? '?'}${missing ? ' (thiếu file)' : ''}`}
+              {kind === 'subtitle' ? (it as SubtitleCue).text.replace(/\n/g, ' / ') : kind === 'graphic' ? graphicLabel(it as GraphicClip) : kind === 'sfx' ? soundLabel((it as SfxClip).sound) : `${asset?.name ?? '?'}${missing ? ' (thiếu file)' : ''}`}
               {kind === 'music' ? speedBadge((it as AudioClip).speed) : kind === 'overlay' ? speedBadge((it as OverlayClip).speed) : ''}
             </span>
             <div className="trim l" onPointerDown={(e) => startDrag(e, it, 'l')} />
@@ -1184,7 +1230,7 @@ function FadeMarks({ clip, pps }: { clip: AudioClip; pps: number; h: number }) {
 
 /** Apply a drag (move or edge trim) to a fresh copy of the original document. */
 function applyFreeDrag(base: ProjectDoc, kind: FreeKind, it: FreeItem, group: string[], mode: 'move' | 'l' | 'r', dt: number, dRow = 0): ProjectDoc {
-  if (mode === 'move') return kind === 'image' || kind === 'graphic' ? moveRowItems(base, kind, group, dt, dRow) : kind === 'overlay' ? moveOverlays(base, group, dt, dRow) : moveItems(base, kind, group, dt);
+  if (mode === 'move') return kind === 'image' || kind === 'graphic' || kind === 'sfx' ? moveRowItems(base, kind, group, dt, dRow) : kind === 'overlay' ? moveOverlays(base, group, dt, dRow) : moveItems(base, kind, group, dt);
   if (kind === 'overlay') {
     // edges stop at the neighbours of the same row; a video cannot grow past its file
     const o = it as OverlayClip;
@@ -1199,6 +1245,12 @@ function applyFreeDrag(base: ProjectDoc, kind: FreeKind, it: FreeItem, group: st
     const asset = base.assets.find((x) => x.id === a.assetId);
     const dur = asset?.duration ?? a.sourceEnd;
     return mode === 'l' ? trimAudioClip(base, a.id, 'start', a.sourceStart + dt * a.speed, dur) : trimAudioClip(base, a.id, 'end', a.sourceEnd + dt * a.speed, dur);
+  }
+  if (kind === 'sfx') {
+    // 2.4 D: never past the sound's own ends nor the neighbours of the same row
+    const fx = it as SfxClip;
+    const next = trimSfx(fx, mode, dt, rowTrimBounds(base, 'sfx', fx.id));
+    return updateItems(base, 'sfx', [fx.id], () => next);
   }
   if (kind === 'image' || kind === 'graphic') {
     // edges stop at the neighbours of the same row (items of one row never overlap)
@@ -1219,3 +1271,8 @@ function applyFreeDrag(base: ProjectDoc, kind: FreeKind, it: FreeItem, group: st
   );
 }
 
+
+function sfxTitle(c: SfxClip): string {
+  const what = soundLabel(c.sound);
+  return c.graphicId ? `${what} — đi theo đồ họa (lúc ${c.at === 'out' ? 'ẩn đi' : 'hiện ra'})` : what;
+}

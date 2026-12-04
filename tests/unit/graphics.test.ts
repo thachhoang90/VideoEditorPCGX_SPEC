@@ -199,7 +199,7 @@ describe('schema v6', () => {
     d = { ...d, fonts: [{ family: 'Font Riêng', hash: 'a'.repeat(64), name: 'rieng.ttf' }] };
     const f = parseProject(JSON.stringify({ ...d, app: 'video-editor-pcgx', savedAt: 'x' }));
     expect(f.version).toBe(PROJECT_SCHEMA_VERSION);
-    expect(PROJECT_SCHEMA_VERSION).toBe(7); // 2.4 C: theme + style kit
+    expect(PROJECT_SCHEMA_VERSION).toBe(8); // 2.4 D: sound (sfx lane, ducking)
     expect(items(f, 'graphic').map((c) => c.id).sort()).toEqual(['ga', 'gb']);
     expect(items(f, 'graphic').find((c) => c.id === 'ga')!.params.text).toBe('[hl]quá đẳng cấp[/hl]');
     expect(items(f, 'subtitle')[0].emph).toEqual([1, 2]);
@@ -210,7 +210,7 @@ describe('schema v6', () => {
   it('v5 files open with an empty graphics lane and the classic preset; bad values are dropped', () => {
     const v5 = { version: 5, name: 'cũ', tracks: [{ id: 'v1', kind: 'video', clips: [] }, { id: 's1', kind: 'subtitle', clips: [{ id: 'c', start: 0, end: 1, text: 'a', emph: ['x', -1, 2] }], style: { preset: 'bogus', accent: 'red;x' } }, { id: 'g', kind: 'graphic', clips: [{ templateId: '../x', start: 0 }, { templateId: 'chu', start: 0, duration: 2, params: { text: 'ok', 'bad key': 1, n: Infinity } }] }] };
     const f = parseProject(JSON.stringify(v5));
-    expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'overlay', 'image', 'graphic', 'subtitle']);
+    expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'sfx', 'overlay', 'image', 'graphic', 'subtitle']);
     const g = items(f, 'graphic');
     expect(g).toHaveLength(1);
     expect(g[0].params).toEqual({ text: 'ok' });

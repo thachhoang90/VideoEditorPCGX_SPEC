@@ -4,6 +4,8 @@ import { create } from 'zustand';
 import { createHistory, pushEntry, redo as hRedo, undo as hUndo, type History } from '../core/history';
 import { newProject } from '../core/project';
 import { syncSubtitles, syncSubtitlesInGesture } from '../core/subtitleSync';
+import { followGraphics } from '../core/sfx';
+import { getTrack } from '../core/tracks';
 import { expandGroups, groupMembers, itemGroup, LANE_KINDS, type SelMap } from '../core/groups';
 import type { AnalysisCache, ProjectDoc, Transcript } from '../core/types';
 import type { SourceRef } from '../media/source';
@@ -27,7 +29,7 @@ export interface Toast {
 export type SourceStatus = 'none' | 'loading' | 'ready' | 'missing' | 'error';
 
 /** What can be selected on the timeline. "audio" = original audio of video clips (ids = video clip ids). */
-export type SelKind = 'video' | 'audio' | 'music' | 'image' | 'subtitle' | 'overlay' | 'graphic';
+export type SelKind = 'video' | 'audio' | 'music' | 'image' | 'subtitle' | 'overlay' | 'graphic' | 'sfx';
 
 export interface Selection {
   /** Lane shown in the properties panel. */
@@ -90,8 +92,9 @@ export const useEditor = create<EditorState>((set, get) => ({
 
   commit: (label, fn) => {
     const { doc, history } = get();
-    // Subtitles follow the video when clips are cut, moved or re-timed.
-    const next = syncSubtitles(doc, fn(doc));
+    // Subtitles follow the video when clips are cut, moved or re-timed;
+    // 2.4 D: sound effects follow their graphic (moved, trimmed, deleted).
+    const next = followGraphics(doc, syncSubtitles(doc, fn(doc)));
     if (next === doc) return;
     set({
       doc: next,
@@ -109,6 +112,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     if (next === cur) return;
     const base = get().gestureBase;
     next = base ? syncSubtitlesInGesture(base, cur, next) : syncSubtitles(cur, next);
+    // drags rebuild the document from the gesture start; sliders edit the current one
+    next = followGraphics(base && getTrack(next, 'sfx') === getTrack(base, 'sfx') ? base : cur, next);
     set({ doc: next });
   },
   endGesture: (label) => {

@@ -12,6 +12,7 @@ import { uid } from '../core/timeline';
 import { idbGet, idbSet } from '../storage/idb';
 import { electron } from '../platform/electron';
 import { probeSource, type SourceRef } from './source';
+import { AudioAccumulator } from '../core/audioAnalysis';
 
 export interface AssetRuntime {
   status: 'loading' | 'ready' | 'missing' | 'error';
@@ -20,6 +21,8 @@ export interface AssetRuntime {
   url?: string;
   /** Waveform peaks 0..255 at PEAK_RATE values per second (audio). */
   peaks?: Uint8Array;
+  /** 2.4 D: level (RMS dB as bytes, see core/audioAnalysis.ts) at LEVEL_RATE values per second (audio): voice-over key of the ducking. */
+  levels?: Uint8Array;
   image?: HTMLImageElement;
   /** 2.4: small poster frame of a video (object URL). */
   thumb?: string;
@@ -29,6 +32,7 @@ export interface AssetRuntime {
 }
 
 export const PEAK_RATE = 50;
+export const LEVEL_RATE = 100;
 export const EMBED_MAX_BYTES = 400 * 1024;
 
 export const AUDIO_ACCEPT = 'audio/*,.mp3,.wav,.m4a,.aac,.ogg,.oga,.opus,.flac,.weba';
@@ -72,8 +76,8 @@ function inputFor(ref: SourceRef): Input {
   return new Input({ formats: ALL_FORMATS, source });
 }
 
-/** Decode the whole audio once: duration + waveform peaks. */
-async function analyseAudio(ref: SourceRef): Promise<{ duration: number; peaks: Uint8Array }> {
+/** Decode the whole audio once: duration + waveform peaks (+ 2.4 D: level curve for the ducking). */
+async function analyseAudio(ref: SourceRef): Promise<{ duration: number; peaks: Uint8Array; levels: Uint8Array }> {
   const input = inputFor(ref);
   try {
     const track = await input.getPrimaryAudioTrack();
@@ -81,6 +85,7 @@ async function analyseAudio(ref: SourceRef): Promise<{ duration: number; peaks: 
     if (!(await track.canDecode())) throw new Error('Trình duyệt không giải mã được định dạng âm thanh này');
     const duration = await input.computeDuration();
     const peaks = new Uint8Array(Math.ceil(duration * PEAK_RATE) + 1);
+    const acc = new AudioAccumulator(LEVEL_RATE);
     const sink = new AudioSampleSink(track);
     for await (const s of sink.samples()) {
       try {
@@ -88,6 +93,7 @@ async function analyseAudio(ref: SourceRef): Promise<{ duration: number; peaks: 
         const plane = new Float32Array(n);
         s.copyTo(plane, { planeIndex: 0, format: 'f32-planar' });
         const sr = s.sampleRate;
+        acc.push(plane, sr, s.timestamp);
         for (let i = 0; i < n; i += 4) {
           const idx = Math.floor((s.timestamp + i / sr) * PEAK_RATE);
           const v = Math.min(255, Math.round(Math.abs(plane[i]) * 255));
@@ -97,7 +103,7 @@ async function analyseAudio(ref: SourceRef): Promise<{ duration: number; peaks: 
         s.close();
       }
     }
-    return { duration, peaks };
+    return { duration, peaks, levels: acc.finish(duration).energy };
   } finally {
     input.dispose();
   }
@@ -169,9 +175,9 @@ export async function importAssetFile(file: File, opts: { proxy?: { path: string
   setRuntime(asset.id, { status: 'loading', ref, url });
   try {
     if (kind === 'audio') {
-      const { duration, peaks } = await analyseAudio(ref);
+      const { duration, peaks, levels } = await analyseAudio(ref);
       asset.duration = duration;
-      setRuntime(asset.id, { status: 'ready', peaks });
+      setRuntime(asset.id, { status: 'ready', peaks, levels });
     } else if (kind === 'video') {
       if (opts.proxy) {
         if (!el) throw new Error('Bản proxy chỉ dùng được trong ứng dụng desktop.');
@@ -264,8 +270,8 @@ export async function restoreAssets(assets: MediaAsset[]): Promise<void> {
         continue;
       }
       if (a.kind === 'audio') {
-        const { peaks } = await analyseAudio(ref);
-        setRuntime(a.id, { status: 'ready', ref, url, peaks });
+        const { peaks, levels } = await analyseAudio(ref);
+        setRuntime(a.id, { status: 'ready', ref, url, peaks, levels });
       } else if (a.kind === 'video') {
         setRuntime(a.id, await videoRuntime(a, ref, url, proxy));
       } else {
@@ -286,8 +292,10 @@ export async function relinkAsset(a: MediaAsset, file: File, opts: { proxyPath?:
   if ((await hashFile(file)) !== a.hash1mb) return { ok: false, reason: 'nội dung khác' };
   let url = URL.createObjectURL(file);
   let ref: SourceRef = { kind: 'file', file };
-  if (a.kind === 'audio') setRuntime(a.id, { status: 'ready', ref, url, peaks: (await analyseAudio(ref)).peaks });
-  else if (a.kind === 'video') {
+  if (a.kind === 'audio') {
+    const r = await analyseAudio(ref);
+    setRuntime(a.id, { status: 'ready', ref, url, peaks: r.peaks, levels: r.levels });
+  } else if (a.kind === 'video') {
     const el = electron();
     if (opts.proxyPath && el) {
       URL.revokeObjectURL(url);

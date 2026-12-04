@@ -23,6 +23,7 @@ import { startAutosave } from '../storage/autosave';
 import { useSettings } from '../storage/settings';
 import { browserSupport } from '../platform/browser';
 import { installTestHooks } from '../platform/testHooks';
+import { watchDucking } from '../state/audioActions';
 import { PanelResizers, useFittedLayout } from './PanelResizers';
 
 export function App() {
@@ -37,7 +38,12 @@ export function App() {
     void useSettings.getState().loadKeys();
     installTestHooks();
     watchAppUpdate();
-    return startAutosave();
+    const stopDuck = watchDucking();
+    const stopSave = startAutosave();
+    return () => {
+      stopDuck();
+      stopSave();
+    };
   }, []);
 
   useEffect(() => {

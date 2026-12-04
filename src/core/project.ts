@@ -17,6 +17,9 @@ import type {
   OverlayKeyframe,
   ProjectDoc,
   ProjectFile,
+  SfxClip,
+  SfxSound,
+  AudioSettings,
   SubtitleCue,
   SubtitlePreset,
   SubtitleStyle,
@@ -26,7 +29,9 @@ import type {
 } from './types';
 import { PROJECT_SCHEMA_VERSION } from './types';
 import { clampSpeed, packTrack, uid } from './timeline';
-import { assignImageRows, DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks, MAX_GRAPHIC_ROWS, MAX_IMAGE_ROWS, resolveRows } from './tracks';
+import { assignImageRows, DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks, MAX_GRAPHIC_ROWS, MAX_IMAGE_ROWS, MAX_SFX_ROWS, resolveRows } from './tracks';
+import { clampLen, isSfxKind, MAX_SFX_SEED } from './sfx';
+import { normalizeDuck } from './duck';
 import { clampPose, DEFAULT_OVERLAY_STYLE, MAX_OVERLAY_ROWS, resolveOverlayRows } from './overlay';
 import { normalizeTheme } from '../graphics/theme';
 
@@ -210,6 +215,12 @@ export function parseProject(text: string): ProjectFile {
         case 'music':
           tracks.push({ id, kind: 'music', name: name || 'Âm thanh thêm', muted: !!t.muted, clips: list.map(parseAudioClip).filter((c): c is AudioClip => !!c) });
           break;
+        case 'sfx': {
+          // 2.4 D: overlapping sounds of one row are moved to free rows (below)
+          const clips = list.map(parseSfxClip).filter((c): c is SfxClip => !!c);
+          tracks.push({ id, kind: 'sfx', name: name || 'Tiếng hiệu ứng', muted: !!t.muted, clips: clips.sort((a, b) => a.start - b.start) });
+          break;
+        }
         case 'image': {
           let clips = list.map(parseImageClip).filter((c): c is ImageClip => !!c);
           // Files from ≤ 1.2.3 have no rows: stack overlapping images automatically.
@@ -255,6 +266,8 @@ export function parseProject(text: string): ProjectFile {
     const tmp = resolveRows({ ...base, tracks }, 'graphic', graphics.clips.map((c) => c.id));
     tracks = tmp.tracks;
   }
+  const sounds = tracks.find((t) => t.kind === 'sfx');
+  if (sounds?.clips.length) tracks = resolveRows({ ...base, tracks }, 'sfx', sounds.clips.map((c) => c.id)).tracks;
   const assets: MediaAsset[] = (Array.isArray(migrated.assets) ? migrated.assets : []).map(parseAsset).filter((a: MediaAsset | null): a is MediaAsset => !!a);
 
   const src = migrated.source;
@@ -312,6 +325,8 @@ export function parseProject(text: string): ProjectFile {
   if (fonts.length) file.fonts = fonts;
   if (migrated.theme && typeof migrated.theme === 'object') file.theme = normalizeTheme(migrated.theme);
   if (typeof migrated.styleKit === 'string' && /^[a-z0-9-]{1,40}$/.test(migrated.styleKit)) file.styleKit = migrated.styleKit;
+  const audio = parseAudioSettings(migrated.audio);
+  if (audio) file.audio = audio;
   return file;
 }
 
@@ -332,6 +347,9 @@ export function parseProject(text: string): ProjectFile {
  * v6 → v7 (2.4 C): the project's theme and style kit (optional; older files
  * keep the stage B look, DEFAULT_THEME), graphic params linked to the theme
  * (empty = theme value) and the shared parameter groups (nothing to convert).
+ * v7 → v8 (2.4 D): the "sfx" track ("Tiếng hiệu ứng"), audio clip duck /
+ * voice and the project's sound settings (all new; older files get an empty
+ * sfx track, no ducking, and the 16 ms crossfade at cuts).
  */
 function migrate(raw: any, version: number): any {
   if (version < 2) return { ...raw, assets: raw.assets ?? [] };
@@ -354,7 +372,60 @@ function parseAudioClip(v: any): AudioClip | null {
     fadeIn: Math.max(0, num(v.fadeIn, 'fadeIn', 0)),
     fadeOut: Math.max(0, num(v.fadeOut, 'fadeOut', 0)),
     ...(optStr(v.groupId) ? { groupId: v.groupId } : {}),
+    ...(v.duck === true ? { duck: true } : {}),
+    ...(v.voice === true ? { voice: true } : {}),
   };
+}
+
+/** 2.4 D: what a sound effect plays (generated or the user's file). */
+function parseSfxSound(v: any): SfxSound | null {
+  if (!v || typeof v !== 'object') return null;
+  if (isSfxKind(v.gen)) {
+    return {
+      gen: v.gen,
+      seed: Math.max(1, Math.min(MAX_SFX_SEED, Math.round(num(v.seed, 'seed', 1)))),
+      len: clampLen(v.gen, num(v.len, 'len', NaN)),
+      bright: Math.min(1, Math.max(0, num(v.bright, 'bright', 0.5))),
+    };
+  }
+  if (typeof v.user === 'string' && /^[0-9a-f]{64}$/.test(v.user)) {
+    return { user: v.user, name: str(v.name, 'Tiếng').slice(0, 200), duration: Math.min(600, Math.max(0.01, num(v.duration, 'duration', 1))) };
+  }
+  return null;
+}
+
+function parseSfxClip(v: any): SfxClip | null {
+  if (!v || typeof v !== 'object') return null;
+  const sound = parseSfxSound(v.sound);
+  if (!sound) return null;
+  const len = 'gen' in sound ? sound.len : sound.duration;
+  const offset = Math.min(Math.max(0, len - 0.02), Math.max(0, num(v.offset, 'offset', 0)));
+  const clip: SfxClip = {
+    id: str(v.id) || uid('x'),
+    start: Math.max(0, num(v.start, 'start', 0)),
+    duration: Math.min(len - offset, Math.max(0.02, num(v.duration, 'duration', len))),
+    offset,
+    row: Math.min(MAX_SFX_ROWS - 1, Math.max(0, Math.round(num(v.row, 'row', 0)))),
+    volume: Math.min(2, Math.max(0, num(v.volume, 'volume', 0.8))),
+    sound,
+  };
+  if (optStr(v.graphicId)) {
+    clip.graphicId = v.graphicId;
+    clip.at = v.at === 'out' ? 'out' : 'in';
+  }
+  if (optStr(v.groupId)) clip.groupId = v.groupId;
+  return clip;
+}
+
+/** 2.4 D: sound settings (ducking, crossfade at cuts, automatic sound effects). */
+function parseAudioSettings(v: any): AudioSettings | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: AudioSettings = {};
+  if (v.duck && typeof v.duck === 'object') out.duck = normalizeDuck(v.duck);
+  if (typeof v.xfadeMs === 'number' && Number.isFinite(v.xfadeMs)) out.xfadeMs = Math.min(40, Math.max(0, Math.round(v.xfadeMs)));
+  if (v.autoSfx === true) out.autoSfx = true;
+  if (typeof v.sfxSet === 'string' && /^[a-z0-9-]{1,40}$/.test(v.sfxSet)) out.sfxSet = v.sfxSet;
+  return Object.keys(out).length ? out : undefined;
 }
 
 function parseImageClip(v: any): ImageClip | null {

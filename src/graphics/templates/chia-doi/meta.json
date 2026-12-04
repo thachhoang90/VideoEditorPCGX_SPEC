@@ -4,6 +4,7 @@
   "group": "Bố cục",
   "description": "Video chính thu vào một thẻ bo góc ở nửa dưới (hoặc trên), nền gradient theo bộ phong cách; nửa kia để đặt \"Video phủ\" (nút \"Nửa trên\") hoặc đồ họa.",
   "defaultDuration": 5,
+  "sfx": { "in": "whoosh", "out": "swoosh-down" },
   "thumbAt": 2,
   "layout": "split",
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",

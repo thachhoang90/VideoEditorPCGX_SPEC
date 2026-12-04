@@ -6,11 +6,11 @@ import { items, moveItems, moveOverlays, moveRowItems, removeItems, withTrack, t
 import { syncSubtitles } from './subtitleSync';
 
 /** Lanes that can hold a selection. "audio" = original audio of video clips (ids = video clip ids). */
-export type LaneKind = 'video' | 'audio' | 'music' | 'image' | 'subtitle' | 'overlay' | 'graphic';
+export type LaneKind = 'video' | 'audio' | 'music' | 'image' | 'subtitle' | 'overlay' | 'graphic' | 'sfx';
 export type SelMap = Partial<Record<LaneKind, string[]>>;
 
-export const LANE_KINDS: LaneKind[] = ['video', 'audio', 'overlay', 'music', 'image', 'graphic', 'subtitle'];
-const FREE: FreeKind[] = ['music', 'image', 'graphic', 'subtitle', 'overlay'];
+export const LANE_KINDS: LaneKind[] = ['video', 'audio', 'overlay', 'music', 'sfx', 'image', 'graphic', 'subtitle'];
+const FREE: FreeKind[] = ['music', 'sfx', 'image', 'graphic', 'subtitle', 'overlay'];
 
 export function selCount(m: SelMap): number {
   return LANE_KINDS.reduce((n, k) => n + (m[k]?.length ?? 0), 0);
@@ -85,6 +85,7 @@ export function moveSelectionInTime(base: ProjectDoc, m: SelMap, dt: number, dRo
     if (!ids?.length) continue;
     if (k === 'subtitle' && movesVideo) continue;
     if (k === 'image' || k === 'graphic') d = moveRowItems(d, k, ids, eff, dRow);
+    else if (k === 'sfx') d = moveRowItems(d, k, ids, eff, 0);
     else if (k === 'overlay') d = moveOverlays(d, ids, eff, 0);
     else if (eff) d = moveItems(d, k, ids, eff);
   }
@@ -103,7 +104,7 @@ export function reorderSelection(base: ProjectDoc, m: SelMap, toIndex: number): 
   for (const k of FREE) {
     const ids = m[k];
     if (!ids?.length || k === 'subtitle') continue;
-    d = k === 'image' || k === 'graphic' ? moveRowItems(d, k, ids, eff, 0) : k === 'overlay' ? moveOverlays(d, ids, eff, 0) : moveItems(d, k, ids, eff);
+    d = k === 'image' || k === 'graphic' || k === 'sfx' ? moveRowItems(d, k, ids, eff, 0) : k === 'overlay' ? moveOverlays(d, ids, eff, 0) : moveItems(d, k, ids, eff);
   }
   return d;
 }

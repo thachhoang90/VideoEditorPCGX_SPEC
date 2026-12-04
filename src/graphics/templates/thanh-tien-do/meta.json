@@ -4,6 +4,7 @@
   "group": "Số liệu",
   "description": "Một hoặc nhiều thanh tiến độ chạy tới phần trăm, số đếm theo; trên thẻ hoặc thẳng trên video.",
   "defaultDuration": 3.5,
+  "sfx": "swoosh-up",
   "thumbAt": 2.4,
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/thanh-tien-do",

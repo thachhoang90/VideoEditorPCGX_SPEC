@@ -5,7 +5,7 @@
   "description": "Chữ bật lên từng ký tự, các ngôi sao lấp lánh quanh chữ.",
   "defaultDuration": 2.5,
   "thumbAt": 1.0,
-  "sfx": "pop",
+  "sfx": "sparkle",
   "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
   "source": "src/graphics/templates/chu-pop-lap-lanh",
   "tags": ["pop", "lap lanh", "sparkle", "sao", "wow"]
