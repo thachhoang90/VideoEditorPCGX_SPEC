@@ -74,6 +74,12 @@ Smoke Electron (Linux, cần xvfb): `npm run build:electron && xvfb-run -a npm r
 
 ## 8. Bước tiếp theo (ưu tiên giảm dần)
 
+**Đã chốt hướng 2.4 (2026-12-04)**: đồ họa chuyển động, chữ, font, bản cài đặt, theo hai video mẫu người dùng gửi.
+- Kế hoạch và phân tích ở `docs/ke-hoach-2.4-do-hoa.md`.
+- Prompt từng giai đoạn A–F ở `docs/prompts/2.4-cac-giai-doan.md`.
+- Phiên mới bắt đầu bằng "Prompt chung" + prompt giai đoạn A, trừ khi người dùng gửi việc khác.
+
+
 1. Người dùng thử bản 2.3.8 trên Windows. Cần thử: tải một link YouTube (gửi lại nhật ký lỗi nếu còn lỗi); "Tối ưu video có thoại" với video nói vấp nhiều (xem morph cut có hết giật không); sửa kịch bản cắt / phụ đề rồi áp dụng; áp dụng phong cách đầy đủ.
 2. Nếu morph cut méo ở cảnh người nói quay đầu mạnh: thêm ngưỡng độ lớn chuyển động để tự chuyển sang hòa trộn, hoặc cho chọn kiểu theo từng điểm cắt ngay trong nhật ký.
 3. Có thể làm tiếp: hòa âm 10–20 ms hai bên điểm cắt; chuyển cảnh hiện cả khi dừng rồi nhảy vào giữa (giải mã khung cuối đoạn trước theo yêu cầu); chèn "thẻ câu hỏi" (tiêu đề phần) thành chữ trên hình từ `sections`.
