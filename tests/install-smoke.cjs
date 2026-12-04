@@ -30,6 +30,7 @@ function check(name, ok, detail) {
   return !!ok;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const win_close = (app) => (app ? app.close().catch(() => {}) : Promise.resolve());
 
 function ps(command) {
   // `exit 0`: with -ErrorAction SilentlyContinue a missing key still leaves $? false, and
@@ -108,7 +109,10 @@ function serve(dir) {
   const reg = await waitFor(regEntry, 180000);
   check('Cài im lặng (per-user, không cần quyền admin)', inst.status === 0 && reg && reg.DisplayVersion === baseVersion, { code: inst.status, ms: Date.now() - t0, reg });
   if (!reg) throw new Error('Không cài được');
-  const dir = reg.InstallLocation.replace(/^"|"$/g, '');
+  // electron-builder's per-user NSIS does not write InstallLocation: take the
+  // folder of the uninstaller ("…\\Programs\\video-editor-pcgx\\Uninstall ….exe" /currentuser).
+  const uninstallExe = /^"([^"]+)"/.exec(reg.UninstallString || '')?.[1];
+  const dir = (reg.InstallLocation || (uninstallExe ? path.dirname(uninstallExe) : '')).replace(/^"|"$/g, '');
   check('Cài vào %LOCALAPPDATA%\\Programs (không cần quyền admin)', dir.toLowerCase().startsWith(path.join(process.env.LOCALAPPDATA, 'Programs').toLowerCase()), dir);
   const exe = path.join(dir, `${PRODUCT}.exe`);
   const tools = path.join(dir, 'resources', 'tools');
@@ -128,39 +132,46 @@ function serve(dir) {
   const quiet = path.join(work, 'quiet.mp4');
   execFileSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=15:d=6', '-f', 'lavfi', '-i', 'sine=f=220:d=6,volume=0.03', '-c:v', 'libx264', '-c:a', 'aac', '-shortest', quiet]);
 
-  const app = await _electron.launch({ executablePath: exe, env: { ...process.env, PCGX_NO_AUTO_UPDATE: '1' } });
-  const win = await app.firstWindow();
-  await win.waitForLoadState('domcontentloaded');
-  await win.waitForTimeout(1500);
-  const skip = win.getByRole('button', { name: 'Bỏ qua' });
-  if (await skip.isVisible().catch(() => false)) await skip.click();
-  const st = await win.evaluate(() => window.pcgx.toolsStatus());
-  const tool = (n) => st.tools.find((t) => t.name === n);
-  check('Bản cài đặt nhận ra FFmpeg đi kèm (edition "full")', st.edition === 'full' && tool('ffmpeg').origin === 'bundled' && /^8\.1\.1/.test(tool('ffmpeg').version), { edition: st.edition, ffmpeg: tool('ffmpeg').version });
-  check('ffprobe và yt-dlp đi kèm chạy được', !!tool('ffprobe').version && !!tool('yt-dlp').version && ['bundled', 'data'].includes(tool('yt-dlp').origin), { ffprobe: tool('ffprobe').version, ytdlp: tool('yt-dlp').version, origin: tool('yt-dlp').origin });
-  const us = await win.evaluate(() => window.pcgx.updateState());
-  check('Bản cài đặt tự cập nhật được (electron-updater)', us.canInstall === true && us.current === baseVersion, us);
-  const px = await win.evaluate((p) => window.pcgx.makeProxy(p), hevc);
-  check('Proxy H.264 từ video HEVC bằng ffmpeg.exe đi kèm', px.ok && codecOf(ffprobe, px.path) === 'h264', px);
-  const ap = await win.evaluate((p) => window.pcgx.audioPost(p, { loudnorm: true, denoise: true, audioBitrate: 192000 }), quiet);
-  const measured = lufs(ffmpeg, quiet);
-  check('Chuẩn hóa −14 LUFS + lọc ồn bằng ffmpeg.exe đi kèm', ap.ok && measured !== null && Math.abs(measured + 14) < 1, { ...ap, measured });
-  // the HEVC file through the UI: proxy dialog (no HEVC decoder) or opened directly
-  await win.setInputFiles('[data-testid=file-input]', hevc);
-  const asked = await win.getByTestId('proxy-dialog').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
-  if (asked) {
-    await win.screenshot({ path: path.join(out, 'install-proxy-dialog.png') });
-    await win.getByTestId('proxy-dialog').getByRole('button', { name: 'Tạo bản proxy' }).click();
+  // A failure here is recorded and the test goes on (update, uninstall) so one CI run shows everything.
+  let app = null;
+  try {
+    app = await _electron.launch({ executablePath: exe, env: { ...process.env, PCGX_NO_AUTO_UPDATE: '1' } });
+    const win = await app.firstWindow();
+    await win.waitForLoadState('domcontentloaded');
+    await win.waitForTimeout(1500);
+    const skip = win.getByRole('button', { name: 'Bỏ qua' });
+    if (await skip.isVisible().catch(() => false)) await skip.click();
+    const st = await win.evaluate(() => window.pcgx.toolsStatus());
+    const tool = (n) => st.tools.find((t) => t.name === n);
+    check('Bản cài đặt nhận ra FFmpeg đi kèm (edition "full")', st.edition === 'full' && tool('ffmpeg').origin === 'bundled' && /^8\.1\.1/.test(tool('ffmpeg').version), { edition: st.edition, ffmpeg: tool('ffmpeg').version });
+    check('ffprobe và yt-dlp đi kèm chạy được', !!tool('ffprobe').version && !!tool('yt-dlp').version && ['bundled', 'data'].includes(tool('yt-dlp').origin), { ffprobe: tool('ffprobe').version, ytdlp: tool('yt-dlp').version, origin: tool('yt-dlp').origin });
+    const us = await win.evaluate(() => window.pcgx.updateState());
+    check('Bản cài đặt tự cập nhật được (electron-updater)', us.canInstall === true && us.current === baseVersion, us);
+    const px = await win.evaluate((p) => window.pcgx.makeProxy(p), hevc);
+    check('Proxy H.264 từ video HEVC bằng ffmpeg.exe đi kèm', px.ok && codecOf(ffprobe, px.path) === 'h264', px);
+    const ap = await win.evaluate((p) => window.pcgx.audioPost(p, { loudnorm: true, denoise: true, audioBitrate: 192000 }), quiet);
+    const measured = lufs(ffmpeg, quiet);
+    check('Chuẩn hóa −14 LUFS + lọc ồn bằng ffmpeg.exe đi kèm', ap.ok && measured !== null && Math.abs(measured + 14) < 1, { ...ap, measured });
+    // the HEVC file through the UI: proxy dialog (no HEVC decoder) or opened directly
+    await win.setInputFiles('[data-testid=file-input]', hevc);
+    const asked = await win.getByTestId('proxy-dialog').waitFor({ timeout: 20000 }).then(() => true).catch(() => false);
+    if (asked) {
+      await win.screenshot({ path: path.join(out, 'install-proxy-dialog.png') });
+      await win.getByTestId('proxy-dialog').getByRole('button', { name: 'Tạo bản proxy' }).click();
+    }
+    const ready = await win.waitForFunction(() => window.__pcgx.editor.getState().sourceStatus === 'ready', null, { timeout: 120000 }).then(() => true).catch(() => false);
+    const src = await win.evaluate(() => window.__pcgx.editor.getState().doc.source);
+    check('Mở video HEVC trong app', ready && !!src && src.duration > 2.5, { askedProxy: asked, proxy: !!src?.proxyPath, codec: src?.videoCodec });
+    await win.screenshot({ path: path.join(out, 'install-app.png') });
+    await win.getByRole('button', { name: 'Cài đặt', exact: true }).click();
+    await win.getByTestId('tool-row-yt-dlp').waitFor({ timeout: 15000 }).catch(() => {});
+    await win.getByTestId('update-section').scrollIntoViewIfNeeded().catch(() => {});
+    await win.screenshot({ path: path.join(out, 'install-settings-tools.png') });
+    await app.close();
+  } catch (e) {
+    check('Chạy app đã cài', false, String(e?.stack || e).slice(0, 1500));
+    await win_close(app);
   }
-  const ready = await win.waitForFunction(() => window.__pcgx.editor.getState().sourceStatus === 'ready', null, { timeout: 120000 }).then(() => true).catch(() => false);
-  const src = await win.evaluate(() => window.__pcgx.editor.getState().doc.source);
-  check('Mở video HEVC trong app', ready && !!src && src.duration > 2.5, { askedProxy: asked, proxy: !!src?.proxyPath, codec: src?.videoCodec });
-  await win.screenshot({ path: path.join(out, 'install-app.png') });
-  await win.getByRole('button', { name: 'Cài đặt', exact: true }).click();
-  await win.getByTestId('tool-row-yt-dlp').waitFor({ timeout: 15000 }).catch(() => {});
-  await win.getByTestId('update-section').scrollIntoViewIfNeeded().catch(() => {});
-  await win.screenshot({ path: path.join(out, 'install-settings-tools.png') });
-  await app.close();
 
   // ---- 3. update to the "next" build ----
   const srv = await serve(nextDir);
