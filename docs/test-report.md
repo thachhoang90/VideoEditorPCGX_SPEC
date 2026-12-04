@@ -103,6 +103,12 @@ Các lượt khác trong phiên này cho 25,6–31,7 khung/giây khi có đồ h
 6. Nhập một font .ttf của máy (ví dụ trong `C:\Windows\Fonts`, chỉ để thử), dùng cho một mục đồ họa rồi xuất. Lưu dự án, đóng, mở lại: chữ vẫn dùng font đó.
 7. Bản web (GitHub Pages) với cùng dự án: hộp Xuất video có dòng cảnh báo vàng "Bản web không xuất được lớp đồ họa…".
 
+**Kết quả Mr. Thach thử trên Windows** (2026-12-04, bản Setup 2.4.0 của lượt 47308012719, video người nói thật). Số mục theo danh sách 6 bước gửi trong chat; bước 1–4 ở đó tương ứng mục 1–5 ở trên:
+
+- Mục 1–5 ở trên: **đạt** (cài đặt, Hộp vàng và Serif nhấn trên video 9:16, sửa và định dạng chữ, xuất 1080p, phụ đề kiểu mới). Người dùng chưa gửi số đo thời gian xuất.
+- Mục 6 (nhập font): **không tìm thấy nút nhập font**. Nút nằm ở cuối danh sách 25 font trong ô chọn font, phải cuộn xuống mới thấy. Đây là lỗi dễ dùng; sẽ sửa ở giai đoạn C (`docs/prompts/2.4-giai-doan-C.md`, việc 0). Phần nhập font trên Windows vì vậy chưa được thử.
+- Mục 7 (cảnh báo bản web): chưa thử, người dùng cho bỏ qua.
+
 ---
 
 ## 2.4 — giai đoạn A (2026-12-04, `package.json` vẫn 2.3.8)

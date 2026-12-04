@@ -7,7 +7,7 @@ Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản W
 Đang làm **2.4 theo kế hoạch `docs/ke-hoach-2.4-do-hoa.md`** trên nhánh `claude/dazzling-brown-3ywxr6`.
 
 - **Giai đoạn A đã xong** và người dùng đã thử đạt 7/7 bước trên Windows: Video phủ, công cụ FFmpeg / yt-dlp, bản cài NSIS, spike chụp HTML.
-- **Giai đoạn B đã xong** (chờ người dùng thử trên Windows): làn Đồ họa HTML (xem trước + xuất desktop), thư viện 25 font tiếng Việt, mẫu "Chữ", phụ đề kiểu mới.
+- **Giai đoạn B đã xong**: làn Đồ họa HTML (xem trước + xuất desktop), thư viện 25 font tiếng Việt, mẫu "Chữ", phụ đề kiểu mới. Người dùng thử trên Windows: đạt phần đồ họa, xuất và phụ đề. Chưa tìm thấy nút nhập font (nằm cuối danh sách font), nên phần nhập font chưa được thử. Cảnh báo bản web chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-B.
 - `package.json` là **2.4.0** (người dùng tự đổi ở commit 048023d). Người dùng tự chọn số phiên bản, phải hỏi trước khi đổi.
 - Schema dự án **version 6**; công thức `.style.json` version 2.
 - Phát hành trước: tag `v1.2.3`, `v2.3.6`, `v2.3.8` có Release. **2.4 chưa có tag.**
@@ -196,10 +196,9 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 ## 9. Bước tiếp theo (ưu tiên giảm dần)
 
-1. Người dùng thử giai đoạn B trên Windows (danh sách cuối `docs/test-report.md` mục 2.4-B): xuất video dọc 1080×1920 có đồ họa trên màn hình 1080p, so với xem trước; font nhập; phụ đề kiểu mới; đo thời gian xuất.
-2. Nếu chụp đồ họa lỗi trên Windows: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
-3. **Giai đoạn C** (`docs/prompts/2.4-cac-giai-doan.md`): khoảng 35 mẫu theo danh mục kế hoạch mục 2 (thêm thư mục trong `src/graphics/templates`, có ảnh thu nhỏ, tìm kiếm trong tab Đồ họa), biến theme, bố cục (làm mờ nền khi có thẻ, chia đôi, thẻ toàn màn hình, punch-in theo từ nhấn), hai bộ phong cách dựng sẵn. Runtime đã có sẵn hoạt ảnh vào / nhấn / ra và chữ giàu định dạng để dùng lại.
-4. Người dùng chọn thời điểm push tag `v2.4.0`.
-5. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
-6. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).
-7. Có thể làm thêm cho đồ họa: kiểm tra dấu tiếng Việt khi nhập font (dùng `document.fonts.check` hoặc đọc bảng cmap), gộp các file Bold / Italic của cùng họ font.
+1. **Giai đoạn C**, prompt đầy đủ ở `docs/prompts/2.4-giai-doan-C.md`. Việc 0: đưa nút "Nhập font" ra chỗ dễ thấy, vì người dùng không tìm thấy nút này. Phần còn lại: khoảng 35 mẫu theo danh mục kế hoạch mục 2 (thêm thư mục trong `src/graphics/templates`, có ảnh thu nhỏ, tìm kiếm trong tab Đồ họa), biến theme, bố cục (làm mờ nền khi có thẻ, chia đôi, thẻ toàn màn hình, punch-in theo từ nhấn), hai bộ phong cách dựng sẵn. Runtime đã có sẵn hoạt ảnh vào / nhấn / ra và chữ giàu định dạng để dùng lại.
+2. Người dùng chọn thời điểm push tag `v2.4.0`.
+3. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
+4. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
+5. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).
+6. Có thể làm thêm cho đồ họa: kiểm tra dấu tiếng Việt khi nhập font (dùng `document.fonts.check` hoặc đọc bảng cmap), gộp các file Bold / Italic của cùng họ font.
