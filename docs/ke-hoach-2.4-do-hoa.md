@@ -201,3 +201,60 @@ Có thể giữ thêm một bản "portable lite" (không kèm công cụ, tải
 - **Dung lượng bản cài** ~200–250 MB: chấp nhận được; có bản lite.
 - **FFmpeg GPL**: đóng gói bản build chính thức (gyan.dev hoặc BtbN), kèm LICENSE + link mã nguồn trong màn "Giới thiệu".
 - **Không có Windows trong môi trường build**: trình cài được build trên GitHub Actions `windows-latest` và chạy thử bằng smoke test ở đó; người dùng kiểm tra trên máy thật.
+
+### 7.1. Kết quả spike chụp lớp HTML (giai đoạn A, 2026-12-04)
+
+Mục đích: xem cách A ở mục 5.2 (cửa sổ Electron offscreen, nền trong suốt) có đủ nhanh và đúng từng khung để GĐ B dùng khi xuất hay không. Spike chưa đưa vào app. Script: `scripts/spike-html-capture.cjs`, chạy bằng `npx electron scripts/spike-html-capture.cjs` (Linux cần `xvfb-run -a -s "-screen 0 1920x2100x24"`). Kết quả ghi ra `test-results/spike-html-capture.json` và 3 khung PNG trên nền ô cờ.
+
+**Trang thử** giống một composition HyperFrames, chỉ dùng HTML + CSS + WAAPI, không đọc đồng hồ thật. Trang gồm:
+
+- tiêu đề chuyển từ mờ sang nét (`filter: blur`), font Be Vietnam Pro có dấu và chữ serif nhấn;
+- dải bút dạ vàng chạy bằng custom property;
+- vòng SVG vẽ nét bằng `stroke-dashoffset` và số đếm phần trăm;
+- quả cầu gradient có `drop-shadow`;
+- thẻ tên (lower third) có bóng, trượt vào rồi trượt ra.
+
+Mỗi khung được tua về giây t bằng cách dừng mọi animation và đặt `currentTime = t`, khung hình 1080×1920, tổng 90 khung (3 giây ở 30 khung/giây).
+
+**Máy đo**: container Linux 4 vCPU Xeon 2,1 GHz, không có GPU (Chromium tự chuyển sang vẽ phần mềm), Electron 45.5.0 / Chromium 156. Chạy 3 lần, số liệu ổn định:
+
+| Chỉ số | Kết quả |
+|---|---|
+| A1 `capturePage()` (gồm tua + đọc bitmap BGRA) | 19–24 khung/giây (42–52 ms/khung) |
+| A2 sự kiện `paint` của cửa sổ offscreen (`setFrameRate(240)`) | 40–43 khung/giây (≈ 24 ms/khung) |
+| Riêng phần tua (style + layout + vẽ, chưa đọc ảnh) | 10–23 ms/khung |
+| Gửi 1 khung (7,9 MB) từ main process sang renderer qua IPC | ≈ 10 ms/khung |
+| Xác định: cùng t → cùng pixel (tua tiến, tua lùi, thứ tự ngẫu nhiên, cửa sổ mới) | 90/90, 90/90, 90/90, 6/6 khớp từng byte |
+| A1 và A2 cho cùng ảnh | 90/90 |
+| Nền trong suốt | alpha 0 ở góc trống; 234 trong thẻ (nền thẻ đục 0,9); bóng có alpha từng phần (≈ 4.700 điểm mẫu) |
+| Font tiếng Việt | đủ dấu sau khi gọi `document.fonts.load()` |
+
+**Kết luận**: cách A đạt cả ba tiêu chí của mục 5.2 ngay trên máy không có GPU.
+
+- Tốc độ gấp 2–4 lần mục tiêu ≥ 10 khung/giây.
+- Ảnh xác định đúng từng byte.
+- Kênh alpha đúng.
+
+GĐ B nên dùng cách A với sự kiện `paint` (A2) làm đường chính và `capturePage` làm dự phòng. Chưa cần thử engine HyperFrames (cách B) trừ khi máy Windows thật cho số liệu kém hơn nhiều.
+
+Ước tính lớp đồ họa cộng thêm khoảng 35 ms mỗi khung có đồ họa (24 ms chụp + 10 ms IPC). Khung không có mục đồ họa nào thì bỏ qua. Khung giống khung trước (71 khung khác nhau trên 90) có thể dùng lại ảnh cũ.
+
+**Bài học bắt buộc cho runtime đồ họa GĐ B** (đều gặp thật trong spike):
+
+1. **Đồng bộ khung**: chờ hai lần `requestAnimationFrame` sau khi tua là **không đủ**. Lần chạy đầu, `capturePage` thỉnh thoảng trả về khung của lần tua trước: 1–6 khung trên 90 sai, trông như "không xác định". Cách sửa đã kiểm chứng:
+   - làm cửa sổ cao thêm 1 px và đặt một dải đánh dấu ở hàng cuối, mang số thứ tự lần tua (mã hóa vào màu RGB);
+   - chỉ nhận ảnh có số khớp, rồi cắt bỏ hàng đó.
+
+   Với cách này thì 100% khung khớp, trung bình 0,02 lần chụp lại mỗi khung.
+2. **Font**: Chromium chặn font `file://` trên trang `file://` (CORS), nên chữ lặng lẽ rơi về font mặc định. Cần phục vụ font qua giao thức riêng của app (`app://`) hoặc data URL. Fontsource chia font thành nhiều tập ký tự, nên phải nạp cả tập `latin` và `vietnamese` (theo `unicode-range`). Trước khi chụp phải gọi `document.fonts.load()` cho từng kiểu chữ dùng trong mẫu.
+3. **Custom property có hoạt ảnh** (ví dụ `--k` cho dải bút dạ): phải `CSS.registerProperty` **trước** khi tạo animation, với `inherits: true` nếu `::before` / `::after` đọc nó. Nếu không, dải vàng không hiện.
+4. **Hoạt ảnh "ra"** phải dùng `fill: 'forwards'`, không dùng `'both'`. Với `'both'`, keyframe đầu của hoạt ảnh ra đè lên hoạt ảnh vào ngay từ giây 0, làm thẻ tên hiện sớm. Trình kiểm tra mẫu ở GĐ B nên bắt lỗi này.
+5. Ảnh từ cửa sổ offscreen là BGRA **premultiplied alpha**. Khi vẽ lên canvas xuất phải đổi thứ tự kênh và giữ đúng kiểu alpha, nếu không viền chữ và bóng sẽ bị tối hoặc sáng sai.
+
+**Chưa đo** (cần ở GĐ B):
+
+- trên Windows thật, có GPU và không có GPU;
+- tổng thời gian xuất khi lớp đồ họa chạy cùng giải mã / mã hóa video;
+- trang có nhiều mục đồ họa cùng lúc và ảnh lớn.
+
+Script spike chạy được trên Windows bằng cùng lệnh, không cần `xvfb-run`.

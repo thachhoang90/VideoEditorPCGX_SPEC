@@ -17,6 +17,8 @@ export interface ExportResult {
   audioEncoder: string;
   /** 2.3.8: transitions drawn (morph = really warped, fallback = morph that had to cross-fade). */
   transitions?: { morph: number; dissolve: number; other: number; fallback: number };
+  /** 2.4: "Video phủ" frames drawn (missing = frames whose picture was not available). */
+  overlays?: { drawn: number; tilted: number; missing: number };
 }
 
 export interface RunningExport {
@@ -59,7 +61,7 @@ export function runExport(job: ExportJob, sink: OutputSink, onProgress: (p: numb
               settled = true;
               worker.terminate();
               onProgress(1, 'Xong');
-              resolve({ duration: msg.duration, frames: msg.frames, audioEncoder: msg.audioEncoder, transitions: msg.transitions });
+              resolve({ duration: msg.duration, frames: msg.frames, audioEncoder: msg.audioEncoder, transitions: msg.transitions, overlays: msg.overlays });
             })
             .catch((err) => fail(new Error(`Lỗi đóng file: ${(err as Error)?.message ?? err}`)));
           break;

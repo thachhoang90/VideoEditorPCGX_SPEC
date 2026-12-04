@@ -1,14 +1,16 @@
 // Operations on the free-position tracks: added audio ("music"), image
 // overlays and subtitles. All immutable.
-import type { AudioClip, ImageClip, MediaAsset, ProjectDoc, SubtitleCue, SubtitleStyle, Track, TrackKind, TrackOf } from './types';
+import type { AudioClip, ImageClip, MediaAsset, OverlayClip, ProjectDoc, SubtitleCue, SubtitleStyle, Track, TrackKind, TrackOf } from './types';
+import { resolveOverlayRows, MAX_OVERLAY_ROWS } from './overlay';
 import { clamp, clampSpeed, uid } from './timeline';
 
-export type FreeKind = 'music' | 'image' | 'subtitle';
-export type FreeItem = AudioClip | ImageClip | SubtitleCue;
+export type FreeKind = 'music' | 'image' | 'subtitle' | 'overlay';
+export type FreeItem = AudioClip | ImageClip | SubtitleCue | OverlayClip;
 export interface FreeItemMap {
   music: AudioClip;
   image: ImageClip;
   subtitle: SubtitleCue;
+  overlay: OverlayClip;
 }
 
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
@@ -26,6 +28,8 @@ export function defaultTracks(): Track[] {
     { id: 'v1', kind: 'video', name: 'Video chính', magnetic: false, clips: [] },
     { id: 'a1', kind: 'audio', name: 'Âm thanh gốc', linkedTrackId: 'v1', clips: [] },
     { id: 'm1', kind: 'music', name: 'Âm thanh thêm', clips: [] },
+    // 2.4: second videos / pictures in a card over the main video
+    { id: 'o1', kind: 'overlay', name: 'Video phủ', clips: [] },
     { id: 'i1', kind: 'image', name: 'Ảnh', clips: [] },
     { id: 's1', kind: 'subtitle', name: 'Phụ đề', clips: [], style: { ...DEFAULT_SUBTITLE_STYLE } },
   ];
@@ -35,7 +39,7 @@ export function defaultTracks(): Track[] {
 export function ensureTracks(tracks: Track[]): Track[] {
   const out = tracks.slice();
   for (const t of defaultTracks()) if (!out.some((x) => x.kind === t.kind)) out.push(t);
-  const order: TrackKind[] = ['video', 'audio', 'music', 'image', 'subtitle'];
+  const order: TrackKind[] = ['video', 'audio', 'music', 'overlay', 'image', 'subtitle'];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
@@ -124,6 +128,7 @@ export function duplicateItems(doc: ProjectDoc, kind: FreeKind, ids: string[]): 
   const newIds = copies.map((c) => c.id);
   let next = withTrack(doc, kind, (t) => ({ ...t, clips: sortByStart([...(t.clips as FreeItem[]), ...copies]) }) as typeof t);
   if (kind === 'image') next = resolveImageRows(next, newIds);
+  if (kind === 'overlay') next = withOverlayRows(next, newIds);
   return { doc: next, newIds };
 }
 
@@ -348,5 +353,35 @@ export function removeAsset(doc: ProjectDoc, id: string): ProjectDoc {
   let d: ProjectDoc = { ...doc, assets: doc.assets.filter((a) => a.id !== id) };
   d = withTrack(d, 'music', (t) => ({ ...t, clips: t.clips.filter((c) => c.assetId !== id) }));
   d = withTrack(d, 'image', (t) => ({ ...t, clips: t.clips.filter((c) => c.assetId !== id) }));
+  d = withTrack(d, 'overlay', (t) => ({ ...t, clips: t.clips.filter((c) => c.assetId !== id) }));
   return d;
+}
+
+// ---------- overlays (2.4, "Video phủ") ----------
+
+/** Give the given overlays free rows (no two overlays of a row at the same time). */
+export function withOverlayRows(doc: ProjectDoc, ids: string[], prefer: 'up' | 'down' = 'up'): ProjectDoc {
+  const list = items(doc, 'overlay');
+  const next = resolveOverlayRows(list, ids, prefer);
+  return next === list ? doc : withTrack(doc, 'overlay', (t) => ({ ...t, clips: next }));
+}
+
+export function addOverlayClip(doc: ProjectDoc, clip: OverlayClip): ProjectDoc {
+  const d = withTrack(doc, 'overlay', (t) => ({ ...t, clips: sortByStart([...t.clips, clip]) }));
+  return withOverlayRows(d, [clip.id]);
+}
+
+/** Move overlays in time (dt, s) and across rows (dRow); collisions go to free rows. */
+export function moveOverlays(doc: ProjectDoc, ids: string[], dt: number, dRow: number): ProjectDoc {
+  let d = dt ? moveItems(doc, 'overlay', ids, dt) : doc;
+  if (dRow) {
+    const set = new Set(ids);
+    const sel = items(d, 'overlay').filter((c) => set.has(c.id));
+    if (!sel.length) return d;
+    const lo = Math.min(...sel.map((c) => c.row));
+    const hi = Math.max(...sel.map((c) => c.row));
+    const dr = Math.max(-lo, Math.min(MAX_OVERLAY_ROWS - 1 - hi, Math.round(dRow)));
+    if (dr) d = updateItems(d, 'overlay', ids, (c: OverlayClip) => ({ ...c, row: c.row + dr }));
+  }
+  return withOverlayRows(d, ids, dRow < 0 ? 'down' : 'up');
 }

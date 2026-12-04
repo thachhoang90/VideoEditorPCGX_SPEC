@@ -9,6 +9,7 @@ import { ASPECT_PRESETS, FREE_ASPECT_ID } from '../config/aspects';
 import { setAspectPreset, setFreeAspect } from '../state/actions';
 import { CropOverlay } from './CropOverlay';
 import { ImageOverlay } from './ImageOverlay';
+import { OverlayBoxes } from './OverlayBoxes';
 
 export function PreviewPanel() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -89,6 +90,7 @@ export function PreviewPanel() {
           <div className="preview-box" style={{ width: boxW, height: boxH }}>
             <canvas ref={canvasRef} data-testid="preview-canvas" />
             {viewMode === 'source' && <CropOverlay boxW={boxW} boxH={boxH} />}
+            {viewMode === 'output' && <OverlayBoxes boxW={boxW} boxH={boxH} />}
             {viewMode === 'output' && <ImageOverlay boxW={boxW} boxH={boxH} />}
           </div>
         ) : (

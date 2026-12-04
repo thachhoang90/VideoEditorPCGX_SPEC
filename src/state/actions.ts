@@ -3,14 +3,15 @@ import { findPreset, FREE_ASPECT_ID } from '../config/aspects';
 import { defaultExportName, outputFps, outputSize, videoBitrate, audioBitrate } from '../core/exportSettings';
 import { docFromFile, newProject, parseProject, ProjectParseError, serializeProject } from '../core/project';
 import { makeClip, mainClips, timelineDuration, withMainClips } from '../core/timeline';
-import type { AnalysisCache, ProjectDoc } from '../core/types';
+import type { AnalysisCache, ProjectDoc, SourceInfo } from '../core/types';
 import { formatDuration, formatSeconds } from '../core/format';
 import { engine } from '../media/player';
-import { mediaUrl, matchesSource, probeSource, SourceError, type SourceRef } from '../media/source';
+import { hashHead, mediaUrl, matchesSource, probeSource, refName, refSize, SourceError, type SourceRef } from '../media/source';
 import { pickOutputSink, SaveCancelled } from '../media/outputSink';
 import { ExportCancelled, runExport, verifyOutput } from '../media/exportClient';
 import type { ExportJob } from '../media/exportTypes';
 import { assetById, getTrack, items, subtitleStyle } from '../core/tracks';
+import { overlaysInDrawOrder } from '../core/overlay';
 import { assetRuntime, forgetAsset, restoreAssets } from '../media/assets';
 import { SUBTITLE_FONT_FILES } from '../media/fonts';
 import { electron } from '../platform/electron';
@@ -20,6 +21,7 @@ import { startTask, toast, useEditor } from './store';
 import { usePlayback } from './playback';
 import { ANALYSIS_TASK_LABEL, stopAnalysis } from './analysisActions';
 import { askChoice } from './choice';
+import { offerProxy } from './proxyActions';
 
 let revokeUrl: (() => void) | null = null;
 
@@ -42,13 +44,18 @@ export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {
       }
       if (m.reason) toast('warning', `Lưu ý: ${m.reason}.`);
     }
-    const info = await probeSource(ref);
     const el = electron();
-    if (el && ref.kind === 'file') {
-      const p = el.getPathForFile(ref.file);
-      if (p) info.path = p;
-    } else if (ref.kind === 'url' && st.doc.source?.path) {
-      info.path = st.doc.source.path;
+    const origPath = el && ref.kind === 'file' ? el.getPathForFile(ref.file) || undefined : ref.kind === 'url' ? st.doc.source?.path : undefined;
+    let info: SourceInfo;
+    try {
+      info = await probeSource(ref);
+      if (origPath) info.path = origPath;
+    } catch (e) {
+      // 2.4 (desktop): HEVC / ProRes… → play, edit and export an H.264 proxy
+      const viaProxy = await openViaProxy(e, ref, origPath, opts.relink ? st.doc.source?.proxyPath : undefined);
+      if (!viaProxy) throw e;
+      info = viaProxy.info;
+      ref = viaProxy.ref;
     }
     stopAnalysis();
     revokeUrl?.();
@@ -106,6 +113,36 @@ export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {
   } finally {
     task.done();
   }
+}
+
+/**
+ * The source cannot be decoded here: in the desktop app, reuse the project's
+ * proxy, or offer to make one. The returned info still names the original
+ * file (name, size, hash, path, codec) so the project and its analysis cache
+ * stay tied to it; `proxyPath` says what is actually read.
+ */
+async function openViaProxy(err: unknown, ref: SourceRef, origPath: string | undefined, known: string | undefined): Promise<{ info: SourceInfo; ref: SourceRef } | null> {
+  const el = electron();
+  if (!el || !origPath || !(err instanceof SourceError) || err.code !== 'undecodable') return null;
+  let proxyPath = known && (await el.statFile(known)) ? known : null;
+  proxyPath ??= await offerProxy(origPath, refName(ref), err.codec);
+  if (!proxyPath) return null;
+  const st = await el.statFile(proxyPath);
+  const pref: SourceRef = { kind: 'url', url: await el.registerMedia(proxyPath), name: refName(ref), size: st?.size ?? 0 };
+  const p = await probeSource(pref);
+  return {
+    ref: pref,
+    info: {
+      ...p,
+      name: refName(ref),
+      size: refSize(ref),
+      hash1mb: await hashHead(ref),
+      videoCodec: err.codec ?? p.videoCodec,
+      path: origPath,
+      proxyPath,
+      lastModified: ref.kind === 'file' ? ref.file.lastModified : ref.lastModified,
+    },
+  };
 }
 
 export async function saveAnalysisCache(analysis: AnalysisCache): Promise<void> {
@@ -357,7 +394,8 @@ export async function exportVideo(): Promise<void> {
     sink,
     (p, detail) => task.update(p, detail),
   );
-  const task = startTask(`Đang xuất ${size.width}×${size.height}…`, () => running.cancel());
+  // the cancel button stops the encoder, then (desktop) the FFmpeg audio step
+  const task = startTask(`Đang xuất ${size.width}×${size.height}…`, () => (postRunning ? void electron()?.toolsCancel() : running.cancel()));
   try {
     const result = await running.promise;
     task.setLabel('Đang kiểm tra file đầu ra…');
@@ -370,7 +408,10 @@ export async function exportVideo(): Promise<void> {
       const text = `Đã xuất "${sink.location}": ${v.width}×${v.height}, ${formatSeconds(v.duration)}, ${v.hasAudio ? 'có âm thanh' : 'không có âm thanh'}.`;
       if (okDur && okSize) toast('success', text, undefined, 9000);
       else toast('warning', `${text} Kết quả lệch so với dự kiến (${size.width}×${size.height}, ${formatSeconds(duration)}).`, undefined, 12000);
-      lastExport = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions };
+      const done: NonNullable<typeof lastExport> = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions, overlays: result.overlays };
+      postRunning = true;
+      // set when the file is final (after the FFmpeg audio step, desktop)
+      lastExport = { ...done, ...(await postProcessAudio(sink.path, v.hasAudio, doc, task)) };
     } else {
       toast('success', `Đã xuất "${sink.location}".`);
     }
@@ -378,12 +419,45 @@ export async function exportVideo(): Promise<void> {
     if (e instanceof ExportCancelled) toast('info', 'Đã hủy xuất video. File dở dang đã bị xóa.');
     else toast('error', `Xuất video thất bại: ${(e as Error).message}`);
   } finally {
+    postRunning = false;
     task.done();
   }
 }
 
-/** Added audio, image overlays (decoded bitmaps), subtitles and fonts for the export worker. */
-async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 'images' | 'mainImages' | 'subtitles' | 'fonts'>> {
+let postRunning = false;
+
+/**
+ * 2.4 (desktop app): FFmpeg on the exported file — loudness normalised to
+ * −14 LUFS (2 passes) and / or voice noise reduction. The picture is copied,
+ * only the sound is encoded again; the file is replaced when it worked.
+ */
+async function postProcessAudio(
+  path: string | undefined,
+  hasAudio: boolean,
+  doc: ProjectDoc,
+  task: ReturnType<typeof startTask>,
+): Promise<{ loudness?: { before?: number; after?: number }; denoised?: boolean }> {
+  const el = electron();
+  const { loudnorm, denoise } = doc.exportSettings;
+  if (!el || !path || !hasAudio || (!loudnorm && !denoise)) return {};
+  task.setLabel(loudnorm ? 'Đang chuẩn hóa âm lượng −14 LUFS (FFmpeg)…' : 'Đang lọc ồn giọng nói (FFmpeg)…');
+  task.update(0);
+  el.onToolsProgress((p) => {
+    if (p.job === 'audio') task.update(p.pct, p.stage);
+  });
+  const r = await el.audioPost(path, { loudnorm: !!loudnorm, denoise: !!denoise, audioBitrate: audioBitrate(doc.exportSettings.quality) }).catch((e) => ({ ok: false as const, code: 'FAILED' as const, message: (e as Error).message }));
+  if (r.ok) {
+    const lu = (v?: number) => (v === undefined ? '?' : `${v.toFixed(1).replace('.', ',')} LUFS`);
+    toast('success', loudnorm ? `Đã chuẩn hóa âm lượng: ${lu(r.before)} → ${lu(r.after)}${denoise ? ', đã lọc ồn' : ''}.` : 'Đã lọc ồn giọng nói trong file xuất.', undefined, 9000);
+    return { loudness: loudnorm ? { before: r.before, after: r.after } : undefined, denoised: !!denoise };
+  }
+  if (r.code === 'CANCELLED') toast('info', 'Đã hủy xử lý âm thanh: file xuất giữ âm thanh như lúc mã hóa.');
+  else toast('warning', `Không xử lý được âm thanh (file xuất vẫn dùng được, âm thanh như lúc mã hóa): ${r.message}`, 'detail' in r ? r.detail : undefined, 15000);
+  return {};
+}
+
+/** Added audio, "Video phủ" overlays, image overlays (decoded bitmaps), subtitles and fonts for the export worker. */
+async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 'images' | 'overlays' | 'mainImages' | 'subtitles' | 'fonts'>> {
   const total = timelineDuration(doc);
   const musicTrack = getTrack(doc, 'music');
   const music: ExportJob['music'] = [];
@@ -397,6 +471,37 @@ async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 
         continue;
       }
       music.push({ clip, source: rt.ref });
+    }
+  }
+  // "Video phủ": picture from its own file (video) or a bitmap (picture); its sound joins the mix
+  const overlays: ExportJob['overlays'] = [];
+  const overlayTrack = getTrack(doc, 'overlay');
+  for (const clip of overlaysInDrawOrder(items(doc, 'overlay'))) {
+    if (clip.start >= total) continue;
+    const asset = assetById(doc, clip.assetId);
+    const rt = assetRuntime(clip.assetId);
+    if (!asset || !rt || rt.status !== 'ready') {
+      missing.push(asset?.name ?? clip.assetId);
+      continue;
+    }
+    if (asset.kind === 'image') {
+      if (!rt.image) {
+        missing.push(asset.name);
+        continue;
+      }
+      if (!overlayTrack?.hidden) overlays.push({ clip, srcW: rt.image.naturalWidth || asset.width || 512, srcH: rt.image.naturalHeight || asset.height || 512, bitmap: await createImageBitmap(rt.image) });
+      continue;
+    }
+    if (!rt.ref) {
+      missing.push(asset.name);
+      continue;
+    }
+    if (!overlayTrack?.hidden) overlays.push({ clip, srcW: asset.width || 1280, srcH: asset.height || 720, source: rt.ref });
+    if (!overlayTrack?.muted && asset.hasAudio && clip.volume > 0) {
+      music.push({
+        clip: { id: `ov_${clip.id}`, assetId: clip.assetId, sourceStart: clip.sourceStart, sourceEnd: clip.sourceEnd, start: clip.start, volume: clip.volume, speed: clip.speed || 1, fadeIn: 0, fadeOut: 0 },
+        source: rt.ref,
+      });
     }
   }
   const images: ExportJob['images'] = [];
@@ -425,10 +530,11 @@ async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 
   const subTrack = getTrack(doc, 'subtitle');
   const cues = items(doc, 'subtitle').filter((c) => c.start < total);
   const subtitles = doc.exportSettings.burnSubtitles && !subTrack?.hidden && cues.length ? { cues, style: subtitleStyle(doc) } : null;
-  return { music, images, mainImages, subtitles, fonts: subtitles ? SUBTITLE_FONT_FILES : [] };
+  const titled = overlays.some((o) => o.clip.frame === 'mac' && !!o.clip.frameTitle);
+  return { music, images, overlays, mainImages, subtitles, fonts: subtitles || titled ? SUBTITLE_FONT_FILES : [] };
 }
 
 /** Last verified export (read by E2E tests and the export dialog). */
 export let lastExport:
-  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number } })
+  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number }; denoised?: boolean })
   | null = null;

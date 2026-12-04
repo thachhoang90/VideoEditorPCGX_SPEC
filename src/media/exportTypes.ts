@@ -1,4 +1,4 @@
-import type { AspectSetting, AudioClip, Clip, CropKeyframe, ImageClip, SubtitleCue, SubtitleStyle } from '../core/types';
+import type { AspectSetting, AudioClip, Clip, CropKeyframe, ImageClip, OverlayClip, SubtitleCue, SubtitleStyle } from '../core/types';
 import type { SourceRef } from './source';
 
 export interface ExportJob {
@@ -19,11 +19,17 @@ export interface ExportJob {
   music: Array<{ clip: AudioClip; source: SourceRef }>;
   /** Image overlays with decoded bitmaps. */
   images: Array<{ clip: ImageClip; bitmap: ImageBitmap }>;
+  /**
+   * 2.4: "Video phủ" clips (draw order: row, then start). Video overlays are
+   * decoded from their own file (one Input each); picture overlays come as a
+   * bitmap. Their audio is part of `music`.
+   */
+  overlays: Array<{ clip: OverlayClip; srcW: number; srcH: number; source?: SourceRef; bitmap?: ImageBitmap }>;
   /** Pictures of image clips on the main track (by asset id). */
   mainImages: Array<{ assetId: string; bitmap: ImageBitmap }>;
   /** Burned-in subtitles (null = none). */
   subtitles: { cues: SubtitleCue[]; style: SubtitleStyle } | null;
-  /** Font files for the subtitle font inside the worker. */
+  /** Font files for the subtitle font inside the worker (subtitles, window titles of overlays). */
   fonts: Array<{ url: string; weight: string; unicodeRange?: string }>;
 }
 
@@ -34,5 +40,5 @@ export type ExportWorkerIn =
 export type ExportWorkerOut =
   | { type: 'chunk'; id: number; position: number; data: Uint8Array }
   | { type: 'progress'; value: number; detail: string }
-  | { type: 'done'; duration: number; frames: number; audioEncoder: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number } }
+  | { type: 'done'; duration: number; frames: number; audioEncoder: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number } }
   | { type: 'error'; message: string };

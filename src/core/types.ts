@@ -1,7 +1,7 @@
 // Core data model. Everything here is plain JSON-serialisable data.
 // See docs/timeline-schema.md for the on-disk (.timeline.json) description.
 
-export const PROJECT_SCHEMA_VERSION = 4;
+export const PROJECT_SCHEMA_VERSION = 5;
 
 export type AspectPresetId = '9:16' | '3:4' | 'free' | (string & {});
 
@@ -29,6 +29,12 @@ export interface SourceInfo {
   hasAudio: boolean;
   /** Absolute path (Electron only). Never set on the web build. */
   path?: string;
+  /**
+   * 2.4 (Electron): H.264 copy made with FFmpeg because the browser engine
+   * cannot decode the original (HEVC, ProRes…). Preview and export read it;
+   * name / size / hash1mb / path still describe the original file.
+   */
+  proxyPath?: string;
   lastModified?: number;
 }
 
@@ -239,14 +245,88 @@ export interface SubtitleTrack extends TrackBase {
   style: SubtitleStyle;
 }
 
-export type Track = VideoTrack | LinkedAudioTrack | MusicTrack | ImageTrack | SubtitleTrack;
+
+// ---------------- 2.4: "Video phủ" (overlay video lane) ----------------
+
+/** Device frame drawn around an overlay: none, a macOS window (3 dots) or a phone. */
+export type OverlayFrame = 'none' | 'mac' | 'phone';
+/** Easing from a keyframe to the next one. */
+export type OverlayEase = 'linear' | 'ease' | 'in' | 'out';
+
+/** Animatable properties of an overlay. */
+export interface OverlayPose {
+  /** Centre in the output frame (0..1, may go outside to slide in / out). */
+  x: number;
+  y: number;
+  /** Width of the whole card (frame included) / output width. */
+  w: number;
+  /** In-plane rotation (degrees). */
+  rotation: number;
+  /** 0..1 */
+  opacity: number;
+}
+
+export interface OverlayKeyframe extends OverlayPose {
+  /** Seconds from the start of the overlay on the timeline. */
+  t: number;
+  /** Easing towards the next keyframe (default "ease"). */
+  ease?: OverlayEase;
+}
+
+/**
+ * A second video (screen recording, B-roll) or a picture from the media
+ * library, drawn over the main video in a card: position / size / rotation /
+ * opacity (static or keyframed), rounded corners, border, shadow, a device
+ * frame and a 3D tilt. Its own audio is mixed in (volume).
+ */
+export interface OverlayClip extends OverlayPose {
+  id: string;
+  assetId: string;
+  /** In / out inside the file (s). Pictures: 0..duration. */
+  sourceStart: number;
+  sourceEnd: number;
+  /** Timeline position (s). */
+  start: number;
+  /** 0.25..4 (pictures: 1). */
+  speed: number;
+  /** 0..2 */
+  volume: number;
+  /** Layer in the lane (0 = bottom). */
+  row: number;
+  /** Empty = the static pose above. Sorted by t. */
+  keyframes: OverlayKeyframe[];
+  /** Corner radius: fraction of the card's shorter side (0..0.5). */
+  radius: number;
+  /** Border width: fraction of the output width (0..0.03). */
+  border: number;
+  borderColor: string;
+  /** Drop shadow strength 0..1. */
+  shadow: number;
+  frame: OverlayFrame;
+  /** macOS window: dark (default) or light title bar. */
+  frameTheme?: 'dark' | 'light';
+  /** macOS window title (optional). */
+  frameTitle?: string;
+  /** 3D tilt in degrees (-60..60): around the horizontal axis (X) and the vertical axis (Y). */
+  tiltX: number;
+  tiltY: number;
+  groupId?: string;
+}
+
+export interface OverlayTrack extends TrackBase {
+  kind: 'overlay';
+  clips: OverlayClip[];
+}
+
+export type Track = VideoTrack | LinkedAudioTrack | MusicTrack | ImageTrack | SubtitleTrack | OverlayTrack;
 export type TrackKind = Track['kind'];
 export type TrackOf<K extends TrackKind> = Extract<Track, { kind: K }>;
 
-/** Imported audio / image file. The bytes stay on the user's machine. */
+/** Imported audio / image / video file. The bytes stay on the user's machine. */
 export interface MediaAsset {
   id: string;
-  kind: 'audio' | 'image';
+  /** 2.4: "video" = a second video (screen recording, B-roll) for the overlay lane. */
+  kind: 'audio' | 'image' | 'video';
   name: string;
   size: number;
   /** SHA-256 (hex) of the first 1 MiB. */
@@ -259,6 +339,12 @@ export interface MediaAsset {
   path?: string;
   /** Small images are embedded as a data URL so the project is portable. */
   embed?: string;
+  /** 2.4, video: frame rate, audio presence, codec. */
+  fps?: number;
+  hasAudio?: boolean;
+  videoCodec?: string | null;
+  /** 2.4, video (Electron): H.264 proxy made with FFmpeg (see SourceInfo.proxyPath). */
+  proxyPath?: string;
 }
 
 export interface Interval {
@@ -379,6 +465,10 @@ export interface ExportSettings {
   quality: ExportQuality;
   /** Draw the subtitle track into the picture. */
   burnSubtitles: boolean;
+  /** 2.4 (desktop app, FFmpeg): normalise the loudness of the exported file to −14 LUFS (2-pass loudnorm). */
+  loudnorm?: boolean;
+  /** 2.4 (desktop app, FFmpeg): reduce steady background noise under the voice (afftdn). */
+  denoise?: boolean;
 }
 
 export interface ShortSettings {

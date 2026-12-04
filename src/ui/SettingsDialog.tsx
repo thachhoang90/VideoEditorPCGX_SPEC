@@ -8,6 +8,7 @@ import { testElevenLabsKey } from '../ai/elevenlabs';
 import { testGeminiKey } from '../ai/gemini';
 import { electron } from '../platform/electron';
 import { GEMINI } from '../config/app';
+import { ToolsSection } from './ToolsSection';
 
 const LANGS = [
   { id: 'vi', label: 'Tiếng Việt' },
@@ -175,6 +176,8 @@ export function SettingsDialog() {
           Hỏi lại xác nhận gửi dữ liệu
         </button>
       </div>
+      <hr className="settings-sep" />
+      <ToolsSection />
       <div className="author-line" data-testid="settings-author">
         {APP_NAME} · {authorLine()}
       </div>

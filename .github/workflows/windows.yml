@@ -1,0 +1,75 @@
+# Windows: build the installer (NSIS, per user, with FFmpeg / ffprobe / yt-dlp)
+# and the portable "lite" .exe, then test install → update → uninstall on
+# windows-latest. A pushed tag v* also publishes both to a GitHub Release with
+# latest.yml (what the app's updater reads).
+#   git tag v2.4.0 && git push origin v2.4.0
+name: Windows build, install test, release
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - name: Set version from tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: npm version --no-git-tag-version "${GITHUB_REF_NAME#v}" --allow-same-version
+      - run: npm run build:electron
+      - name: Tools for the installer (FFmpeg 8.1.1 essentials, yt-dlp; pinned SHA-256)
+        run: node scripts/fetch-tools.mjs
+      - name: Installer (NSIS)
+        run: npx electron-builder --win nsis -c electron-builder.nsis.yml --publish never
+      - name: Portable lite (no tools)
+        run: npx electron-builder --win portable --publish never
+      - name: Test-only newer installer for the update test (99.0.0, not published)
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: npx electron-builder --win nsis -c tests/ci/electron-builder.next.yml --publish never
+      - name: Install → run → update → uninstall
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        run: node tests/install-smoke.cjs release release-next
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: install-test
+          path: test-results/
+          if-no-files-found: ignore
+      - name: Upload builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-builds
+          path: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+      - name: Publish to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
+          generate_release_notes: true

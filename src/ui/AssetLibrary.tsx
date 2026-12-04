@@ -1,14 +1,16 @@
-// Media library tab (audio or images): import, list, drag to the timeline.
+// Media library (audio, images, 2.4: secondary videos): import, list, drag to the timeline.
 import { useRef, useState } from 'react';
-import { Upload, Plus, Trash, Play, Square, Replace, AlertTriangle, Film } from 'lucide-react';
+import { Upload, Plus, Trash, Play, Square, Replace, AlertTriangle, Film, Layers } from 'lucide-react';
 import { useEditor } from '../state/store';
 import { usePlayback } from '../state/playback';
-import { useAssets, AUDIO_ACCEPT, IMAGE_ACCEPT } from '../media/assets';
-import { ASSET_DND_TYPE, addAssetAtPlayhead, importAssets, insertImageOnMainTrack, relinkAssetWithFile, removeAssetFromProject } from '../state/assetActions';
+import { useAssets, AUDIO_ACCEPT, IMAGE_ACCEPT, VIDEO_ACCEPT } from '../media/assets';
+import { ASSET_DND_TYPE, addAssetAtPlayhead, addOverlayAt, importAssets, insertImageOnMainTrack, relinkAssetWithFile, removeAssetFromProject } from '../state/assetActions';
 import { formatBytes, formatDuration } from '../core/format';
 import type { MediaAsset } from '../core/types';
 
-export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
+const ACCEPT: Record<MediaAsset['kind'], string> = { audio: AUDIO_ACCEPT, image: IMAGE_ACCEPT, video: VIDEO_ACCEPT };
+
+export function AssetLibrary({ kind }: { kind: 'audio' | 'image' | 'video' }) {
   const allAssets = useEditor((s) => s.doc.assets);
   const assets = allAssets.filter((a) => a.kind === kind);
   const rts = useAssets((s) => s.map);
@@ -17,6 +19,7 @@ export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
   const [playing, setPlaying] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const isAudio = kind === 'audio';
+  const isVideo = kind === 'video';
 
   const preview = (a: MediaAsset) => {
     audioRef.current?.pause();
@@ -39,7 +42,7 @@ export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
         ref={inputRef}
         type="file"
         multiple
-        accept={isAudio ? AUDIO_ACCEPT : IMAGE_ACCEPT}
+        accept={ACCEPT[kind]}
         style={{ display: 'none' }}
         data-testid={`${kind}-input`}
         onChange={(e) => {
@@ -67,10 +70,15 @@ export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
         }}
       >
         <Upload size={18} />
-        <div style={{ fontWeight: 600, marginTop: 4 }}>{isAudio ? 'Tải âm thanh lên' : 'Tải ảnh lên'}</div>
-        <div className="hint">{isAudio ? 'MP3, WAV, M4A/AAC, OGG/Opus, FLAC' : 'PNG, JPG, WebP, GIF, SVG (logo, hình minh họa)'}</div>
+        <div style={{ fontWeight: 600, marginTop: 4 }}>{isAudio ? 'Tải âm thanh lên' : isVideo ? 'Thêm video phụ' : 'Tải ảnh lên'}</div>
+        <div className="hint">{isAudio ? 'MP3, WAV, M4A/AAC, OGG/Opus, FLAC' : isVideo ? 'Quay màn hình, B-roll: MP4, MOV, WebM (HEVC: app desktop tạo bản proxy)' : 'PNG, JPG, WebP, GIF, SVG (logo, hình minh họa)'}</div>
       </div>
-      {assets.length > 0 && <div className="hint" style={{ margin: '8px 0 4px' }}>Kéo xuống timeline{isAudio ? ' (thả vào làn Âm thanh gốc để thay thế, làn Âm thanh thêm để trộn chung)' : ' (thả vào làn Video để chèn giữa video, làn Ảnh để phủ lên hình)'} hoặc bấm "+".</div>}
+      {assets.length > 0 && (
+        <div className="hint" style={{ margin: '8px 0 4px' }}>
+          Kéo xuống timeline
+          {isAudio ? ' (thả vào làn Âm thanh gốc để thay thế, làn Âm thanh thêm để trộn chung)' : isVideo ? ' (làn Video phủ: nằm trên hình chính, có khung, bo góc, keyframe)' : ' (thả vào làn Video để chèn giữa video, làn Video phủ để có khung và keyframe, làn Ảnh để phủ lên hình)'} hoặc bấm "+".
+        </div>
+      )}
       <div className={isAudio ? 'asset-list' : 'asset-grid'}>
         {assets.map((a) => {
           const rt = rts[a.id];
@@ -91,13 +99,23 @@ export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
                 <button className="btn ghost icon tiny" disabled={!rt?.url} onClick={() => preview(a)} title="Nghe thử">
                   {playing === a.id ? <Square size={12} /> : <Play size={12} />}
                 </button>
+              ) : isVideo ? (
+                <div className="asset-thumb video">{rt?.thumb ? <img src={rt.thumb} alt="" draggable={false} /> : bad ? <AlertTriangle size={16} /> : <Film size={16} />}</div>
               ) : (
                 <div className="asset-thumb">{rt?.url ? <img src={rt.url} alt="" draggable={false} /> : <AlertTriangle size={16} />}</div>
               )}
               <div className="asset-info">
                 <div className="asset-name">{a.name}</div>
                 <div className="hint">
-                  {bad ? (rt.status === 'missing' ? 'Thiếu file — chọn lại' : rt.error) : isAudio ? `${formatDuration(a.duration ?? 0)} · ${formatBytes(a.size)}` : `${a.width}×${a.height} · ${formatBytes(a.size)}`}
+                  {bad
+                    ? rt.status === 'missing'
+                      ? 'Thiếu file — chọn lại'
+                      : rt.error
+                    : isAudio
+                      ? `${formatDuration(a.duration ?? 0)} · ${formatBytes(a.size)}`
+                      : isVideo
+                        ? `${a.width}×${a.height} · ${formatDuration(a.duration ?? 0)}${a.hasAudio ? '' : ' · không tiếng'}${rt?.proxy ? ' · proxy H.264' : ''}`
+                        : `${a.width}×${a.height} · ${formatBytes(a.size)}`}
                 </div>
               </div>
               <div className="asset-actions">
@@ -105,7 +123,7 @@ export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
                   <RelinkButton asset={a} />
                 ) : (
                   <>
-                    <button className="btn ghost icon tiny" onClick={() => addAssetAtPlayhead(a.id)} title="Thêm vào timeline tại kim phát" data-testid="asset-add">
+                    <button className="btn ghost icon tiny" onClick={() => addAssetAtPlayhead(a.id)} title={isVideo ? 'Thêm vào làn Video phủ tại kim phát' : 'Thêm vào timeline tại kim phát'} data-testid="asset-add">
                       <Plus size={13} />
                     </button>
                     {isAudio && (
@@ -113,7 +131,12 @@ export function AssetLibrary({ kind }: { kind: 'audio' | 'image' }) {
                         <Replace size={13} />
                       </button>
                     )}
-                    {!isAudio && (
+                    {kind === 'image' && (
+                      <button className="btn ghost icon tiny" onClick={() => addOverlayAt(a, usePlayback.getState().time)} title="Thêm vào làn Video phủ (khung điện thoại / cửa sổ, keyframe)" data-testid="asset-add-overlay">
+                        <Layers size={13} />
+                      </button>
+                    )}
+                    {kind === 'image' && (
                       <button
                         className="btn ghost icon tiny"
                         onClick={() => insertImageOnMainTrack(a, usePlayback.getState().time)}
@@ -144,7 +167,7 @@ function RelinkButton({ asset }: { asset: MediaAsset }) {
       <input
         ref={ref}
         type="file"
-        accept={asset.kind === 'audio' ? AUDIO_ACCEPT : IMAGE_ACCEPT}
+        accept={ACCEPT[asset.kind]}
         style={{ display: 'none' }}
         onChange={(e) => {
           const f = e.target.files?.[0];

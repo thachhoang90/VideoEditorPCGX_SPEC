@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-electron/
 release/
+release-next/
 public/mediapipe/
 tests/fixtures/*.mp4
 tests/fixtures/*.mkv
@@ -9,6 +10,7 @@ tests/fixtures/*.webm
 tests/fixtures/*.json
 tests/fixtures/*.mp3
 tests/fixtures/*.png
+tests/fixtures/*.m4a
 !tests/fixtures/README.md
 test-results/
 playwright-report/
@@ -17,3 +19,4 @@ samples/
 .env.local
 *.log
 .DS_Store
+build/tools/

@@ -8,7 +8,9 @@
 #       tri(s) = 1 - |2*frac(s) - 1|, u = t - 36k
 #       P = [12, 10, 14, 9, 12], PHASE = [0, 0.5, 0.25, 0.75, 0.1]
 #     - audio: 880 Hz beep for 1.5 s, then 1.5 s silence, repeating
-#   tests/fixtures/sample_hevc.mp4  short HEVC clip (unsupported-codec message)
+#   tests/fixtures/sample_hevc.mp4  short HEVC clip (unsupported-codec message; 2.4: H.264 proxy)
+#   tests/fixtures/screen_rec.mp4   2.4: 1280x800 "screen recording" for the "Video phủ" lane
+#   tests/fixtures/yt_audio_only.m4a 2.4: separate sound stream (fake YouTube merged download)
 #   tests/fixtures/long_60min.mp4   (with --long) the 3-min file looped to 60 min
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -69,6 +71,22 @@ fi
 if [ ! -f "$OUT/logo2.png" ]; then
   ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0x2040ff:s=200x100:d=1" -frames:v 1 "$OUT/logo2.png"
   echo "Đã tạo $OUT/logo2.png"
+fi
+
+# 2.4: a "screen recording" for the "Video phủ" lane (16:10, detailed moving
+# picture to compare preview and export frames) with a quiet 660 Hz tone
+if [ ! -f "$OUT/screen_rec.mp4" ]; then
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=s=1280x800:r=30:d=8" \
+    -f lavfi -i "sine=f=660:d=8:sample_rate=48000" \
+    -filter_complex "[1:a]volume=0.12[a]" -map 0:v -map "[a]" \
+    -c:v libx264 -pix_fmt yuv420p -preset veryfast -crf 20 -g 30 -c:a aac -b:a 96k -ac 2 -shortest -movflags +faststart "$OUT/screen_rec.mp4"
+  echo "Đã tạo $OUT/screen_rec.mp4"
+fi
+# 2.4: what YouTube serves for "best quality" comes as two streams; the fake
+# yt-dlp merges this sound with the picture of zoom_12s.mp4 using the app's ffmpeg
+if [ ! -f "$OUT/yt_audio_only.m4a" ]; then
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=440:d=6:sample_rate=48000" -vn -c:a aac -b:a 96k "$OUT/yt_audio_only.m4a"
+  echo "Đã tạo $OUT/yt_audio_only.m4a"
 fi
 
 if [ "${1:-}" = "--long" ] && [ ! -f "$OUT/long_60min.mp4" ]; then

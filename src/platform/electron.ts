@@ -15,6 +15,50 @@ export interface ElectronHttpResponse {
   body: string;
 }
 
+/** 2.4: command line tools the desktop app uses. */
+export type ToolName = 'ffmpeg' | 'ffprobe' | 'yt-dlp';
+
+export interface ToolInfo {
+  name: ToolName;
+  /** null = not found. */
+  path: string | null;
+  version: string | null;
+  /** Where it was found: $PCGX_* (tests), shipped with the app, the app's data folder, or the system PATH. */
+  origin: 'env' | 'bundled' | 'data' | 'system' | null;
+  license: string;
+  /** Where its source code / licence is published. */
+  sourceUrl: string;
+}
+
+export interface ToolsStatus {
+  tools: ToolInfo[];
+  /** Folder where the app keeps its own tools (yt-dlp updates, a user-supplied ffmpeg). */
+  dataDir: string;
+  /** "full" = installer with FFmpeg / yt-dlp; "lite" = portable without them. */
+  edition: 'full' | 'lite';
+  appVersion: string;
+}
+
+export type ToolJobResult<T> = ({ ok: true } & T) | { ok: false; code: 'NO_FFMPEG' | 'FAILED' | 'CANCELLED'; message: string; detail?: string };
+
+export interface ToolsProgress {
+  job: 'proxy' | 'audio' | 'ytdlp';
+  pct: number;
+  stage?: string;
+}
+
+/** 2.4: app self-update (installer build: download + install; portable: only tells). */
+export interface AppUpdateState {
+  state: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error' | 'unsupported';
+  version?: string;
+  current: string;
+  /** Installer build only: the update can be downloaded and installed by the app. */
+  canInstall: boolean;
+  pct?: number;
+  message?: string;
+  url?: string;
+}
+
 export interface PcgxBridge {
   isElectron: true;
   platform: string;
@@ -49,6 +93,23 @@ export interface PcgxBridge {
   styleCancel(): Promise<void>;
   styleCleanup(dir: string): Promise<boolean>;
   onStyleProgress(cb: (p: { pct: number }) => void): void;
+  /** 2.4: tools (Cài đặt → Công cụ). */
+  toolsStatus(): Promise<ToolsStatus>;
+  toolsCheckYtdlp(): Promise<{ current: string | null; latest: string | null; error?: string }>;
+  toolsUpdateYtdlp(): Promise<{ ok: boolean; version: string | null; message: string }>;
+  toolsOpenFolder(): Promise<void>;
+  toolsCancel(): Promise<void>;
+  onToolsProgress(cb: (p: ToolsProgress) => void): void;
+  /** H.264 proxy of a video the app cannot decode (kept in the data folder, reused). */
+  makeProxy(input: string): Promise<ToolJobResult<{ path: string; reused: boolean }>>;
+  /** Exported file: loudness normalisation (−14 LUFS, 2 passes) and / or voice noise reduction, in place. */
+  audioPost(file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }): Promise<ToolJobResult<{ before?: number; after?: number }>>;
+  updateState(): Promise<AppUpdateState>;
+  updateCheck(): Promise<AppUpdateState>;
+  updateDownload(): Promise<AppUpdateState>;
+  updateInstall(): Promise<void>;
+  onUpdateState(cb: (s: AppUpdateState) => void): void;
+  openExternal(url: string): Promise<void>;
 }
 
 declare global {

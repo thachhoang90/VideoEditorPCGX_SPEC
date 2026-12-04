@@ -12,6 +12,8 @@ import type {
   CropKeyframe,
   ImageClip,
   MediaAsset,
+  OverlayClip,
+  OverlayKeyframe,
   ProjectDoc,
   ProjectFile,
   SubtitleCue,
@@ -21,6 +23,7 @@ import type {
 import { PROJECT_SCHEMA_VERSION } from './types';
 import { clampSpeed, packTrack, uid } from './timeline';
 import { assignImageRows, DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks, MAX_IMAGE_ROWS } from './tracks';
+import { clampPose, DEFAULT_OVERLAY_STYLE, MAX_OVERLAY_ROWS, resolveOverlayRows } from './overlay';
 
 export function newProject(name = 'Dự án mới'): ProjectDoc {
   return {
@@ -209,6 +212,13 @@ export function parseProject(text: string): ProjectFile {
           tracks.push({ id, kind: 'image', name: name || 'Ảnh', hidden: !!t.hidden, clips });
           break;
         }
+        case 'overlay': {
+          // 2.4: overlapping overlays of one row are moved to free rows
+          let clips = list.map(parseOverlayClip).filter((c): c is OverlayClip => !!c);
+          clips = resolveOverlayRows(clips, clips.map((c) => c.id));
+          tracks.push({ id, kind: 'overlay', name: name || 'Video phủ', muted: !!t.muted, hidden: !!t.hidden, clips: clips.sort((a, b) => a.start - b.start) });
+          break;
+        }
         case 'subtitle':
           tracks.push({
             id,
@@ -251,6 +261,7 @@ export function parseProject(text: string): ProjectFile {
           audioCodec: typeof src.audioCodec === 'string' ? src.audioCodec : null,
           hasAudio: src.hasAudio !== false,
           path: typeof src.path === 'string' ? src.path : undefined,
+          proxyPath: typeof src.proxyPath === 'string' && src.proxyPath ? src.proxyPath : undefined,
           lastModified: typeof src.lastModified === 'number' ? src.lastModified : undefined,
         }
       : null,
@@ -269,6 +280,8 @@ export function parseProject(text: string): ProjectFile {
         ? migrated.exportSettings.quality
         : base.exportSettings.quality,
       burnSubtitles: migrated.exportSettings?.burnSubtitles !== false,
+      ...(migrated.exportSettings?.loudnorm === true ? { loudnorm: true } : {}),
+      ...(migrated.exportSettings?.denoise === true ? { denoise: true } : {}),
     },
     short: { ...base.short, ...(typeof migrated.short === 'object' ? migrated.short : {}) },
     manualShort: { ...base.manualShort, ...(typeof migrated.manualShort === 'object' ? migrated.manualShort : {}) },
@@ -289,7 +302,9 @@ export function parseProject(text: string): ProjectFile {
  * groupId (all optional, nothing to convert). v3 → v4 (2.3.8): clips may carry
  * transitionIn and fx, the subtitle style boxColor / uppercase / wordsPerLine…,
  * the clean-up log topic / sections / smooth and the reasons offscript /
- * manual (all optional).
+ * manual (all optional). v4 → v5 (2.4): video assets, the "overlay" track
+ * ("Video phủ") and source.proxyPath (all new, nothing to convert; older
+ * files get an empty overlay track from ensureTracks).
  */
 function migrate(raw: any, version: number): any {
   if (version < 2) return { ...raw, assets: raw.assets ?? [] };
@@ -360,8 +375,51 @@ function parseCleanupLog(v: any): CleanupLog | undefined {
   return log;
 }
 
+const EASES = ['linear', 'ease', 'in', 'out'];
+
+function parseOverlayClip(v: any): OverlayClip | null {
+  if (!v || typeof v !== 'object' || typeof v.assetId !== 'string') return null;
+  const s = Math.max(0, num(v.sourceStart, 'sourceStart', 0));
+  const e = num(v.sourceEnd, 'sourceEnd', 0);
+  if (e - s < 0.05) return null;
+  const pose = clampPose({ x: num(v.x, 'x', 0.5), y: num(v.y, 'y', 0.5), w: num(v.w, 'w', 0.86), rotation: num(v.rotation, 'rotation', 0), opacity: num(v.opacity, 'opacity', 1) });
+  const kfs: OverlayKeyframe[] = (Array.isArray(v.keyframes) ? v.keyframes : [])
+    .filter((k: any) => k && typeof k === 'object')
+    .map((k: any) => {
+      const kf: OverlayKeyframe = { t: Math.max(0, num(k.t, 'keyframe.t', 0)), ...clampPose({ x: num(k.x, 'x', pose.x), y: num(k.y, 'y', pose.y), w: num(k.w, 'w', pose.w), rotation: num(k.rotation, 'rotation', pose.rotation), opacity: num(k.opacity, 'opacity', pose.opacity) }) };
+      if (EASES.includes(k.ease)) kf.ease = k.ease;
+      return kf;
+    })
+    .sort((a: OverlayKeyframe, b: OverlayKeyframe) => a.t - b.t);
+  const lim = (x: unknown, lo: number, hi: number, d: number) => Math.min(hi, Math.max(lo, num(x, 'overlay', d)));
+  const clip: OverlayClip = {
+    id: str(v.id) || uid('o'),
+    assetId: v.assetId,
+    sourceStart: s,
+    sourceEnd: e,
+    start: Math.max(0, num(v.start, 'start', 0)),
+    speed: clampSpeed(num(v.speed, 'speed', 1)),
+    volume: lim(v.volume, 0, 2, 1),
+    row: Math.min(MAX_OVERLAY_ROWS - 1, Math.max(0, Math.round(num(v.row, 'row', 0)))),
+    ...pose,
+    keyframes: kfs,
+    radius: lim(v.radius, 0, 0.5, DEFAULT_OVERLAY_STYLE.radius),
+    border: lim(v.border, 0, 0.03, 0),
+    borderColor: /^#[0-9a-f]{6}$/i.test(v.borderColor) ? v.borderColor : DEFAULT_OVERLAY_STYLE.borderColor,
+    shadow: lim(v.shadow, 0, 1, DEFAULT_OVERLAY_STYLE.shadow),
+    frame: v.frame === 'mac' || v.frame === 'phone' ? v.frame : 'none',
+    tiltX: lim(v.tiltX, -60, 60, 0),
+    tiltY: lim(v.tiltY, -60, 60, 0),
+  };
+  if (v.frameTheme === 'light' || v.frameTheme === 'dark') clip.frameTheme = v.frameTheme;
+  if (typeof v.frameTitle === 'string' && v.frameTitle) clip.frameTitle = v.frameTitle.slice(0, 80);
+  if (optStr(v.groupId)) clip.groupId = v.groupId;
+  return clip;
+}
+
 function parseAsset(v: any): MediaAsset | null {
-  if (!v || typeof v !== 'object' || typeof v.id !== 'string' || (v.kind !== 'audio' && v.kind !== 'image')) return null;
+  if (!v || typeof v !== 'object' || typeof v.id !== 'string' || !['audio', 'image', 'video'].includes(v.kind)) return null;
+  const video = v.kind === 'video';
   return {
     id: v.id,
     kind: v.kind,
@@ -374,6 +432,14 @@ function parseAsset(v: any): MediaAsset | null {
     height: typeof v.height === 'number' ? v.height : undefined,
     path: typeof v.path === 'string' ? v.path : undefined,
     embed: typeof v.embed === 'string' && v.embed.startsWith('data:image/') ? v.embed : undefined,
+    ...(video
+      ? {
+          fps: typeof v.fps === 'number' ? v.fps : undefined,
+          hasAudio: v.hasAudio === true,
+          videoCodec: typeof v.videoCodec === 'string' ? v.videoCodec : null,
+          proxyPath: typeof v.proxyPath === 'string' && v.proxyPath ? v.proxyPath : undefined,
+        }
+      : {}),
   };
 }
 

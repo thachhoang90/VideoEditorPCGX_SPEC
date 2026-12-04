@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Captions, Download, FilePlus2, FolderOpen, GraduationCap, Redo2, Save, Settings, Undo2 } from 'lucide-react';
+import { ArrowUpCircle, Captions, Download, FilePlus2, FolderOpen, GraduationCap, Redo2, Save, Settings, Undo2 } from 'lucide-react';
 import { openStyleLearn } from '../state/styleActions';
 import { HelpButton } from './HelpDialog';
 import { autoSubtitles, subtitlesAvailable } from '../state/subtitleActions';
 import { useSettings } from '../storage/settings';
 import { hideTip, showTip } from './tooltip';
 import { setDialog, useEditor } from '../state/store';
+import { useAppUpdate } from '../state/appUpdate';
 import { createNewProject, openProjectDialog, saveProject } from '../state/actions';
 import { mainClips } from '../core/timeline';
 import { APP_NAME } from '../config/app';
@@ -82,13 +83,26 @@ export function TopBar() {
         <GraduationCap size={16} /> AI học phong cách
       </button>
       <HelpButton />
-      <button className="btn ghost" onClick={() => setDialog('settings', true)} title="Cài đặt API và tùy chọn">
+      <UpdateBadge />
+      <button className="btn ghost" onClick={() => setDialog('settings', true)} title="Cài đặt API, công cụ, cập nhật ứng dụng">
         <Settings size={16} /> Cài đặt
       </button>
       <button className="btn primary" disabled={!canExport} onClick={() => setDialog('export', true)} data-testid="open-export">
         <Download size={16} /> Xuất video
       </button>
     </header>
+  );
+}
+
+/** 2.4: a newer version was found (start-up check, desktop only). */
+function UpdateBadge() {
+  const s = useAppUpdate((x) => x.s);
+  if (!s || (s.state !== 'available' && s.state !== 'ready' && s.state !== 'downloading')) return null;
+  const text = s.state === 'ready' ? `Cài bản ${s.version ?? 'mới'}` : s.state === 'downloading' ? `Đang tải ${Math.round((s.pct ?? 0) * 100)}%` : `Có bản ${s.version ?? 'mới'}`;
+  return (
+    <button className="btn ghost update-badge" onClick={() => setDialog('settings', true)} title="Mở Cài đặt → Cập nhật ứng dụng" data-testid="update-badge">
+      <ArrowUpCircle size={16} /> {text}
+    </button>
   );
 }
 

@@ -1,4 +1,4 @@
-// Electron main process for the Windows portable build.
+// Electron main process (Windows installer + portable build; 2.4: tools and updates).
 // The web app (dist/) is served from the privileged scheme app://bundle/ so it
 // runs in a secure context exactly like the web version (Workers, WASM,
 // WebCodecs). Local videos are served from media://local/<token> with HTTP
@@ -11,6 +11,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { explainYtdlp, logTail as tail, supportsJsRuntimes } from './ytdlp';
+import { audioPost, autoUpdateYtdlp, cancelJob, checkYtdlp, findTool as findBundledTool, makeProxy, openToolsFolder, seedYtdlp, setWindowGetter, toolsStatus, updateYtdlp } from './tools';
+import { YT_MERGED_FORMAT, ytdlpMergeArgs } from './toolsCore';
+import { checkUpdate, downloadUpdate, initUpdater, installUpdate, updateState } from './updater';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } },
@@ -284,6 +287,7 @@ function registerIpc(): void {
     httpAborts.get(id)?.abort();
   });
   registerStyleIpc();
+  registerToolsIpc();
   ipcMain.on('app:close-ready', () => {
     allowClose = true;
     win?.close();
@@ -295,6 +299,10 @@ app.whenReady().then(() => {
   protocol.handle('media', serveMedia);
   registerIpc();
   createWindow();
+  setWindowGetter(() => win);
+  initUpdater(() => win);
+  // the shipped yt-dlp goes to the data folder and keeps itself up to date (weekly)
+  setTimeout(() => void autoUpdateYtdlp(), 20_000);
 });
 
 app.on('window-all-closed', () => app.quit());
@@ -370,6 +378,8 @@ function runTool(bin: string, args: string[], onLine?: (l: string) => void, extr
 }
 
 async function findTool(): Promise<{ path: string; version: string; bundled: boolean } | null> {
+  // 2.4: the installer ships yt-dlp; copy it to the data folder (where it can update itself)
+  await seedYtdlp().catch(() => {});
   const candidates = [process.env.PCGX_YTDLP, bundledTool(), 'yt-dlp'].filter((x): x is string => !!x);
   for (const c of candidates) {
     try {
@@ -434,8 +444,9 @@ interface FetchResult {
 }
 
 /** One yt-dlp run: format selector → <dir>/<prefix>.<ext>. */
-async function fetchOnce(tool: string, url: string, dir: string, format: string, prefix: string, js: string | null, progress: (p: number) => void): Promise<FetchResult> {
+async function fetchOnce(tool: string, url: string, dir: string, format: string, prefix: string, js: string | null, progress: (p: number) => void, extra: string[] = []): Promise<FetchResult> {
   const args = [
+    ...extra,
     '--no-playlist',
     '--no-part',
     '--no-mtime',
@@ -477,7 +488,7 @@ async function fetchOnce(tool: string, url: string, dir: string, format: string,
 }
 
 type DownloadResult =
-  | { ok: true; dir: string; path: string; audioPath?: string; title: string; notes: string[] }
+  | { ok: true; dir: string; path: string; audioPath?: string; title: string; notes: string[]; merged?: boolean }
   | { ok: false; code: 'NO_TOOL' | 'FAILED' | 'CANCELLED'; message: string; detail?: string; canUpdate?: boolean };
 
 async function downloadYoutube(rawUrl: string): Promise<DownloadResult> {
@@ -502,6 +513,16 @@ async function downloadYoutube(rawUrl: string): Promise<DownloadResult> {
   };
   const attempt = async (): Promise<DownloadResult | null> => {
     const js = supportsJsRuntimes(tool!.version) ? await electronAsNode() : null;
+    // 0. 2.4: with FFmpeg (shipped with the installer): best picture + best
+    //    sound (up to 1080p), merged into one MP4
+    const ff = await findBundledTool('ffmpeg');
+    if (ff.path) {
+      const m = await fetchOnce(tool!.path, url, dir, YT_MERGED_FORMAT, 'video', js, send, ytdlpMergeArgs(ff.path));
+      logs.push(m.log);
+      if (styleCancelled) return fail('CANCELLED');
+      if (m.ok) return { ok: true, dir, path: m.file!, title: m.title ?? '', notes, merged: true };
+      await clearDir();
+    }
     // 1. one file with picture + sound (≤ 720p is plenty for measuring)
     const single = 'b[ext=mp4][height<=720]/b[height<=720]/b[ext=mp4]/b';
     let r = await fetchOnce(tool!.path, url, dir, single, 'video', js, send);
@@ -560,6 +581,31 @@ async function installTool(): Promise<{ path: string; version: string }> {
   const t = await findTool();
   if (!t) throw new Error('Đã tải yt-dlp nhưng không chạy được (phần mềm diệt virus có thể đã chặn).');
   return t;
+}
+
+// ---------------- 2.4: tools (FFmpeg, ffprobe, yt-dlp) and app updates ----------------
+
+function registerToolsIpc(): void {
+  handle('tools:status', () => toolsStatus());
+  handle('tools:checkYtdlp', () => checkYtdlp());
+  handle('tools:updateYtdlp', () => updateYtdlp(installTool));
+  handle('tools:openFolder', async () => {
+    await openToolsFolder();
+  });
+  handle('tools:cancel', () => cancelJob());
+  handle('tools:proxy', (input: string) => makeProxy(String(input)));
+  handle('tools:audioPost', (file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }) =>
+    audioPost(String(file), { loudnorm: !!opts?.loudnorm, denoise: !!opts?.denoise, audioBitrate: Number(opts?.audioBitrate) || 192000 }),
+  );
+  handle('update:state', () => updateState());
+  handle('update:check', () => checkUpdate(false));
+  handle('update:download', () => downloadUpdate());
+  handle('update:install', () => installUpdate());
+  handle('shell:openExternal', async (url: string) => {
+    // only web pages (licences, sources, the release page)
+    if (!/^https:\/\/[\w.-]+(\/|$)/.test(String(url))) throw new Error('URL không hợp lệ');
+    await shell.openExternal(String(url));
+  });
 }
 
 function registerStyleIpc(): void {

@@ -1,17 +1,18 @@
 // Properties of the selection. One item: full editor. Several items: the
 // controls apply to all of them at once (speed, volume, crop, zoom, …).
 import { useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal, Info, Gauge, Music, Image as ImageIcon, Captions, Trash, Upload, Download, Sparkles, BringToFront, SendToBack, Film, RotateCcw, FlipHorizontal2, Link2, Sun, Contrast, Droplet } from 'lucide-react';
+import { SlidersHorizontal, Info, Music, Image as ImageIcon, Captions, Trash, Upload, Download, Sparkles, BringToFront, SendToBack, Film, FlipHorizontal2, Link2, Sun, Contrast, Droplet, Layers } from 'lucide-react';
 import { useEditor, select, toast, type Selection, type SelKind } from '../state/store';
 import { usePlayback } from '../state/playback';
 import { clampSpeed, clipDuration, isImageClip, mainClips, trimClip, updateClips } from '../core/timeline';
 import { setClipCrop } from '../core/cropOps';
 import { cropCenter } from '../core/crop';
-import { formatTime } from '../core/format';
 import { assetById, items, itemEnd, MAX_IMAGE_ROWS, resolveImageRows, setSubtitleStyle, shiftImageRows, subtitleStyle, updateItems } from '../core/tracks';
 import type { AudioClip, Clip, ClipAdjust, ClipTransition, CropMode, ImageClip, SubtitleCue } from '../core/types';
 import { defaultTransitionDur, TRANSITION_LABEL } from '../core/fx';
 import { deleteSelected } from './editActions';
+import { PropSection, SliderField, SpeedControl, TimeField } from './fields';
+import { OverlayEditor } from './OverlayEditor';
 import { autoSubtitles, exportSrtFile, importSrtFile } from '../state/subtitleActions';
 
 const MODES: Array<{ id: CropMode; label: string; hint: string }> = [
@@ -21,18 +22,18 @@ const MODES: Array<{ id: CropMode; label: string; hint: string }> = [
   { id: 'fit-blur', label: 'Vừa khung + nền mờ', hint: 'Giữ nguyên toàn bộ khung gốc, nền phía sau làm mờ' },
 ];
 
-const SPEEDS = [0.5, 1, 1.5, 2, 3];
 const NO_INTERVALS: Array<{ start: number; end: number }> = [];
 
-type PTab = 'video' | 'audio' | 'image' | 'subtitle';
+type PTab = 'video' | 'audio' | 'overlay' | 'image' | 'subtitle';
 
 function tabFor(kind: SelKind): PTab {
-  return kind === 'video' ? 'video' : kind === 'audio' || kind === 'music' ? 'audio' : kind === 'image' ? 'image' : 'subtitle';
+  return kind === 'video' ? 'video' : kind === 'audio' || kind === 'music' ? 'audio' : kind === 'image' ? 'image' : kind === 'overlay' ? 'overlay' : 'subtitle';
 }
 
 const PTABS: Array<{ id: PTab; label: string; icon: React.ReactNode }> = [
   { id: 'video', label: 'Video', icon: <Film size={13} /> },
   { id: 'audio', label: 'Âm thanh', icon: <Music size={13} /> },
+  { id: 'overlay', label: 'Video phủ', icon: <Layers size={13} /> },
   { id: 'image', label: 'Ảnh', icon: <ImageIcon size={13} /> },
   { id: 'subtitle', label: 'Phụ đề', icon: <Captions size={13} /> },
 ];
@@ -62,6 +63,13 @@ export function RightPanel() {
     if (selection?.kind === 'music') body = <MusicEditor sel={selection} />;
     else if (clipIds.length) body = <AudioSegEditor ids={clipIds} />;
     else body = <div className="hint">Chọn một đoạn âm thanh gốc (làn Âm thanh gốc) hoặc âm thanh tải lên (làn Âm thanh thêm) để chỉnh âm lượng.</div>;
+  } else if (tab === 'overlay') {
+    body =
+      selection?.kind === 'overlay' ? (
+        <OverlayEditor sel={selection} />
+      ) : (
+        <div className="hint">Chọn một mục trên làn Video phủ để chỉnh khung (cửa sổ macOS, điện thoại), bo góc, bóng, nghiêng 3D, keyframe vị trí/cỡ và âm lượng. Thêm video phụ ở tab Video bên trái (mục "Video phụ").</div>
+      );
   } else if (tab === 'image') {
     body = selection?.kind === 'image' ? <ImageEditor sel={selection} /> : <div className="hint">Chọn một ảnh trên làn Ảnh để chỉnh vị trí, cỡ, độ đậm, lớp. Ảnh nằm trên làn Video thì chỉnh ở tab Video.</div>;
   } else {
@@ -91,110 +99,7 @@ export function RightPanel() {
   );
 }
 
-/** Collapsible group of controls with an optional reset button (CapCut "Cơ bản", "Điều chỉnh"…). */
-function PropSection({ title, children, onReset, testId }: { title: string; children: React.ReactNode; onReset?: () => void; testId?: string }) {
-  const [open, setOpen] = useState(true);
-  return (
-    <div className="prop-section" data-testid={testId}>
-      <div className="prop-section-head">
-        <button className="btn ghost tiny" onClick={() => setOpen(!open)} aria-expanded={open}>
-          {open ? '▾' : '▸'} {title}
-        </button>
-        <div className="grow" />
-        {onReset && (
-          <button className="btn ghost icon tiny" onClick={onReset} title="Đặt lại">
-            <RotateCcw size={12} />
-          </button>
-        )}
-      </div>
-      {open && <div className="prop-section-body">{children}</div>}
-    </div>
-  );
-}
-
 // ---------------- shared controls ----------------
-
-function SliderField(props: { label: string; min: number; max: number; step: number; value: number; onLive: (v: number) => void; commitLabel: string; testId?: string }) {
-  return (
-    <div className="field">
-      <span className="field-label">{props.label}</span>
-      <input
-        type="range"
-        min={props.min}
-        max={props.max}
-        step={props.step}
-        value={props.value}
-        data-testid={props.testId}
-        onPointerDown={() => useEditor.getState().beginGesture()}
-        onPointerUp={() => useEditor.getState().endGesture(props.commitLabel)}
-        onKeyDown={() => useEditor.getState().beginGesture()}
-        onKeyUp={() => useEditor.getState().endGesture(props.commitLabel)}
-        onChange={(e) => {
-          if (!useEditor.getState().gestureBase) useEditor.getState().beginGesture();
-          props.onLive(Number(e.target.value));
-        }}
-        onBlur={() => useEditor.getState().endGesture(props.commitLabel)}
-      />
-    </div>
-  );
-}
-
-function SpeedControl({ value, mixed, onCommit, note }: { value: number; mixed?: boolean; onCommit: (v: number, live: boolean) => void; note?: string }) {
-  return (
-    <div className="field">
-      <span className="field-label row">
-        <Gauge size={13} /> Tốc độ: {mixed ? 'khác nhau' : `${String(Math.round(value * 100) / 100).replace('.', ',')}×`}
-      </span>
-      <input
-        type="range"
-        min={Math.log(0.25)}
-        max={Math.log(4)}
-        step={0.01}
-        value={Math.log(value)}
-        data-testid="speed-slider"
-        onPointerDown={() => useEditor.getState().beginGesture()}
-        onPointerUp={() => useEditor.getState().endGesture('Đổi tốc độ')}
-        onChange={(e) => {
-          if (!useEditor.getState().gestureBase) useEditor.getState().beginGesture();
-          onCommit(Math.round(Math.exp(Number(e.target.value)) * 100) / 100, true);
-        }}
-      />
-      <div className="chips">
-        {SPEEDS.map((s) => (
-          <button key={s} className={`chip ${!mixed && Math.abs(value - s) < 0.001 ? 'on' : ''}`} onClick={() => onCommit(s, false)} data-testid={`speed-${s}`}>
-            {String(s).replace('.', ',')}×
-          </button>
-        ))}
-      </div>
-      {note && <span className="hint">{note}</span>}
-    </div>
-  );
-}
-
-function TimeField({ label, value, fps, onCommit, testId }: { label: string; value: number; fps: number; onCommit: (v: number) => void; testId?: string }) {
-  const [draft, setDraft] = useState(value.toFixed(2));
-  useEffect(() => setDraft(value.toFixed(2)), [value]);
-  const commit = () => {
-    const v = parseTimeInput(draft);
-    if (v === null) setDraft(value.toFixed(2));
-    else if (Math.abs(v - value) > 1e-4) onCommit(v);
-  };
-  return (
-    <div className="field grow">
-      <span className="field-label" title={formatTime(value, true, fps)}>
-        {label} (giây)
-      </span>
-      <input type="text" value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} data-testid={testId} />
-    </div>
-  );
-}
-
-/** Accepts "12.5", "12,5", "1:02.5", "1:02:03". */
-export function parseTimeInput(s: string): number | null {
-  const parts = s.trim().replace(',', '.').split(':');
-  if (parts.some((p) => p === '' || isNaN(Number(p)))) return null;
-  return parts.reduce((acc, p) => acc * 60 + Number(p), 0);
-}
 
 function same<T>(vals: T[]): boolean {
   return vals.every((v) => v === vals[0]);

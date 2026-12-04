@@ -11,6 +11,8 @@ export interface OutputSink {
   readBack(): Promise<SourceRef | null>;
   /** Human readable location. */
   location: string;
+  /** Desktop app: absolute path of the file (2.4: FFmpeg post-processing). */
+  path?: string;
 }
 
 export class SaveCancelled extends Error {
@@ -103,6 +105,7 @@ async function electronSink(path: string): Promise<OutputSink> {
   return {
     name,
     location: path,
+    path,
     write: (position, data) => el.write(fd, position, data),
     close: () => el.closeWrite(fd),
     abort: () => el.abortWrite(fd, path),

@@ -5,6 +5,9 @@
 // clips, morph cut included) plus image overlays and subtitles on an
 // OffscreenCanvas, renders the audio mix (original audio + added audio) and
 // encodes H.264 + AAC into MP4. Bytes are streamed to the main thread.
+// 2.4: "Video phủ" overlays: each video overlay is decoded from its own
+// file (one more Input, opened when its first frame is needed and closed
+// after its last), drawn by the same painter as the preview.
 import {
   AudioSample,
   AudioSampleSource,
@@ -16,6 +19,7 @@ import {
   VideoSampleSink,
   canEncodeAudio,
   canEncodeVideo,
+  type Input,
   type StreamTargetChunk,
   type VideoSample,
 } from 'mediabunny';
@@ -26,6 +30,8 @@ import { TransitionCompositor } from './transitions';
 import { clipDuration } from '../core/timeline';
 import { cueAt } from '../core/tracks';
 import { drawImageClip, drawSubtitle } from '../core/overlays';
+import { isOverlayActive, overlayEnd, overlaySourceTime } from '../core/overlay';
+import { OverlayPainter } from '../core/overlayDraw';
 import { openInput } from './source';
 import { packPlanar, renderMix } from './audioMix';
 import type { ExportJob, ExportWorkerIn, ExportWorkerOut } from './exportTypes';
@@ -59,7 +65,7 @@ function sendChunk(chunk: StreamTargetChunk): Promise<void> {
 }
 
 async function loadFonts(job: ExportJob): Promise<void> {
-  if (!job.subtitles || !job.fonts.length) return;
+  if (!job.fonts.length) return;
   const fonts = (self as unknown as { fonts?: FontFaceSet }).fonts;
   if (!fonts) return;
   await Promise.all(
@@ -73,6 +79,88 @@ async function loadFonts(job: ExportJob): Promise<void> {
       }
     }),
   );
+}
+
+type OverlayJob = ExportJob['overlays'][number];
+
+/**
+ * Frames of one video overlay, pulled in output order. The source times of
+ * every output frame where the overlay shows are known up front, so one
+ * samplesAtTimestamps() pass decodes each packet at most once. A frame that
+ * is not available keeps the previous one on screen.
+ */
+class OverlayFeed {
+  private ks: number[] = [];
+  private times: number[] = [];
+  private pos = 0;
+  private cur: VideoSample | null = null;
+  private it: AsyncGenerator<VideoSample | null> | null = null;
+  private input: Input | null = null;
+  private broken = false;
+  closed = false;
+
+  constructor(
+    readonly o: OverlayJob,
+    fps: number,
+    totalFrames: number,
+  ) {
+    const c = o.clip;
+    const k0 = Math.max(0, Math.floor(c.start * fps) - 1);
+    const k1 = Math.min(totalFrames, Math.ceil(overlayEnd(c) * fps) + 1);
+    for (let k = k0; k < k1; k++) {
+      if (!isOverlayActive(c, k / fps)) continue;
+      this.ks.push(k);
+      this.times.push(overlaySourceTime(c, k / fps));
+    }
+  }
+
+  get last(): number {
+    return this.ks.length ? this.ks[this.ks.length - 1] : -1;
+  }
+
+  async frame(k: number): Promise<VideoSample | null> {
+    if (this.broken || this.closed || !this.o.source) return null;
+    if (!this.it) {
+      try {
+        this.input = openInput(this.o.source);
+        const track = await this.input.getPrimaryVideoTrack();
+        if (!track || !(await track.canDecode())) throw new Error('cannot decode');
+        this.it = new VideoSampleSink(track).samplesAtTimestamps(this.times);
+      } catch {
+        this.broken = true;
+        this.input?.dispose();
+        this.input = null;
+        return null;
+      }
+    }
+    while (this.pos < this.ks.length && this.ks[this.pos] <= k) {
+      const r = await this.it.next();
+      this.pos++;
+      if (r.done) {
+        this.pos = this.ks.length;
+        break;
+      }
+      if (r.value) {
+        if (r.value !== this.cur) this.cur?.close();
+        this.cur = r.value;
+      }
+    }
+    return this.cur;
+  }
+
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    this.cur?.close();
+    this.cur = null;
+    try {
+      await this.it?.return(undefined);
+    } catch {
+      /* already finished */
+    }
+    this.input?.dispose();
+    this.input = null;
+  }
 }
 
 async function run(job: ExportJob): Promise<void> {
@@ -158,6 +246,30 @@ async function run(job: ExportJob): Promise<void> {
   let frameIndex = 0;
   let lastProgress = 0;
 
+  // "Video phủ": drawn first (above the main picture, below image overlays and subtitles)
+  const painter = new OverlayPainter();
+  const overlayStats = { drawn: 0, tilted: 0, missing: 0 };
+  const overlays = job.overlays.map((o) => ({ o, feed: o.source ? new OverlayFeed(o, job.fps, totalFrames) : null }));
+  const drawVideoOverlays = async (k: number) => {
+    const t = k / fps;
+    for (const { o, feed } of overlays) {
+      if (!isOverlayActive(o.clip, t)) {
+        if (feed && !feed.closed && k > feed.last) await feed.close();
+        continue;
+      }
+      const local = t - o.clip.start;
+      if (o.bitmap) {
+        const bmp = o.bitmap;
+        painter.paint(ctx, o.clip, local, o.srcW, o.srcH, (c, dx, dy, dw, dh) => c.drawImage(bmp, dx, dy, dw, dh), job.outW, job.outH);
+        continue;
+      }
+      const sample = feed ? await feed.frame(k) : null;
+      if (!sample) overlayStats.missing++;
+      painter.paint(ctx, o.clip, local, o.srcW, o.srcH, sample ? (c, dx, dy, dw, dh) => sample.draw(c, dx, dy, dw, dh) : null, job.outW, job.outH);
+      if (feed && k >= feed.last) await feed.close();
+    }
+  };
+
   const drawOverlays = (t: number) => {
     for (const im of images) {
       if (im.clip.start <= t && t < im.clip.start + im.clip.duration) drawImageClip(ctx, im.bitmap, im.bitmap.width, im.bitmap.height, im.clip, job.outW, job.outH);
@@ -173,6 +285,7 @@ async function run(job: ExportJob): Promise<void> {
   };
   /** Overlays + audio pump + encode for output frame k (the picture is already painted). */
   const emit = async (k: number) => {
+    if (overlays.length) await drawVideoOverlays(k);
     drawOverlays(k / fps);
     await pumpAudio(k / fps + 1);
     await videoSource.add(k / fps, 1 / fps);
@@ -267,7 +380,11 @@ async function run(job: ExportJob): Promise<void> {
   post({ type: 'progress', value: 0.99, detail: 'Đang hoàn tất file MP4…' });
   await output.finalize();
   input.dispose();
+  for (const { feed } of overlays) await feed?.close();
   for (const im of job.images) im.bitmap.close();
   for (const m of job.mainImages) m.bitmap.close();
-  post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder, transitions: { ...tc.stats } });
+  for (const o of job.overlays) o.bitmap?.close();
+  overlayStats.drawn = painter.stats.drawn;
+  overlayStats.tilted = painter.stats.tilted;
+  post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder, transitions: { ...tc.stats }, overlays: overlayStats });
 }

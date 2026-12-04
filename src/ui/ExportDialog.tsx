@@ -35,6 +35,7 @@ export function ExportDialog() {
   const set = (patch: Partial<typeof settings>) =>
     useEditor.getState().commit('Đổi cài đặt xuất', (d) => ({ ...d, exportSettings: { ...d.exportSettings, ...patch } }));
   const upscale = settings.resolution !== 'source' && size.height > src.height;
+  const desktop = !!electron();
 
   return (
     <Modal
@@ -79,6 +80,22 @@ export function ExportDialog() {
             </button>
           ))}
         </div>
+      </div>
+      <div className="field" data-testid="export-audio-post">
+        <span className="field-label">Âm thanh sau khi xuất (FFmpeg)</span>
+        <label className="row small" title="Đo độ to cả file rồi chỉnh về −14 LUFS (chuẩn YouTube, TikTok…), 2 lượt, không làm méo tiếng.">
+          <input type="checkbox" checked={!!settings.loudnorm && desktop} disabled={!desktop || !src.hasAudio} onChange={(e) => set({ loudnorm: e.target.checked })} data-testid="opt-loudnorm" /> Chuẩn hóa âm lượng −14 LUFS
+        </label>
+        <label className="row small" title="Giảm tiếng ồn nền đều (quạt, điều hòa, xì) dưới giọng nói. Tiếng ồn thay đổi liên tục giảm được ít hơn.">
+          <input type="checkbox" checked={!!settings.denoise && desktop} disabled={!desktop || !src.hasAudio} onChange={(e) => set({ denoise: e.target.checked })} data-testid="opt-denoise" /> Lọc ồn giọng nói
+        </label>
+        {!desktop ? (
+          <span className="hint" data-testid="export-desktop-note">
+            Hai tùy chọn này cần FFmpeg nên chỉ có trong ứng dụng desktop (Windows). Bản web xuất âm thanh như đang nghe.
+          </span>
+        ) : (
+          (settings.loudnorm || settings.denoise) && <span className="hint">Chạy sau khi mã hóa xong, ghi đè file vừa xuất (hình giữ nguyên, chỉ mã hóa lại âm thanh).</span>
+        )}
       </div>
       <dl className="kv" style={{ marginTop: 14 }}>
         <dt>Kích thước khung</dt>

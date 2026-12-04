@@ -868,10 +868,15 @@ details.advanced summary {
   overflow-y: auto;
 }
 .track-header .track-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.track-header .track-name .tn {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  flex: 1;
 }
 .btn.tiny {
   height: 22px;
@@ -957,6 +962,20 @@ details.advanced summary {
 }
 .free-item.subtitle {
   background: #2c4f7c;
+}
+.free-item.overlay {
+  background: #1f6a5a;
+}
+.free-item .ov-kf {
+  position: absolute;
+  bottom: 2px;
+  width: 7px;
+  height: 7px;
+  margin-left: -3.5px;
+  background: #ffd84d;
+  transform: rotate(45deg);
+  border: 1px solid rgba(0, 0, 0, 0.6);
+  pointer-events: none;
 }
 .free-item.missing {
   background: repeating-linear-gradient(45deg, #5a2020 0 6px, #3a1515 6px 12px);
@@ -1099,6 +1118,20 @@ details.advanced summary {
   height: 100%;
   object-fit: contain;
 }
+.asset-thumb.video {
+  width: 56px;
+  color: var(--muted);
+}
+.sub-library {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.sub-title {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
 .img-box {
   position: absolute;
   border: 1px dashed rgba(255, 255, 255, 0.35);
@@ -1197,7 +1230,6 @@ textarea {
 .track-header .row-count {
   font-size: 10px;
   color: var(--muted);
-  margin-left: 2px;
 }
 .track-headers {
   overflow: hidden;
@@ -1258,13 +1290,16 @@ textarea {
   z-index: 2;
   background: var(--panel);
 }
+.prop-tabs {
+  flex-wrap: wrap;
+}
 .prop-tabs button {
-  flex: 1;
+  flex: 1 0 auto;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 10px 2px 8px;
+  padding: 9px 6px 7px;
   border: none;
   border-bottom: 2px solid transparent;
   background: transparent;
@@ -1681,4 +1716,59 @@ pre.err-log {
 }
 .apply-grid label {
   align-items: baseline;
+}
+
+/* 2.4 — Cài đặt → Công cụ / Cập nhật ứng dụng */
+.settings-h {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+.tools-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+.tools-table th,
+.tools-table td {
+  text-align: left;
+  padding: 5px 6px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.tools-table th {
+  color: var(--muted);
+  font-weight: 500;
+}
+.tools-table tr.missing td:nth-child(2) {
+  color: var(--danger);
+}
+.link-btn {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.link-btn:hover {
+  text-decoration: underline;
+}
+.hint.warn {
+  color: var(--warning, #e0a43a);
+}
+.text-danger {
+  color: var(--danger);
+}
+.update-badge {
+  color: var(--success);
+}
+.settings-sep {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 14px 0 12px;
 }

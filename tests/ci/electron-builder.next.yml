@@ -1,0 +1,9 @@
+# CI only (tests/install-smoke.cjs): a "newer" installer to test the app's
+# self-update. Test-only version 99.0.0, stored compression (fast), written to
+# release-next/; never published.
+extends: ./electron-builder.nsis.yml
+directories:
+  output: release-next
+compression: store
+extraMetadata:
+  version: 99.0.0

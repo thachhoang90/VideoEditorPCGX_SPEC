@@ -118,7 +118,7 @@ describe('schema v2', () => {
     const v1 = { version: 1, name: 'cũ', tracks: [{ id: 'v1', kind: 'video', clips: [{ sourceStart: 0, sourceEnd: 5 }] }, { id: 'a1', kind: 'audio', clips: [] }] };
     const f = parseProject(JSON.stringify(v1));
     expect(f.version).toBe(PROJECT_SCHEMA_VERSION);
-    expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'image', 'subtitle']);
+    expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'overlay', 'image', 'subtitle']);
     expect(mainClips(docFromFile(f))[0].speed).toBe(1);
     expect(f.assets).toEqual([]);
     expect(f.exportSettings.burnSubtitles).toBe(true);

@@ -27,7 +27,7 @@ export interface Toast {
 export type SourceStatus = 'none' | 'loading' | 'ready' | 'missing' | 'error';
 
 /** What can be selected on the timeline. "audio" = original audio of video clips (ids = video clip ids). */
-export type SelKind = 'video' | 'audio' | 'music' | 'image' | 'subtitle';
+export type SelKind = 'video' | 'audio' | 'music' | 'image' | 'subtitle' | 'overlay';
 
 export interface Selection {
   /** Lane shown in the properties panel. */

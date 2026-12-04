@@ -25,7 +25,7 @@ describe('project schema v4 (2.3.8)', () => {
     };
     const back = parseProject(serializeProject(d));
     expect(back.version).toBe(PROJECT_SCHEMA_VERSION);
-    expect(PROJECT_SCHEMA_VERSION).toBe(4);
+    expect(PROJECT_SCHEMA_VERSION).toBeGreaterThanOrEqual(4);
     const c = mainClips(back)[1];
     expect(c.transitionIn).toEqual({ kind: 'morph', dur: 0.24, auto: 'cut' });
     expect(c.fx).toEqual({ zoomFrom: 1, zoomTo: 1.15, shake: 0.6, auto: 'style' });
@@ -47,7 +47,7 @@ describe('project schema v4 (2.3.8)', () => {
 
   it('a file from a newer app version is refused', () => {
     const raw = JSON.parse(serializeProject(newProject()));
-    raw.version = 5;
+    raw.version = PROJECT_SCHEMA_VERSION + 1;
     expect(() => parseProject(JSON.stringify(raw))).toThrow(/mới hơn/);
   });
 

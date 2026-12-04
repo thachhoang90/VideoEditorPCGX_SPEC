@@ -9,3 +9,5 @@ Các file video ở đây được tạo bằng `npm run gen:fixtures` (cần ff
 - `logo.png`: logo 200×100 màu đỏ để thử chèn ảnh.
 - `logo2.png`: ảnh 200×100 màu xanh dương, cùng cỡ với `logo.png`, để thử ảnh nhiều lớp (lớp trên đè lớp dưới).
 - `zoom_12s.mp4`: 12 giây testsrc2 1280×720 có zoom giật 10 % mỗi 2 giây (5 lần) và tiếng 220 Hz, để thử "AI học phong cách".
+- `screen_rec.mp4` (2.4): 8 giây testsrc2 1280×800 (giống bản quay màn hình 16:10) có tiếng 660 Hz nhỏ, để thử làn "Video phủ" (khung cửa sổ macOS, keyframe trượt vào, so khung xem trước với file xuất).
+- `yt_audio_only.m4a` (2.4): luồng tiếng tách riêng (440 Hz, 6 giây) như YouTube trả về ở chất lượng cao; yt-dlp giả lập ghép nó với hình của `zoom_12s.mp4` bằng ffmpeg mà app chỉ định.

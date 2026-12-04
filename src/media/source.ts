@@ -46,10 +46,16 @@ export async function hashHead(ref: SourceRef): Promise<string> {
   return sha256Hex(await readHead(ref));
 }
 
+/** 2.4: why a file cannot be used. "undecodable" = readable, but the browser cannot decode its video (HEVC…): a proxy helps. */
+export type SourceErrorCode = 'unreadable' | 'no-video' | 'undecodable';
+
 export class SourceError extends Error {
   constructor(
     message: string,
     public readonly hint?: string,
+    public readonly code?: SourceErrorCode,
+    /** Video codec of an undecodable file. */
+    public readonly codec?: string | null,
   ) {
     super(message);
   }
@@ -85,16 +91,18 @@ export async function probeSource(ref: SourceRef): Promise<SourceInfo> {
       canRead = false;
     }
     if (!canRead) {
-      throw new SourceError('Không đọc được file này. Định dạng không được hỗ trợ hoặc file bị hỏng.', CONVERT_HINT);
+      throw new SourceError('Không đọc được file này. Định dạng không được hỗ trợ hoặc file bị hỏng.', CONVERT_HINT, 'unreadable');
     }
     const video = await input.getPrimaryVideoTrack();
-    if (!video) throw new SourceError('File không có hình ảnh (không tìm thấy track video).');
+    if (!video) throw new SourceError('File không có hình ảnh (không tìm thấy track video).', undefined, 'no-video');
     const audio = await input.getPrimaryAudioTrack();
     const videoCodec = await video.getCodec();
     if (!(await video.canDecode())) {
       throw new SourceError(
         `Máy này không giải mã được video ${codecLabel(videoCodec)} trong trình duyệt.`,
         CONVERT_HINT,
+        'undecodable',
+        videoCodec,
       );
     }
     let hasAudio = !!audio;

@@ -7,6 +7,7 @@ import { Timeline } from './timeline/Timeline';
 import { Overlays } from './Overlays';
 import { ExportDialog } from './ExportDialog';
 import { SettingsDialog } from './SettingsDialog';
+import { watchAppUpdate } from '../state/appUpdate';
 import { RestoreDialog } from './RestoreDialog';
 import { ConsentDialog } from './ConsentDialog';
 import { ChoiceDialog } from './ChoiceDialog';
@@ -35,6 +36,7 @@ export function App() {
   useEffect(() => {
     void useSettings.getState().loadKeys();
     installTestHooks();
+    watchAppUpdate();
     return startAutosave();
   }, []);
 

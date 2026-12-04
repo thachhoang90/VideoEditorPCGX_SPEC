@@ -37,6 +37,14 @@ export function LeftPanel() {
           </button>
         </div>
         {tab === 'video' && <ImportSection />}
+        {tab === 'video' && (
+          <div className="sub-library" data-testid="video-library">
+            <div className="sub-title">
+              Video phụ <span className="hint">(B-roll, quay màn hình — làn Video phủ)</span>
+            </div>
+            <AssetLibrary kind="video" />
+          </div>
+        )}
         {tab === 'audio' && <AssetLibrary kind="audio" />}
         {tab === 'image' && <AssetLibrary kind="image" />}
       </div>
@@ -139,6 +147,12 @@ function ImportSection() {
           <dd>
             {codecLabel(src.videoCodec)}
             {src.hasAudio ? ` + ${codecLabel(src.audioCodec)}` : ''}
+            {src.proxyPath && (
+              <span className="hint" data-testid="source-proxy" title={src.proxyPath}>
+                {' '}
+                · đang dùng bản proxy H.264
+              </span>
+            )}
           </dd>
           <dt>Dung lượng</dt>
           <dd>{formatBytes(src.size)}</dd>

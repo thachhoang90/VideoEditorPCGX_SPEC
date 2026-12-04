@@ -4,8 +4,10 @@
 import { frameLayout, paintFrame, cropRect, cropCenter, type DrawFn } from '../core/crop';
 import { clipDuration, clipEnd, isImageClip, locate, mainClips, mainTrack, nextClipIndex, timelineDuration } from '../core/timeline';
 import type { Clip, ProjectDoc } from '../core/types';
-import { cueAt, getTrack, imagesInDrawOrder, items, subtitleStyle } from '../core/tracks';
+import { assetById, cueAt, getTrack, imagesInDrawOrder, items, subtitleStyle } from '../core/tracks';
 import { drawImageClip, drawSubtitle } from '../core/overlays';
+import { isOverlayActive, overlayEnd, overlaySourceTime, overlaysInDrawOrder } from '../core/overlay';
+import { OverlayPainter } from '../core/overlayDraw';
 import { hasIncomingTransition, motionLayout, needsCapture } from '../core/fx';
 import { TransitionCompositor } from './transitions';
 import { assetRuntime, useAssets } from './assets';
@@ -13,6 +15,7 @@ import { useEditor } from '../state/store';
 import { usePlayback } from '../state/playback';
 
 const CONTIGUOUS = 0.04; // seconds: clips closer than this play without a swap
+const OVERLAY_PREROLL = 1.2; // s: overlay videos are loaded and cued this long before they show
 
 function makeVideo(): HTMLVideoElement {
   const v = document.createElement('video');
@@ -198,6 +201,7 @@ class PreviewEngine {
     cancelAnimationFrame(this.raf);
     for (const v of this.videos) v.pause();
     for (const m of this.music.values()) m.el.pause();
+    for (const m of this.ovVideos.values()) m.el.pause();
     this.clock = null;
     if (usePlayback.getState().playing) usePlayback.setState({ playing: false });
   }
@@ -421,6 +425,7 @@ class PreviewEngine {
     const v = this.video;
     const clips = mainClips(doc);
     const time = usePlayback.getState().time;
+    this.syncOverlayVideos(time, usePlayback.getState().playing);
     const black = () => {
       ctx.fillStyle = '#000';
       ctx.fillRect(0, 0, W, H);
@@ -502,9 +507,29 @@ class PreviewEngine {
     return { ...this.tc.stats };
   }
 
-  // ---------- overlays (images, subtitles) ----------
+  // ---------- overlays ("Video phủ", images, subtitles) ----------
 
   private drawOverlays(ctx: CanvasRenderingContext2D, doc: ProjectDoc, t: number, W: number, H: number): void {
+    if (!getTrack(doc, 'overlay')?.hidden) {
+      for (const c of overlaysInDrawOrder(items(doc, 'overlay'))) {
+        if (!isOverlayActive(c, t)) continue;
+        const asset = assetById(doc, c.assetId);
+        const rt = assetRuntime(c.assetId);
+        if (!asset || !rt || rt.status === 'missing' || rt.status === 'error') continue;
+        const local = t - c.start;
+        if (asset.kind === 'image') {
+          const img = rt.image;
+          const ok = !!img && img.complete && !!img.naturalWidth;
+          this.painter.paint(ctx, c, local, ok ? img!.naturalWidth : asset.width || 512, ok ? img!.naturalHeight : asset.height || 512, ok ? (cc, dx, dy, dw, dh) => cc.drawImage(img!, dx, dy, dw, dh) : null, W, H);
+          continue;
+        }
+        const el = this.ovVideos.get(c.id)?.el;
+        const ready = !!el && el.readyState >= 2;
+        const sw = asset.width || el?.videoWidth || 1280;
+        const sh = asset.height || el?.videoHeight || 720;
+        this.painter.paint(ctx, c, local, sw, sh, ready ? (cc, dx, dy, dw, dh) => cc.drawImage(el!, dx, dy, dw, dh) : null, W, H);
+      }
+    }
     if (!getTrack(doc, 'image')?.hidden) {
       for (const im of imagesInDrawOrder(items(doc, 'image'))) {
         if (im.start > t || t >= im.start + im.duration) continue;
@@ -516,6 +541,116 @@ class PreviewEngine {
       const cue = cueAt(items(doc, 'subtitle'), t);
       if (cue) drawSubtitle(ctx, cue.text, subtitleStyle(doc), W, H);
     }
+  }
+
+  // ---------- "Video phủ": one <video> per overlay clip that shows (or is about to) ----------
+
+  private ovVideos = new Map<string, { el: HTMLVideoElement; url: string; gain: GainNode | null; routed: boolean }>();
+  private painter = new OverlayPainter();
+
+  /**
+   * Keep the overlay videos in step with the playhead. While playing they run
+   * on their own and are re-seeked when they drift; when paused they are
+   * seeked to the exact frame (preview = export). Their sound goes through
+   * the same AudioContext as the rest (volume, track mute).
+   */
+  private syncOverlayVideos(t: number, playing: boolean): void {
+    const doc = useEditor.getState().doc;
+    const track = getTrack(doc, 'overlay');
+    const want = new Set<string>();
+    for (const c of items(doc, 'overlay')) {
+      const asset = assetById(doc, c.assetId);
+      if (asset?.kind !== 'video') continue;
+      const rt = assetRuntime(c.assetId);
+      if (!rt?.url || rt.status !== 'ready') continue;
+      const end = overlayEnd(c);
+      const near = t >= c.start - (playing ? OVERLAY_PREROLL : 0) && t < end;
+      if (!near) continue;
+      want.add(c.id);
+      let m = this.ovVideos.get(c.id);
+      if (!m || m.url !== rt.url) {
+        if (m) this.dropOverlayVideo(c.id);
+        const el = makeVideo();
+        el.addEventListener('seeked', () => this.requestDraw());
+        el.addEventListener('loadeddata', () => this.requestDraw());
+        el.src = rt.url;
+        el.load();
+        m = { el, url: rt.url, gain: null, routed: false };
+        this.ovVideos.set(c.id, m);
+      }
+      const el = m.el;
+      // sound: routed through the AudioContext once it exists (first play)
+      if (!m.routed && this.audioCtx && asset.hasAudio) {
+        try {
+          const node = this.audioCtx.createMediaElementSource(el);
+          m.gain = this.audioCtx.createGain();
+          node.connect(m.gain).connect(this.audioCtx.destination);
+        } catch {
+          m.gain = null;
+        }
+        m.routed = true;
+      }
+      const vol = track?.muted || !asset.hasAudio ? 0 : c.volume;
+      if (m.gain) {
+        m.gain.gain.value = vol;
+        el.muted = false;
+        el.volume = 1;
+      } else {
+        el.muted = vol <= 0 || !playing;
+        el.volume = Math.min(1, Math.max(0, vol));
+      }
+      const sp = c.speed || 1;
+      if (Math.abs(el.playbackRate - sp) > 1e-6) {
+        el.preservesPitch = true;
+        el.playbackRate = sp;
+      }
+      if (el.readyState < 1) continue; // metadata not loaded yet: seek once it is
+      const active = isOverlayActive(c, t);
+      const target = active ? overlaySourceTime(c, t) : c.sourceStart;
+      if (playing && active) {
+        if (el.paused) {
+          if (Math.abs(el.currentTime - target) > 0.04) el.currentTime = target;
+          void el.play().catch(() => {});
+        } else if (Math.abs(el.currentTime - target) > 0.25) {
+          el.currentTime = target;
+        }
+      } else {
+        if (!el.paused) el.pause();
+        if (Math.abs(el.currentTime - target) > 0.001 && !el.seeking) el.currentTime = target;
+      }
+    }
+    for (const id of [...this.ovVideos.keys()]) if (!want.has(id)) this.dropOverlayVideo(id);
+  }
+
+  private dropOverlayVideo(id: string): void {
+    const m = this.ovVideos.get(id);
+    if (!m) return;
+    m.el.pause();
+    m.el.removeAttribute('src');
+    m.el.load();
+    try {
+      m.gain?.disconnect();
+    } catch {
+      /* already disconnected */
+    }
+    this.ovVideos.delete(id);
+  }
+
+  /** Tests: every overlay video under the paused playhead shows its exact frame. */
+  overlaysSettled(): boolean {
+    const doc = useEditor.getState().doc;
+    const t = usePlayback.getState().time;
+    for (const c of items(doc, 'overlay')) {
+      if (!isOverlayActive(c, t) || assetById(doc, c.assetId)?.kind !== 'video') continue;
+      const el = this.ovVideos.get(c.id)?.el;
+      if (!el || el.readyState < 2 || el.seeking || Math.abs(el.currentTime - overlaySourceTime(c, t)) > 0.002) return false;
+    }
+    return true;
+  }
+
+  /** Overlay frames drawn so far (tests). */
+  overlayStats(): { drawn: number; tilted: number; videos: number } {
+    return { ...this.painter.stats, videos: this.ovVideos.size };
   }
 
   // ---------- added audio (music track) ----------

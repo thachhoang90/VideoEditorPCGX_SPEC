@@ -1,0 +1,26 @@
+# electron-builder — Windows installer (NSIS) with the tools.
+# Build: node scripts/fetch-tools.mjs && electron-builder --win nsis -c electron-builder.nsis.yml
+extends: ./electron-builder.yml
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+# FFmpeg 8.1.1 essentials (GPL v3) + yt-dlp (Unlicense), licences in tools/licenses
+extraResources:
+  - from: build/tools/win
+    to: tools
+    filter:
+      - '**/*'
+nsis:
+  # one click, per user (%LOCALAPPDATA%\Programs), no admin rights
+  oneClick: true
+  perMachine: false
+  allowElevation: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Video Editor PCGX
+  # keep projects, settings, API keys and the tools folder when uninstalling
+  deleteAppDataOnUninstall: false
+  artifactName: VideoEditorPCGX-Setup-${version}.exe
+  uninstallDisplayName: Video Editor PCGX - thsky

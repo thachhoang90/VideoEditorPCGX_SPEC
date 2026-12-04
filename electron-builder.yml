@@ -1,4 +1,10 @@
-# electron-builder: Windows portable .exe (no install required).
+# electron-builder — base config.
+# 2.4: two Windows builds
+#   - installer (NSIS, per user, no admin), with FFmpeg / ffprobe / yt-dlp:
+#     electron-builder.nsis.yml (extends this file), `npm run dist:win`
+#   - portable "lite" .exe without the tools: this file, target portable
+# Updates: GitHub Releases (latest.yml). The installer updates itself
+# (electron-updater); the portable build only says that a new version exists.
 appId: vn.thsky.videoeditorpcgx
 productName: Video Editor PCGX - thsky
 copyright: thsky
@@ -13,6 +19,11 @@ files:
 asar: true
 # The app does not use native modules; nothing to rebuild.
 npmRebuild: false
+publish:
+  provider: github
+  owner: thachhoang90
+  repo: VideoEditorPCGX_SPEC
+  releaseType: release
 win:
   target:
     - target: portable
@@ -20,7 +31,7 @@ win:
         - x64
   icon: build/icon.png
 portable:
-  artifactName: VideoEditorPCGX-${version}-portable.exe
+  artifactName: VideoEditorPCGX-${version}-portable-lite.exe
 linux:
   target:
     - target: dir

@@ -31,6 +31,27 @@ contextBridge.exposeInMainWorld('pcgx', {
     ipcRenderer.removeAllListeners('style:progress');
     ipcRenderer.on('style:progress', (_e, p) => cb(p));
   },
+  // 2.4: tools and app updates
+  toolsStatus: () => invoke('tools:status'),
+  toolsCheckYtdlp: () => invoke('tools:checkYtdlp'),
+  toolsUpdateYtdlp: () => invoke('tools:updateYtdlp'),
+  toolsOpenFolder: () => invoke('tools:openFolder'),
+  toolsCancel: () => invoke('tools:cancel'),
+  onToolsProgress: (cb: (p: unknown) => void) => {
+    ipcRenderer.removeAllListeners('tools:progress');
+    ipcRenderer.on('tools:progress', (_e, p) => cb(p));
+  },
+  makeProxy: (input: string) => invoke('tools:proxy', input),
+  audioPost: (file: string, opts: unknown) => invoke('tools:audioPost', file, opts),
+  updateState: () => invoke('update:state'),
+  updateCheck: () => invoke('update:check'),
+  updateDownload: () => invoke('update:download'),
+  updateInstall: () => invoke('update:install'),
+  onUpdateState: (cb: (s: unknown) => void) => {
+    ipcRenderer.removeAllListeners('update:state');
+    ipcRenderer.on('update:state', (_e, s) => cb(s));
+  },
+  openExternal: (url: string) => invoke('shell:openExternal', url),
   onBeforeClose: (cb: () => Promise<void> | void) => {
     ipcRenderer.removeAllListeners('app:before-close');
     ipcRenderer.on('app:before-close', async () => {
