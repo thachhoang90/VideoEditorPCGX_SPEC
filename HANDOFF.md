@@ -79,7 +79,7 @@ Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản W
 
 ## 3. Kết quả kiểm thử
 
-Xem `docs/test-report.md` mục 2.4-A. Chạy lại:
+Xem `docs/test-report.md` mục 2.4-A. Tóm tắt: unit 181/181, E2E 35/35, smoke Electron 2.4 19/19 (Linux); workflow Windows lượt 47278251787 đạt, thử cài → chạy → cập nhật → gỡ **14/14 mục đạt** (bộ cài 200 MB, lite 113 MB). Chạy lại:
 
 ```bash
 npm ci && npm run gen:fixtures && npm run build
@@ -105,7 +105,7 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 `KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–12.
 
-- Chưa ai bấm thử bản cài đặt trên Windows có màn hình. CI chỉ chạy thử cài / cập nhật / gỡ tự động trên máy ảo `windows-latest`.
+- Chưa ai bấm thử bản cài đặt trên Windows có màn hình. CI chỉ chạy thử cài / cập nhật / gỡ tự động trên máy ảo `windows-latest`. Ảnh chụp của CI (artifact `install-test`) chưa được xem vì môi trường làm việc không tải được artifact.
 - Tải YouTube thật bằng yt-dlp thật.
 - Video HEVC thật từ điện thoại (mới thử file HEVC tổng hợp).
 - Spike chụp HTML trên Windows có GPU.

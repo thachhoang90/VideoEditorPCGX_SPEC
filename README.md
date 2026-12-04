@@ -87,7 +87,7 @@ Từ 2.4 có hai bản trên trang **Releases** của repo:
 | Cài | Cài cho tài khoản Windows đang dùng, **không cần quyền admin**, vào `%LOCALAPPDATA%\Programs`. Có lối tắt Desktop và Start Menu | Không cần cài, chạy thẳng file `.exe` |
 | FFmpeg, ffprobe, yt-dlp | Có sẵn (FFmpeg 8.1.1, yt-dlp tự cập nhật) | Không kèm. Tự chép `ffmpeg.exe`, `ffprobe.exe` vào thư mục công cụ (Cài đặt → Công cụ → Mở thư mục công cụ) hoặc đặt trong `PATH`; yt-dlp tải được bằng nút "Tải yt-dlp" |
 | Cập nhật | Tự kiểm tra GitHub Releases khi mở; bấm "Tải bản mới" rồi "Cài đặt và khởi động lại" (hoặc tự cài khi đóng app) | Chỉ báo có bản mới và mở trang tải |
-| Dung lượng | Thư mục cài lớn hơn khoảng 225 MB vì có FFmpeg, ffprobe, yt-dlp | Nhỏ |
+| Dung lượng | Bộ cài khoảng 200 MB (có FFmpeg, ffprobe, yt-dlp) | Khoảng 113 MB |
 
 1. File chưa có chữ ký số nên lần đầu Windows SmartScreen có thể cảnh báo: bấm "More info" → "Run anyway".
 2. Gỡ cài đặt: Settings → Apps → Installed apps → "Video Editor PCGX - thsky". Gỡ xong vẫn giữ cài đặt, API key, bản proxy và yt-dlp đã cập nhật trong `%APPDATA%\Video Editor PCGX - thsky`; xóa thư mục này nếu muốn sạch hẳn.

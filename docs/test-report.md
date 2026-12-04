@@ -1,5 +1,83 @@
 # Báo cáo kiểm thử
 
+## 2.4 — giai đoạn A (2026-12-04, `package.json` vẫn 2.3.8)
+
+Môi trường: container Linux 4 vCPU Xeon 2,1 GHz, không GPU, Node 22, Chromium headless (Playwright 1.63), Electron 45.5.0, ffmpeg/ffprobe 6.1.1 của Ubuntu. Bộ cài Windows build và chạy thử trên GitHub Actions `windows-latest`.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | **181/181 đạt** (22 file) |
+| E2E (Playwright, Chromium) | **35/35 đạt** (3,7 phút, một lượt chạy toàn bộ) |
+| Smoke Electron cũ `tests/electron-smoke.cjs` (Linux) | Đạt toàn bộ như 2.3.8. Tải YouTube giờ đi đường "hình + tiếng tốt nhất, ghép bằng FFmpeg" (ffmpeg có sẵn trong PATH); nhánh tách hình / tiếng và lỗi "không phải robot" vẫn đúng |
+| Smoke Electron 2.4 `tests/electron-smoke-24.cjs` (Linux) | **19/19 đạt** (chi tiết dưới) |
+| Workflow Windows `windows.yml` (build bộ cài + lite, cài → chạy → cập nhật → gỡ) | **Đạt** ở lượt chạy 47278251787 (commit `cc1566a`, 6,5 phút): typecheck, unit 179 đạt + 2 bỏ qua (2 bài cần ffmpeg trong PATH), build hai bản, **thử cài 14/14 mục đạt** (chi tiết dưới) |
+| Spike chụp HTML | Đạt cả 3 tiêu chí (xem `docs/ke-hoach-2.4-do-hoa.md` mục 7.1) |
+
+Thử cài trên `windows-latest` (`tests/install-smoke.cjs`, lượt 47278251787):
+
+| Mục | Kết quả |
+|---|---|
+| `VideoEditorPCGX-Setup-2.3.8.exe /S` cài im lặng, không hỏi quyền admin | Đạt, 17 giây; registry HKCU, Publisher "thsky" |
+| Thư mục cài `%LOCALAPPDATA%\Programs\video-editor-pcgx` | Đạt |
+| Có app, `app.asar`, `app-update.yml`, ffmpeg.exe, ffprobe.exe, yt-dlp.exe, `tools.json`, giấy phép (9 file) | Đạt |
+| Lối tắt Desktop và Start Menu | Đạt |
+| App đã cài nhận FFmpeg đi kèm: bản "full", ffmpeg và ffprobe 8.1.1-essentials, yt-dlp 2026.11.23 (đã chép sang thư mục dữ liệu để tự cập nhật) | Đạt |
+| `canInstall: true` (bản cài đặt tự cập nhật được) | Đạt |
+| Proxy H.264 từ HEVC 720p bằng ffmpeg.exe đi kèm, lưu trong `%APPDATA%\Video Editor PCGX - thsky\proxies` | Đạt |
+| Chuẩn hóa + lọc ồn: tiếng −52,6 LUFS → −14,0 LUFS (đo lại bằng ebur128: −14) | Đạt |
+| Nạp video HEVC qua giao diện: Chromium trên Windows không giải mã được → hộp "Tạo bản proxy H.264" → nạp xong, dự án ghi codec gốc `hevc` | Đạt |
+| Tự cập nhật 2.3.8 → 99.0.0 từ máy chủ cập nhật cục bộ (`latest.yml` + bộ cài thử): tải, cài im lặng, registry ghi 99.0.0 | Đạt, 10,6 giây |
+| Gỡ im lặng: hết mục registry, hết file chương trình | Đạt, 3,4 giây |
+| Gỡ xong còn thư mục dữ liệu `%APPDATA%\Video Editor PCGX - thsky` | Đạt |
+| Dung lượng: bộ cài 200 MB, bản lite 113 MB | Đạt (lite < 70 % bộ cài) |
+
+Hai lượt trước hỏng do lỗi trong script test, không phải lỗi bộ cài: PowerShell trả mã 1 khi chưa có mục registry nào, và electron-builder không ghi `InstallLocation` cho bản cài per-user. Cả hai đã sửa (commit `3d0224e`, `85bfb8a`). Ảnh chụp trên Windows (`install-app.png`, `install-proxy-dialog.png`, `install-settings-tools.png`) nằm trong artifact `install-test` của lượt chạy; môi trường làm việc không tải về được (mạng chặn kho artifact của GitHub) nên **chưa xem ảnh chụp trên Windows**.
+
+Bài mới:
+
+| Test | Kết quả |
+|---|---|
+| Unit `overlay.test.ts` (16): thời lượng mặc định, âm lượng, thời gian nguồn theo tốc độ; đường easing đơn điệu; nội suy và giữ ngoài keyframe; auto keyframe (có keyframe thì sửa / thêm tại kim phát, không có thì sửa tư thế tĩnh); xóa keyframe cuối giữ tư thế; hiệu ứng vào trượt từ dưới, ra trượt đi; tách mục giữ chuyển động hai phía; cắt mép video trong phạm vi file, ảnh đổi độ dài; xếp hàng khi chồng thời gian, cắt mép dừng ở mục bên cạnh; khung mac / điện thoại / không khung; phép chiếu nghiêng và affine tam giác; hộp chạm bao trọn hình đã nghiêng; đọc / ghi schema v5, file v4 có làn Video phủ rỗng, giá trị sai bị kẹp hoặc bỏ | Đạt |
+| Unit `toolsCore.test.ts` (16): thứ tự tìm công cụ (bản đi kèm → thư mục dữ liệu → PATH; yt-dlp ngược lại; biến môi trường đứng đầu; bản lite); đọc phiên bản FFmpeg / yt-dlp; so phiên bản app (có bản beta) và đọc `latest.yml`; tiến độ `-progress`; tên proxy ổn định; lệnh proxy, loudnorm 2 lượt, ebur128, ghép YouTube; giải thích lỗi FFmpeg tiếng Việt. **Chạy FFmpeg thật**: tiếng nhỏ có tiếng xì được loudnorm + lọc ồn đưa về **−14 ± 1 LUFS** (trước < −24), hình chép nguyên H.264; proxy của `sample_hevc.mp4` là H.264 cùng 1280×720, yuv420p, có tiến độ | Đạt |
+| E2E `g10` quay màn hình trong khung macOS trượt vào (keyframe 0 → 0,5 s), xuất 720p: 150 khung có video phủ, 0 khung thiếu; ffprobe 6,0 s có tiếng. **So khung xem trước với file xuất** (cỡ canvas xem trước 224×398): sai khác trung bình **2,26** (khung 36, giữa lúc trượt) và **1,74** (khung 90, đã dừng) trên thang 0–255. Để đối chứng, cùng phép so giữa hai thời điểm khác nhau cho **34,65**, nên mức khớp trên là có ý nghĩa | Đạt |
+| E2E `g10` làn nhiều hàng (2 mục cùng lúc → hàng 0 và 1), khung điện thoại + "Quay sang trái" (nghiêng 18°), kéo trên khung xem trước khi chưa có keyframe → đổi tư thế tĩnh; bật keyframe, sang giây khác kéo tiếp → keyframe thứ hai; bộ vẽ báo có hình nghiêng; Ctrl+Z lùi từng bước; ảnh vào làn Video phủ; thứ tự làn `video, audio, music, overlay, image, subtitle` | Đạt |
+| E2E `g10` bản web: hai ô "Chuẩn hóa âm lượng" và "Lọc ồn" bị tắt, có dòng "chỉ có trong ứng dụng desktop" | Đạt |
+| E2E cũ cập nhật: G1 kỳ vọng schema version 5 | Đạt |
+| Smoke 2.4 — công cụ: ffmpeg / ffprobe tìm qua biến môi trường, đọc được phiên bản 6.1.1; yt-dlp giả 2099.01.01; bản Linux chưa đóng gói công cụ → `lite` | Đạt |
+| Smoke 2.4 — cập nhật: `latest.yml` cục bộ ghi 99.0.0 → trạng thái "có bản mới", bản này không tự cài (`canInstall: false`); thanh trên cùng hiện "Có bản 99.0.0"; Cài đặt → Công cụ có 3 dòng kèm phiên bản; Cập nhật ứng dụng có nút "Mở trang tải" | Đạt |
+| Smoke 2.4 — xuất 5 giây 720p có "Chuẩn hóa −14 LUFS" + "Lọc ồn": app báo số trước → sau, đo lại file bằng ebur128 ≈ −14 LUFS (sai số < 1); file còn H.264 + AAC, dài 5,01 s | Đạt |
+| Smoke 2.4 — HEVC: nạp `sample_hevc.mp4` → Chromium của Electron không giải mã được → hộp "Tạo bản proxy H.264" → proxy H.264 3 s; dự án vẫn ghi tên, đường dẫn và codec `hevc` của file gốc; bảng nguồn ghi "đang dùng bản proxy H.264"; xuất được (H.264, 3,0 s); mở lại dự án dùng lại proxy, **không hỏi lại** (90 ms) | Đạt |
+| Smoke 2.4 — YouTube (yt-dlp giả): đúng 1 lần gọi `-f bv*+ba/b --merge-output-format mp4 --ffmpeg-location <ffmpeg của app>`; file nhận được có cả `video:h264` và `audio:aac` (12 s); chế độ ghép lỗi → app quay về `b[ext=mp4][height<=720]…` và vẫn tải được | Đạt |
+
+Ảnh chụp mới (thư mục `test-results/`, không đưa vào repo): `v24-overlay-mac.png`, `v24-overlay-phone-tilt.png`, `v24-export-dialog-web.png`, `v24-electron-tools.png`, `v24-electron-export-dialog.png`, `v24-electron-proxy-dialog.png`, `spike-html-*.png`. Đã xem và sửa 3 lỗi hiển thị:
+
+- thanh tab cột phải tràn, chữ "Phụ đề" bị cắt → tab tự xuống hàng;
+- tên làn hiện "Vid…" → tên làn và số hàng xếp thành hai dòng;
+- khung kéo trên xem trước không theo hình đã nghiêng 3D → khung bao theo các góc sau khi chiếu.
+
+Ảnh trong `docs/screenshots/` được chụp lại theo giao diện mới.
+
+Chưa kiểm thử được:
+
+- bấm tay bộ cài và app trên Windows có màn hình; xem ảnh chụp của CI trên Windows;
+- video HEVC thật từ điện thoại, kể cả HDR;
+- YouTube thật với yt-dlp thật;
+- spike trên máy có GPU;
+- ElevenLabs / Gemini thật.
+
+### Người dùng cần thử trên Windows
+
+1. Tải artifact `windows-builds` của lượt chạy workflow mới nhất, hoặc Release khi đã có tag. Chạy `VideoEditorPCGX-Setup-….exe`: không hỏi quyền admin, có lối tắt Desktop. Mở Cài đặt → Công cụ: FFmpeg 8.1.1, ffprobe, yt-dlp có phiên bản, nguồn "Đi kèm bản cài đặt".
+2. Nhập một video quay bằng iPhone hoặc Android (HEVC). App hỏi tạo bản proxy; tạo xong video phát được; đóng rồi mở lại dự án thì không hỏi lại.
+3. Nạp video người nói. Ở tab Video → "Video phụ", thêm một bản quay màn hình rồi bấm "+". Ở tab "Video phủ": chọn "Cửa sổ macOS", hiệu ứng vào "Trượt từ dưới lên", bấm "Áp hiệu ứng vào". Kéo trên khung xem trước cho vừa ý, xuất 1080p, rồi so file xuất với xem trước.
+4. Xuất có bật "Chuẩn hóa âm lượng −14 LUFS" và "Lọc ồn giọng nói": thông báo cuối ghi số LUFS trước → sau.
+5. AI học phong cách với một link YouTube: tải được, có hình và tiếng. Nếu lỗi, sao chép nhật ký gửi lại.
+6. Bản portable lite: chạy được; Cài đặt → Công cụ báo thiếu FFmpeg và có hướng dẫn.
+7. Khi đã có tag phát hành, bản cài đặt cũ sẽ báo "Có bản …" ở thanh trên cùng sau khoảng 15 giây.
+
+---
+
 ## Bản 2.3.8 (2026-12-03)
 
 Môi trường như các bản trước: container Linux 4 nhân, không GPU, Node 22, Chromium headless (Playwright 1.63, WebGL qua SwiftShader), ffmpeg/ffprobe.

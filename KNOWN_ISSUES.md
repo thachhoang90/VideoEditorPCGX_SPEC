@@ -23,9 +23,9 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
 - **Mô tả:** số đo trong README lấy từ Chromium headless trong container Linux 4 nhân, không GPU (vẽ canvas và giải mã bằng phần mềm). Trên Windows có GPU, Chrome/Edge giải mã H.264 bằng phần cứng và vẽ canvas bằng GPU nên nhanh hơn đáng kể; chưa đo được trên máy Windows thật.
 - **Đã thử:** tối ưu thứ tự vẽ (một lần downscale khung 1080p cho cả phân tích cảnh và nhận diện), chạy MediaPipe bằng CPU (XNNPACK) thay vì GPU giả lập, detector người chỉ chạy 0,5 lần/giây khi không thấy mặt.
 
-## 4. Bộ cài và bản portable chưa ký số; chưa chạy trên máy Windows thật
+## 4. Bộ cài và bản portable chưa ký số; chưa bấm thử trên máy Windows có màn hình
 
-- **Mô tả:** từ 2.4, bản cài đặt NSIS và bản portable lite được build trên GitHub Actions `windows-latest`. Workflow chạy thử trên máy ảo Windows của GitHub: cài im lặng, mở app, kiểm tra công cụ, tạo proxy HEVC, chuẩn hóa âm lượng, tự cập nhật lên một bản thử, rồi gỡ (`tests/install-smoke.cjs`). Môi trường làm việc không có Windows có màn hình thật nên chưa ai bấm thử giao diện trên Windows. File không có chữ ký số nên Windows SmartScreen sẽ cảnh báo lần đầu, kể cả khi app tự cập nhật.
+- **Mô tả:** từ 2.4, bản cài đặt NSIS và bản portable lite được build trên GitHub Actions `windows-latest`. Workflow chạy thử trên máy ảo Windows của GitHub: cài im lặng, mở app, kiểm tra công cụ, tạo proxy HEVC, chuẩn hóa âm lượng, tự cập nhật lên một bản thử, rồi gỡ (`tests/install-smoke.cjs`, 14/14 mục đạt ở lượt chạy 47278251787). Môi trường làm việc không có Windows có màn hình thật nên chưa ai bấm thử giao diện trên Windows; ảnh chụp của CI nằm trong artifact `install-test` nhưng môi trường làm việc không tải về được (mạng chặn kho artifact của GitHub), nên chưa được xem. File không có chữ ký số nên Windows SmartScreen sẽ cảnh báo lần đầu, kể cả khi app tự cập nhật.
 - **Cách tránh:** SmartScreen → "More info" → "Run anyway".
 
 ## 5. Nhận diện khuôn mặt rất nhỏ

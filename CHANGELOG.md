@@ -212,7 +212,7 @@
   - một cú bấm, cài cho người dùng hiện tại vào `%LOCALAPPDATA%\Programs`, **không cần quyền admin**;
   - có lối tắt Desktop và Start Menu;
   - gỡ cài đặt vẫn giữ dữ liệu người dùng;
-  - kèm công cụ, nên bộ cài lớn khoảng 200 MB.
+  - kèm công cụ, nên bộ cài khoảng 200 MB (bản lite khoảng 113 MB).
 - **Bản portable lite** `VideoEditorPCGX-<version>-portable-lite.exe` không kèm công cụ.
 - `scripts/fetch-tools.mjs` tải FFmpeg và yt-dlp theo phiên bản cố định, kiểm SHA-256, chép giấy phép và `tools.json`.
 - Workflow mới `.github/workflows/windows.yml` thay `release.yml`, chạy trên windows-latest:
