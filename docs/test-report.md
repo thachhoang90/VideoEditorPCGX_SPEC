@@ -26,6 +26,7 @@ Làm theo 2 video người dùng xuất bằng app (60 giây 720p 59,94 khung/gi
 | Smoke Electron giai đoạn C `tests/electron-smoke-gfxc.cjs` (3 cảnh) | 38/38 đạt. Lần chạy đầu 37/38: máy test không có GPU nên không có WebGL, MediaPipe không đọc được ảnh và Tránh mặt trả về lỗi khó hiểu. Đã sửa: app nhận ra trường hợp này và báo rõ; smoke chạy thêm lần thứ hai với WebGL phần mềm (SwiftShader) và nhận diện chạy được |
 | Smoke Electron giai đoạn B, gốc, 2.4 A | Đạt: smoke đồ họa giai đoạn B 12/12, smoke gốc `ok: true`, smoke 2.4 A 19/19 |
 | Ảnh thu nhỏ | Sinh lại 6 ảnh của 4 mẫu có thêm bóng chữ (các ảnh khác không đổi điểm ảnh nào); `--check` đạt |
+| Workflow Windows `windows.yml` | Lượt 47369726992 (commit `105da4d`, 7,5 phút): **đạt** mọi bước: typecheck, unit, build bộ cài 2.4.0 + bản lite, thử cài → chạy → cập nhật → gỡ. Bài thử cài vẫn là bài của giai đoạn A: chưa xuất video có đồ họa, chưa thử Tránh mặt trên Windows |
 
 ### Bài mới
 
