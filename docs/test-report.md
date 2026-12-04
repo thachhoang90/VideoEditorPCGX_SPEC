@@ -11,7 +11,7 @@ Môi trường: container Linux 4 vCPU Xeon 2,1 GHz, không GPU, Node 22, Chromi
 | E2E (Playwright, Chromium) | **35/35 đạt** (3,7 phút, một lượt chạy toàn bộ) |
 | Smoke Electron cũ `tests/electron-smoke.cjs` (Linux) | Đạt toàn bộ như 2.3.8. Tải YouTube giờ đi đường "hình + tiếng tốt nhất, ghép bằng FFmpeg" (ffmpeg có sẵn trong PATH); nhánh tách hình / tiếng và lỗi "không phải robot" vẫn đúng |
 | Smoke Electron 2.4 `tests/electron-smoke-24.cjs` (Linux) | **19/19 đạt** (chi tiết dưới) |
-| Workflow Windows `windows.yml` (build bộ cài + lite, cài → chạy → cập nhật → gỡ) | **Đạt** ở lượt chạy 47278251787 (commit `cc1566a`, 6,5 phút): typecheck, unit 179 đạt + 2 bỏ qua (2 bài cần ffmpeg trong PATH), build hai bản, **thử cài 14/14 mục đạt** (chi tiết dưới) |
+| Workflow Windows `windows.yml` (build bộ cài + lite, cài → chạy → cập nhật → gỡ) | **Đạt** ở lượt chạy 47278251787 (commit `cc1566a`, 6,5 phút): typecheck, unit 179 đạt + 2 bỏ qua (2 bài cần ffmpeg trong PATH), build hai bản, **thử cài 14/14 mục đạt** (chi tiết dưới). Lượt 47279430377 (commit `9f53906`, sửa thông báo cập nhật) cũng đạt 14/14 |
 | Spike chụp HTML | Đạt cả 3 tiêu chí (xem `docs/ke-hoach-2.4-do-hoa.md` mục 7.1) |
 
 Thử cài trên `windows-latest` (`tests/install-smoke.cjs`, lượt 47278251787):
