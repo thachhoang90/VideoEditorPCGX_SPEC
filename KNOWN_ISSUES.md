@@ -116,6 +116,7 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
   - Bản cập nhật được kiểm tra bằng mã SHA-512 trong `latest.yml`, chưa có chữ ký số (xem mục 4).
   - Kiểm tra bản mới cần vào được github.com.
   - Số phiên bản do người dùng quyết định: `package.json` vẫn là 2.3.8 cho đến khi phát hành 2.4.
+  - Các Release đã có trên GitHub (đến v2.3.8) chỉ có file portable, không có `latest.yml`. Cho đến khi có Release 2.4 do workflow mới đăng, bản cài đặt báo "Bản phát hành mới nhất trên GitHub chưa có file cập nhật" ở Cài đặt → Cập nhật ứng dụng (không hiện hộp lỗi). Release mới phải có số lớn hơn 2.3.8.
 - **yt-dlp tự cập nhật** (`yt-dlp -U`) ghi đè file trong thư mục dữ liệu; phần mềm diệt virus có thể chặn. Khi đó bấm "Cập nhật yt-dlp" trong Cài đặt → Công cụ, hoặc xóa `yt-dlp.exe` trong `%APPDATA%\Video Editor PCGX - thsky\bin` để app chép lại bản đi kèm.
 - **Bản portable lite** không tự tải FFmpeg: phải tự tải ffmpeg.exe và ffprobe.exe rồi chép vào thư mục công cụ (Cài đặt → Công cụ → Mở thư mục công cụ). Nếu không làm, các chức năng proxy, −14 LUFS, lọc ồn và ghép YouTube sẽ tắt.
 - **Spike chụp HTML** mới đo trên Linux không GPU; chưa đo trên Windows thật (xem `docs/ke-hoach-2.4-do-hoa.md` mục 7.1).

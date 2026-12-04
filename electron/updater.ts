@@ -76,7 +76,9 @@ export function initUpdater(win: () => BrowserWindow | null): void {
 function explain(e: unknown): string {
   const m = (e as Error)?.message ?? String(e);
   if (/ENOTFOUND|ECONNREFUSED|ETIMEDOUT|net::ERR_/i.test(m)) return 'Không kết nối được tới GitHub để kiểm tra bản mới.';
-  if (/404|Cannot find latest|No published versions/i.test(m)) return 'Chưa có bản phát hành nào trên GitHub.';
+  if (/No published versions/i.test(m)) return 'Chưa có bản phát hành nào trên GitHub.';
+  // Releases up to 2.3.8 carry only the portable .exe, without latest.yml.
+  if (/404|Cannot find latest/i.test(m)) return 'Bản phát hành mới nhất trên GitHub chưa có file cập nhật (latest.yml): bản phát hành trước 2.4 không dùng để tự cập nhật được.';
   return `Không kiểm tra được bản mới: ${m.split('\n')[0].slice(0, 160)}`;
 }
 
