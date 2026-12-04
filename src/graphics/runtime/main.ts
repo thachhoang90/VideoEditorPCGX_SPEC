@@ -31,6 +31,7 @@ html,body{margin:0;padding:0;background:transparent;overflow:hidden}
 .rt-w{display:inline-block;white-space:pre}
 .rt-c.box{display:inline-block}
 .rt-hl{position:relative;display:inline-block;isolation:isolate;padding:0 .2em;margin:0 .02em}
+.sub .rt-hl,.sub .rt-hl *{-webkit-text-stroke:0 !important;text-shadow:none !important}
 .rt-hlbg{position:absolute;left:0;right:0;top:.04em;bottom:0;border-radius:.14em;z-index:-1;transform-origin:0 50%}
 .rt-del{position:relative;display:inline-block}
 .rt-delline{position:absolute;left:-.04em;right:-.04em;top:50%;height:.09em;border-radius:.05em;transform-origin:0 50%}

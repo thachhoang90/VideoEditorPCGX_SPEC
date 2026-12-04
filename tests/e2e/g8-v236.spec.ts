@@ -7,6 +7,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ffprobe, loadFixture, mockSavePicker, pullSavedFile, state } from './helpers';
 
+// the author line follows package.json (the version is chosen by the owner)
+const AUTHOR_LINE = `V${JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version} by ThachHoang`;
 const BLUE = resolve('tests/fixtures/logo2.png');
 const RED = resolve('tests/fixtures/logo.png');
 const ZOOM = resolve('tests/fixtures/zoom_12s.mp4');
@@ -277,17 +279,17 @@ test.describe('2.3.6', () => {
     expect(await state<number>(page, "s => s.doc.tracks.find(t => t.kind === 'subtitle').style.posY")).toBeCloseTo(0.72, 2);
   });
 
-  test('hướng dẫn sử dụng nhiều trang và dòng bản quyền V2.3.8 by ThachHoang', async ({ page }) => {
+  test('hướng dẫn sử dụng nhiều trang và dòng bản quyền "V<phiên bản> by ThachHoang"', async ({ page }) => {
     await page.goto('/?norestore');
     await page.getByTestId('help-open').click();
     await expect(page.getByTestId('help-page')).toHaveText(/Trang 1\/\d+/);
-    await expect(page.getByTestId('help-author')).toContainText('V2.3.8 by ThachHoang');
+    await expect(page.getByTestId('help-author')).toContainText(AUTHOR_LINE);
     await page.getByTestId('help-next').click();
     await expect(page.getByTestId('help-page')).toHaveText(/Trang 2\//);
     await page.getByTestId('help-prev').click();
     await expect(page.getByTestId('help-body')).toContainText('Bắt đầu');
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Cài đặt' }).click();
-    await expect(page.getByTestId('settings-author')).toContainText('V2.3.8 by ThachHoang');
+    await expect(page.getByTestId('settings-author')).toContainText(AUTHOR_LINE);
   });
 });

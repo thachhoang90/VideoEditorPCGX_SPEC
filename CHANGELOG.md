@@ -240,3 +240,46 @@
 - README: bảng so sánh bản cài đặt và bản lite, Cài đặt → Công cụ, cập nhật, workflow mới, cách phát hành bằng tag.
 - `docs/timeline-schema.md` cập nhật cho schema v5: làn `overlay`, tài nguyên `video`, `proxyPath`, `exportSettings.loudnorm` / `denoise`.
 - Ảnh `docs/screenshots/14-video-phu.png`.
+
+## 2.4 — giai đoạn B: Đồ họa HTML, thư viện font, phụ đề kiểu mới (package.json 2.4.0)
+
+**Làn "Đồ họa"** (xem trước trên web và desktop, xuất trên desktop)
+- Cột trái có tab mới **Đồ họa**: mẫu **Chữ** và 8 kiểu có sẵn: Hộp vàng (từ khóa), Serif nhấn (2 tầng, mờ → nét), Tiêu đề pop, Gõ chữ, Gạch ngang vẽ dần, Đếm số, Karaoke, Gradient phát sáng. Bấm để thêm tại kim phát hoặc kéo xuống làn.
+- Làn **Đồ họa** nằm trên mọi lớp, có nhiều hàng (hàng trên đè hàng dưới). Kéo, kéo mép, tách (nửa sau chạy tiếp hoạt ảnh thay vì chạy lại), nhóm với các làn khác, xóa, ẩn làn, hoàn tác như mọi làn. Bấm đúp để sửa chữ.
+- Cột Thuộc tính có tab **Đồ họa**, **tự sinh từ `schema.json` của mẫu** (43 tham số, 6 nhóm):
+  - **Nội dung**: chữ giàu định dạng, thanh công cụ đậm / nghiêng / hộp đánh dấu / gạch / chữ to / màu / font cho đoạn bôi đen;
+  - **Font**: font, độ đậm, nghiêng, cỡ, màu, căn lề, viết hoa, giãn chữ, giãn dòng;
+  - **Hiệu ứng**: viền, bóng, phát sáng, gradient, hộp nền (bo góc, viên thuốc, theo dòng, từng từ);
+  - **Vị trí**: X, Y, độ rộng, xoay;
+  - **Hoạt ảnh chữ** theo từng từ / ký tự / dòng: mờ → nét, trượt lên, bật, gõ chữ, quét đánh dấu, gạch ngang vẽ dần, đếm số, karaoke;
+  - **Vào / nhấn / ra**: 9 kiểu vào (hiện dần, mờ → nét, trượt 4 hướng, bật, thu nhỏ vào, lau ngang), 5 kiểu nhấn (phập phồng, rung, phát sáng, nảy, lắc), 9 kiểu ra, mỗi phần có thời lượng riêng.
+- Bấm một kiểu có sẵn ở đầu tab để đổi cả bộ hiệu ứng; vị trí và chữ đã tự gõ được giữ.
+- **Mô hình mẫu đồ họa** (theo kế hoạch mục 5.2, cùng mô hình HyperFrames): mỗi mẫu là `template.html` + `schema.json` + `meta.json`; hoạt ảnh là CSS + Web Animations API, tua theo thời gian timeline (không chạy theo đồng hồ). Mẫu không được chứa script hay file ngoài; app kiểm tra mẫu trước khi dùng.
+- **Xem trước**: iframe `sandbox="allow-scripts"` trên khung xem trước, nền trong suốt, cùng cỡ khung với file xuất (rộng 1080, cao theo tỷ lệ).
+- **Xuất trên desktop**: một cửa sổ Electron ẩn (offscreen, nền trong suốt) chạy cùng runtime; mỗi khung có đồ họa được tua tới đúng thời điểm, lấy ảnh từ sự kiện `paint` có hàng đánh dấu số lần tua, cắt theo vùng có hình rồi ghép lên khung trong worker xuất. Cửa sổ dùng phiên riêng, chặn mọi kết nối mạng, quyền, điều hướng. Lý do chọn cách này: nhanh gần gấp đôi `capturePage`, cùng thời điểm cho cùng kết quả, alpha đúng, không cần cài thêm.
+- **Bản web không xuất được lớp đồ họa**: hộp Xuất video báo trước số mục bị thiếu; khi xuất có thông báo; file vẫn được tạo, không có đồ họa.
+
+**Thư viện font**
+- **25 font Google Fonts** (OFL-1.1, qua Fontsource) đã qua script kiểm tra đủ 201 ký tự tiếng Việt ở mọi kiểu chữ đóng gói: không chân (Be Vietnam Pro, Inter, Roboto, Montserrat, Nunito, Lexend, Josefin Sans, Quicksand), tiêu đề (Anton, Oswald, Bungee, Lobster, Paytone One, Chakra Petch), có chân (Playfair Display, Lora, Merriweather, Cormorant Garamond, EB Garamond), viết tay (Dancing Script, Pacifico, Patrick Hand, Charm, Itim, Great Vibes). Bebas Neue và Caveat bị loại vì thiếu dấu. Kết quả ở `docs/font-check.md`.
+- Ô chọn font chia nhóm, mỗi font hiện câu mẫu tiếng Việt bằng chính font đó.
+- **Nhập font** .ttf / .otf / .woff / .woff2: lưu trên máy (IndexedDB, theo mã băm SHA-256), dự án chỉ ghi tên. Mở dự án thiếu font thì app báo tên font và tên file cần nhập; trong lúc thiếu, chữ dùng tạm Be Vietnam Pro.
+- Font dùng được ở cả xem trước và file xuất (cửa sổ xuất nhận đúng các font dự án dùng).
+
+**Phụ đề kiểu mới**
+- Tab Phụ đề có **Kiểu phụ đề**: Cổ điển (như trước), **Đánh dấu vàng**, **Serif nhấn**, **Karaoke**; màu nhấn, font chữ, font dòng nhấn (Serif nhấn).
+- **Bấm từ để nhấn mạnh**: chọn một dòng, bấm vào từ. Đánh dấu vàng cho từng từ bật lên đúng lúc được nói và hộp màu quét qua từ nhấn; Serif nhấn đưa phần từ nhấn xuống dòng thứ hai chữ có chân nghiêng, hiện từ mờ → nét.
+- Karaoke và hoạt ảnh từng từ lấy thời điểm từ bản chép lời; dòng sửa tay không khớp thì chia đều theo độ dài từ.
+- Ba kiểu mới do lớp đồ họa vẽ: bản desktop xuất đúng như xem trước; bản web xuất theo kiểu Cổ điển và báo rõ.
+
+**Khác**
+- Schema dự án lên **version 6**: track `graphic` (`GraphicClip`), `fonts` (font người dùng nhập), `emph` của dòng phụ đề, `style.preset` / `accent` / `font` / `emphFont`. File v1–v5 vẫn mở được; bản 2.4 giai đoạn A sẽ báo cần cập nhật khi mở file v6.
+- Văn bản giấy phép OFL của 25 font gộp vào `licenses/fonts-OFL.txt` trong app.
+
+**Kiểm thử**
+- **Unit test**: 27 bài mới (`graphics.test.ts`): đọc chữ giàu định dạng (kể cả chữ tiếng Việt dạng NFD khi tách ký tự), hoạt ảnh vào / ra / tách đôi, trình kiểm tra mẫu (chặn script, file ngoài, khóa lạ), làn nhiều hàng, nhóm, schema v6 và nâng cấp từ v5, dựng cảnh cho runtime, thời điểm từng từ của phụ đề. Tổng 208 bài.
+- **E2E mới `g11-v24b.spec.ts`**: thư viện mẫu, sandbox iframe, thanh định dạng, hoàn tác, đổi kiểu giữ vị trí và chữ tự gõ, menu 25 font, hàng mới khi chồng thời gian, tách đôi, xóa / ẩn làn, cảnh báo xuất trên web; các kiểu phụ đề và bấm từ; ảnh chụp tài liệu.
+- **Smoke Electron mới `tests/electron-smoke-gfx.cjs`** (12 mục): dựng lại 2 cảnh mẫu ("quá đẳng cấp" hộp vàng, "tạo giao diện editor / không tốn token" serif mờ → nét) và phụ đề Đánh dấu vàng trong dự án 9:16, xuất 1080×1920 rồi so từng điểm ảnh với khung xem trước 1:1 ở 5 thời điểm: sai khác trung bình 1,5–2,6 trên 255, không lệch vị trí. Đo tốc độ: 25,6–31,7 khung/giây có đồ họa so với 48,7–50,7 không đồ họa (máy 4 vCPU không GPU).
+
+**Tài liệu**
+- Hướng dẫn sử dụng (nút "i") có 2 trang mới: "Đồ họa: chữ động, tiêu đề, từ khóa" và "Font và phụ đề kiểu mới".
+- `docs/timeline-schema.md` lên version 6; `docs/third-party.md` thêm 24 font, fontkit; `docs/font-check.md` (mới).

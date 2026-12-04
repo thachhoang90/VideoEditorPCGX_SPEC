@@ -24,7 +24,8 @@ export function GraphicsLibrary() {
       {TEMPLATES.map((t) => (
         <div key={t.id} className="tpl-group">
           <div className="sub-title">
-            <Sparkles size={13} /> {t.meta.name} <span className="hint">— {t.meta.group}</span>
+            <Sparkles size={13} /> {t.meta.name}
+            {t.meta.group !== t.meta.name && <span className="hint">— {t.meta.group}</span>}
           </div>
           <div className="tpl-cards">
             <button className="tpl-card" draggable onDragStart={(e) => drag(e, t.id)} onClick={() => add(t.id)} disabled={!hasSource} title={t.meta.description} data-testid={`tpl-${t.id}`}>

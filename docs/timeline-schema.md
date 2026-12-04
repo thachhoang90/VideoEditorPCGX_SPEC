@@ -1,11 +1,11 @@
-# Schema file dự án `.timeline.json` (version 5)
+# Schema file dự án `.timeline.json` (version 6)
 
 Tài liệu này mô tả đầy đủ file dự án của Video Editor PCGX - thsky, để có thể nhờ AI (hoặc tự viết tay) tạo/sửa file rồi mở vào app sửa tiếp.
 
 Nguyên tắc chung:
 
 - File là JSON UTF-8. Mọi thời gian tính bằng **giây** (số thực). Tọa độ khung cắt **chuẩn hóa 0..1** theo khung hình gốc.
-- Trường `version` nên có; app hiện ghi `5` (từ 2.4) và đọc được `1`–`4` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4 và v4 → v5 chỉ thêm trường hoặc track không bắt buộc, file cũ có thêm làn Video phủ rỗng). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4).
+- Trường `version` nên có; app hiện ghi `6` (từ 2.4 giai đoạn B) và đọc được `1`–`5` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4, v4 → v5 và v5 → v6 chỉ thêm trường hoặc track không bắt buộc: file cũ có thêm làn Video phủ và làn Đồ họa rỗng). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4, bản 2.4 giai đoạn A không mở được file có làn Đồ họa).
 - Trường không bắt buộc có thể bỏ; app tự điền mặc định khi mở. Trường lạ bị bỏ qua.
 - **Không bao giờ** chứa API key.
 - Khi mở trên bản web, app yêu cầu chọn lại video nguồn và kiểm tra khớp bằng `source.name` + `source.size` + `source.hash1mb`. Bản Electron dùng `source.path` để tự mở.
@@ -15,7 +15,7 @@ Nguyên tắc chung:
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `app` | `"video-editor-pcgx"` | không | Dấu nhận diện file |
-| `version` | số nguyên | nên có | Phiên bản schema, hiện là `5` |
+| `version` | số nguyên | nên có | Phiên bản schema, hiện là `6` |
 | `name` | chuỗi | không | Tên dự án (dùng cho tên file xuất) |
 | `savedAt` | chuỗi ISO 8601 | không | Thời điểm lưu |
 | `source` | object \| null | không | Thông tin video nguồn (xem dưới) |
@@ -29,6 +29,7 @@ Nguyên tắc chung:
 | `activeAiOptionId` | chuỗi | không | Phương án AI đang nạp lên timeline |
 | `analysis` | object | không | Cache phân tích (thumbnail, waveform, cảnh, khoảng lặng, reframe) |
 | `transcript` | object | không | Bản chép lời có mốc thời gian từng từ |
+| `fonts` | mảng | không | *(v6)* Font người dùng tự nhập mà dự án dùng: `{ "family", "hash", "name" }` (xem dưới) |
 
 ### `source`
 
@@ -54,12 +55,12 @@ Nguyên tắc chung:
 | Trường | Kiểu | Mô tả |
 |---|---|---|
 | `id` | chuỗi | Mã track |
-| `kind` | `"video"` \| `"audio"` \| `"music"` \| `"overlay"` \| `"image"` \| `"subtitle"` | Loại track (mỗi loại một track; thiếu thì app tự thêm track rỗng). `overlay` = làn Video phủ *(2.4)* |
+| `kind` | `"video"` \| `"audio"` \| `"music"` \| `"overlay"` \| `"image"` \| `"graphic"` \| `"subtitle"` | Loại track (mỗi loại một track; thiếu thì app tự thêm track rỗng). `overlay` = làn Video phủ *(2.4)*, `graphic` = làn Đồ họa *(v6)*. Thứ tự app ghi: video, audio, music, overlay, image, graphic, subtitle |
 | `name` | chuỗi | Tên hiển thị |
 | `magnetic` | boolean | Track video chính: nút "Hút dính". `true` = các đoạn xếp liền nhau theo thứ tự mảng, `start` tự tính lại; `false` (mặc định từ 2.3.6) = mỗi đoạn ở đúng `start` của nó, cho phép khoảng trống |
 | `linkedTrackId` | chuỗi | Track âm thanh đi kèm trỏ tới track video (âm thanh lấy theo đoạn của track đó) |
 | `muted` | boolean | Tắt tiếng track (`audio`, `music`, `overlay`) |
-| `hidden` | boolean | Ẩn track (`overlay`, `image`, `subtitle`) |
+| `hidden` | boolean | Ẩn track (`overlay`, `image`, `graphic`, `subtitle`) |
 | `clips` | mảng | Danh sách mục: track `video` là đoạn video, `music` là đoạn âm thanh thêm, `overlay` là video phủ, `image` là ảnh, `subtitle` là dòng phụ đề; track `audio` để rỗng |
 | `style` | object | Chỉ track `subtitle`: kiểu phụ đề (xem dưới) |
 
@@ -149,11 +150,68 @@ Video thứ hai (quay màn hình, B-roll) hoặc ảnh trong thư viện, vẽ t
 
 Hiệu ứng vào / ra có sẵn trong app (trượt 4 hướng, phóng to dần, hiện dần) chỉ là keyframe ở đầu / cuối đoạn, không có trường riêng.
 
+### Track `graphic` — `clips[]` (Đồ họa, v6)
+
+Mỗi mục là một đồ họa HTML dựng từ một **mẫu** (template) có sẵn trong app. Lớp đồ họa nằm trên mọi lớp khác (video, video phủ, ảnh, phụ đề).
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `id` | chuỗi | Mã mục |
+| `templateId` | chuỗi `a-z0-9-` (≤ 40) | Mẫu đồ họa, ví dụ `"chu"` (mẫu Chữ). Mẫu không có trong bản app đang mở thì mục vẫn được giữ trong file, xem trước hiện dòng "Thiếu mẫu đồ họa" |
+| `start` | số (giây) | Thời điểm bắt đầu trên timeline |
+| `duration` | số (giây) | Thời lượng, 0,1..600 |
+| `row` | số nguyên | Hàng trong làn (0 = dưới cùng, tối đa 8 hàng). Hàng cao đè hàng thấp. Hai mục chồng thời gian không cùng hàng |
+| `params` | object | Tham số theo `schema.json` của mẫu: khóa `^[a-zA-Z][a-zA-Z0-9_]{0,39}$`, giá trị chuỗi (≤ 4000 ký tự), số hữu hạn hoặc boolean. Tham số thiếu lấy giá trị mặc định của mẫu, sai kiểu thì bị bỏ |
+| `groupId` | chuỗi | Nhóm (xem `clips[]` của track video) |
+
+Khóa bắt đầu bằng `_` là của app, không hiện trong form: `_offset` (giây) là phần đã trôi qua của mục gốc khi mục được tách đôi, để hoạt ảnh của nửa sau chạy tiếp thay vì chạy lại từ đầu.
+
+Chữ giàu định dạng (`params.text` của mẫu Chữ) dùng thẻ trong ngoặc vuông:
+
+| Thẻ | Nghĩa |
+|---|---|
+| `[b]…[/b]`, `[i]…[/i]` | Đậm, nghiêng |
+| `[w=900]…[/w]` | Độ đậm 100..1000 |
+| `[c=#RRGGBB]…[/c]` | Màu chữ |
+| `[f=Tên font]…[/f]` | Font khác cho đoạn này |
+| `[s=1.5]…[/s]` | Cỡ chữ gấp bao nhiêu lần (0,3..4) |
+| `[hl]…[/hl]`, `[hl=#RRGGBB]…[/hl]` | Hộp đánh dấu sau chữ (màu mặc định theo tham số `hlColor`) |
+| `[del]…[/del]` | Gạch ngang |
+
+Xuống dòng là ký tự `\n`. Thẻ sai hoặc không đóng được hiện như chữ thường.
+
+Mẫu Chữ (`src/graphics/templates/chu/schema.json`) có 43 tham số, chia nhóm Nội dung, Font, Hiệu ứng, Vị trí, Hoạt ảnh chữ, Vào / nhấn / ra. Một số tham số chính:
+
+- `text`, `font`, `weight`, `italic`, `size` (px trên khung rộng 1080), `color`, `align`, `uppercase`, `letterSpacing`, `lineHeight`;
+- hiệu ứng: `outline`, `shadow`, `glow`, `gradient` + `gradTo` + `gradAngle`, `box` (`none` / `box` / `pill` / `line` / `word`);
+- `x`, `y` (% khung), `width` (% khung), `rotate`;
+- `textAnim` (hoạt ảnh từng chữ / từng ký tự: `blur`, `slideUp`, `pop`, `typewriter`, `sweep`, `strike`, `count`, `karaoke`), `animBy`, `stagger`, `textDur`, `textDelay`;
+- `in`, `inDur`, `emph`, `emphAt`, `emphDur`, `out`, `outDur`.
+
+Ví dụ:
+
+```json
+{ "id": "g_1", "templateId": "chu", "start": 2.0, "duration": 3, "row": 0,
+  "params": { "text": "[hl]quá đẳng cấp[/hl]", "size": 118, "textAnim": "sweep", "in": "pop", "y": 50 } }
+```
+
+### `fonts[]` (font người dùng nhập, v6)
+
+`{ "family": "Bé Bự-Bold", "hash": "<SHA-256 64 ký tự hex của file font>", "name": "Bé Bự-Bold.ttf" }`. File font **không** nằm trong dự án: app giữ nó trong kho riêng trên máy (IndexedDB, theo mã băm). Mở dự án trên máy chưa nhập font đó thì app báo tên font và tên file cần nhập lại; trong lúc thiếu, đồ họa dùng tạm Be Vietnam Pro.
+
 ### Track `subtitle` — `clips[]` và `style`
 
 Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (giống file .srt xuất ra), `\n` là xuống dòng. Từ 2.2.5, khi đoạn video bị tách, xóa, cắt mép, đổi thứ tự, nhân bản hoặc đổi tốc độ trong app, app tự tính lại `start`/`end` để dòng phụ đề đi theo lời nói (quy đổi qua thời gian video gốc); file vẫn lưu thời gian timeline.
 
 `style`: `{ "size": 0.05, "posY": 0.78, "color": "#ffffff", "outline": true, "box": false, "maxCharsPerLine": 32 }` — `size` là cỡ chữ theo tỉ lệ chiều cao khung, `posY` là vị trí dọc của khối chữ (0 = trên, 1 = dưới), `maxCharsPerLine` dùng khi tạo phụ đề tự động. *(2.3.8, không bắt buộc)* `boxColor` (`#RRGGBB`, màu nền sau chữ, mặc định đen), `boxOpacity` (0..1, mặc định 0.55), `outlineColor` (`#RRGGBB`, mặc định đen), `uppercase` (viết hoa), `wordsPerLine` (số chữ mỗi dòng khi chia phụ đề, thay cho `maxCharsPerLine`), `maxLines` (số dòng mỗi lần hiện, mặc định 2).
+
+*(v6, không bắt buộc)* Kiểu phụ đề:
+
+- `style.preset`: `"classic"` (mặc định, vẽ bằng canvas như trước), `"highlight"` (Đánh dấu vàng), `"serif"` (Serif nhấn, hai tầng), `"karaoke"`. Ba kiểu sau do lớp đồ họa HTML vẽ, nên chỉ bản desktop xuất được; bản web xuất theo kiểu Cổ điển.
+- `style.accent` (`#RRGGBB`): màu nhấn (hộp vàng, chữ nhấn, từ đang nói).
+- `style.font`, `style.emphFont`: font chữ và font của dòng nhấn (kiểu Serif nhấn).
+- Mỗi dòng có thể có `emph`: mảng chỉ số từ được nhấn (đếm từ 0 theo từ tách bằng dấu cách), ví dụ `"emph": [1, 2]`. Kiểu Đánh dấu vàng đặt các từ này trong hộp màu nhấn; kiểu Serif nhấn bắt đầu dòng thứ hai từ từ nhấn đầu tiên.
+- Thời điểm từng từ lấy từ bản chép lời (`transcript.words`) khi chữ khớp từng từ với dòng phụ đề; không khớp thì chia đều theo độ dài từ.
 
 ### `assets[]` (thư viện)
 

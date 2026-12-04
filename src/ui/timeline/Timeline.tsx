@@ -150,6 +150,15 @@ export function Timeline() {
     el.scrollLeft = 0;
   }, []);
 
+  // 2.4 B: a graphic just added (library, "+" of the lane) is brought into view:
+  // the "Đồ họa" lane sits low in the timeline
+  useEffect(() => {
+    const onAdd = () =>
+      requestAnimationFrame(() => scrollRef.current?.querySelector('.free-item.graphic.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+    window.addEventListener('pcgx:edit-graphic', onAdd);
+    return () => window.removeEventListener('pcgx:edit-graphic', onAdd);
+  }, []);
+
   const srcKey = doc.source?.hash1mb;
   useEffect(() => {
     if (srcKey) fitToView();

@@ -258,3 +258,33 @@ GĐ B nên dùng cách A với sự kiện `paint` (A2) làm đường chính v�
 - trang có nhiều mục đồ họa cùng lúc và ảnh lớn.
 
 Script spike chạy được trên Windows bằng cùng lệnh, không cần `xvfb-run`.
+
+### 7.2. Kết quả giai đoạn B (2026-12-04)
+
+Đã chọn **cách A, sự kiện `paint`** cho bản desktop (`electron/graphics.ts`). Chưa cần `capturePage` làm dự phòng, cũng chưa cần engine HyperFrames.
+
+Năm bài học của spike đều đã áp dụng:
+
+1. hàng đánh dấu số lần tua;
+2. font gửi vào trang dạng base64 rồi `FontFace`, không qua `file://`;
+3. `CSS.registerProperty` trước khi tạo hoạt ảnh;
+4. trình kiểm tra mẫu bắt hoạt ảnh ra `fill: 'both'`;
+5. đổi BGRA premultiplied sang RGBA thường trong worker.
+
+Đo trong app thật (smoke `tests/electron-smoke-gfx.cjs`): dự án 9:16, xuất 1080×1920, 8 giây = 240 khung, 219 khung có đồ họa. Máy đo như 7.1: Linux 4 vCPU, không GPU.
+
+| Chỉ số | Kết quả |
+|---|---|
+| Xuất có đồ họa / không đồ họa | 25,6–31,7 / 48,7–50,7 khung/giây (nhiều lượt) |
+| Thời gian thêm mỗi khung có đồ họa (tính trên tổng thời gian xuất) | ≈ 12–21 ms. Worker hỏi trước khung kế tiếp nên phần chụp chạy song song với mã hóa |
+| Thời gian chụp ở main process (tua + vẽ + cắt vùng) | ≈ 28–36 ms/khung |
+| Lần chụp lại | 0 |
+| Xem trước (khung 1080×1920) so với file xuất, 5 thời điểm, chỉ tính vùng có đồ họa | sai khác trung bình 1,5–2,6 trên 255, 0 % điểm lệch quá 40, không lệch vị trí |
+
+So với ước tính 35 ms ở 7.1: thời gian chụp đúng như ước tính. Thời gian cộng thêm vào tổng thời gian xuất thấp hơn, vì phần chụp chạy song song với mã hóa.
+
+**Còn phải đo trên Windows thật**:
+
+- có GPU và không có GPU;
+- cửa sổ ẩn bị giới hạn theo cỡ màn hình: app tự chuyển sang tỷ lệ 2, nhưng nhánh này chưa xảy ra trên Linux nên chưa được thử thật.
+

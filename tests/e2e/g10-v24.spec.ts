@@ -213,7 +213,7 @@ test.describe('2.4 — Video phủ', () => {
 
     // the project file keeps everything (schema v5)
     const json = await page.evaluate(() => (window as any).__pcgx.editor.getState().doc);
-    expect(json.tracks.map((t: any) => t.kind)).toEqual(['video', 'audio', 'music', 'overlay', 'image', 'subtitle']);
+    expect(json.tracks.map((t: any) => t.kind)).toEqual(['video', 'audio', 'music', 'overlay', 'image', 'graphic', 'subtitle']);
   });
 
   test('chuẩn hóa âm lượng và lọc ồn chỉ có ở bản desktop: bản web nói rõ', async ({ page }) => {

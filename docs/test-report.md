@@ -1,5 +1,109 @@
 # Báo cáo kiểm thử
 
+## 2.4 — giai đoạn B (2026-12-04, `package.json` 2.4.0)
+
+Môi trường như giai đoạn A: container Linux 4 vCPU Xeon 2,1 GHz, không GPU, Node 22, Chromium headless (Playwright 1.63), Electron 45.5.0 chạy trong xvfb, ffmpeg/ffprobe 6.1.1. Không có Windows; không có video mẫu của người dùng (dùng video thử tạo bằng ffmpeg).
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | **208/208 đạt** (23 file; 27 bài mới trong `graphics.test.ts`) |
+| E2E (Playwright, Chromium) | **39/39 đạt** (5,0 phút, một lượt chạy toàn bộ trên mã cuối cùng; 4 bài mới trong `g11-v24b.spec.ts`) |
+| Smoke Electron đồ họa `tests/electron-smoke-gfx.cjs` (Linux, xvfb) | **12/12 đạt**, chạy sau E2E trên mã cuối cùng (chi tiết dưới) |
+| Kiểm tra font `scripts/fonts-catalog.mjs` | **25/27 font đạt** đủ 201 ký tự tiếng Việt ở mọi kiểu chữ đóng gói; Bebas Neue và Caveat bị loại (`docs/font-check.md`) |
+
+### Dựng lại 2 cảnh mẫu, so xem trước với file xuất
+
+Dự án thử: video 8 giây, khung 9:16, xuất 1080p (1080×1920), bật "Gắn phụ đề vào hình". Trên làn Đồ họa có hai mục dựng bằng kiểu có sẵn, không chỉnh tay. Thêm một dòng phụ đề kiểu "Đánh dấu vàng".
+
+- **Cảnh 1 "quá đẳng cấp"** (kiểu Hộp vàng, 0,5–3,5 s). Chữ đen rất đậm (Be Vietnam Pro 900), chữ thường, nằm giữa khung. Hộp vàng bo góc nằm sau chữ, quét từ trái sang phải trong 0,35 giây. Cả khối bật vào (pop) trong 0,3 giây và mờ dần khi ra. Dấu của "đẳng", "cấp" đủ, nằm gọn trong hộp.
+- **Cảnh 2 "tạo giao diện editor / không tốn token"** (kiểu Serif nhấn, 3,6–6,6 s). Dòng trên là chữ không chân trắng (Be Vietnam Pro 600), cỡ vừa. Dòng dưới là Playfair Display nghiêng đậm, to gấp 1,75 lần. Từng từ hiện từ mờ sang nét trong 0,5 giây, từ sau cách từ trước 0,14 giây. Có bóng nhẹ; khi ra, chữ chuyển từ nét sang mờ.
+- **Phụ đề "Phụ đề có từ nhấn mạnh"** (6,2–7,9 s). Kiểu Đánh dấu vàng, nhấn hai từ "từ nhấn". Chữ trắng viền đen, hai từ nhấn nằm chung một hộp vàng, chữ đen, không viền. Dòng tự xuống hàng ở "mạnh".
+
+Ảnh dưới đây ghép **khung xem trước (trái)** với **khung của file MP4 đã xuất (phải)**, cùng thời điểm, thu nhỏ 50 %. Ô màu cam là nội dung của video thử.
+
+| Khung | Ảnh |
+|---|---|
+| 75 (2,5 s): hộp vàng đủ | ![Hộp vàng: xem trước và file xuất](screenshots/18-canh-mau-hop-vang.png) |
+| 165 (5,5 s): serif đủ hai tầng | ![Serif nhấn: xem trước và file xuất](screenshots/19-canh-mau-serif.png) |
+| 222 (7,4 s): phụ đề Đánh dấu vàng | ![Phụ đề Đánh dấu vàng: xem trước và file xuất](screenshots/20-phu-de-danh-dau-vang-xuat.png) |
+
+**Cách so**:
+
+- Khung xem trước được đặt đúng 1080×1920, tức cỡ 1:1 với file xuất.
+- Chỉ so trong vùng có đồ họa. Vùng này lấy từ chỗ khác nhau giữa bản xuất có đồ họa và một bản xuất đối chứng: ẩn làn Đồ họa, tắt phụ đề.
+- Mỗi khung báo ba số: sai khác trung bình trên 255, tỷ lệ điểm lệch quá 40, độ lệch vị trí tốt nhất trong ±2 px.
+- Ngưỡng đạt: sai khác < 8, điểm lệch < 3 %, lệch vị trí (0, 0).
+- Số liệu dưới đây của lượt chạy cuối; lượt trước cho cùng kết quả (sai khác lệch nhau ≤ 0,01).
+
+| Khung | Lúc | Số điểm so | Sai khác TB | Điểm lệch > 40 | Lệch vị trí |
+|---|---|---|---|---|---|
+| 36 | hộp vàng đang bật + quét | 115.821 | 2,42 | 0 % | (0, 0) |
+| 75 | hộp vàng đủ | 115.084 | 2,64 | 0 % | (0, 0) |
+| 120 | serif: dòng 1 đã hiện, dòng 2 đang mờ → nét | 10.235 | 2,05 | 0 % | (0, 0) |
+| 165 | serif đủ hai tầng | 36.568 | 1,68 | 0 % | (0, 0) |
+| 222 | phụ đề Đánh dấu vàng | 91.099 | 1,47 | 0 % | (0, 0) |
+
+Phần sai khác còn lại nằm ở mép chữ, do nén H.264 (yuv420p). Lần thử trước, khung xem trước bị thu còn 843×1498. Khi đó chữ serif nghiêng mảnh cho sai khác 15–17, dù lượng "mực" của chữ giống nhau trong khoảng 2 %. Nguyên nhân: ở khung nhỏ, chữ được vẽ ở cỡ nhỏ hơn nên mép chữ khác. Vì vậy smoke so ở cỡ 1:1, và giới hạn này được ghi ở KNOWN_ISSUES mục 13.
+
+### Tốc độ xuất có đồ họa
+
+Cùng dự án 8 giây, 1080×1920, 30 khung/giây: 240 khung, trong đó 219 khung có đồ họa hoặc phụ đề kiểu mới. Lượt cuối chạy trên mã cuối cùng; lượt trước chạy trên cùng máy, mã chỉ khác ở phần giao diện.
+
+| Chỉ số | Lượt cuối | Lượt trước |
+|---|---|---|
+| Xuất có đồ họa | **31,7 khung/giây** (7,6 s) | 25,6 khung/giây (9,4 s) |
+| Xuất không đồ họa (đối chứng) | 48,9 khung/giây (4,9 s) | 50,7 khung/giây (4,7 s) |
+| Thời gian thêm mỗi khung có đồ họa | ≈ 12,1 ms | ≈ 21,3 ms |
+| Chụp ở main process (tua + vẽ + cắt vùng) | ≈ 28,0 ms/khung | ≈ 35,8 ms/khung |
+| Worker phải chờ ảnh (tổng) | 2,1 s | 3,3 s |
+| Lần chụp lại / khung trống | 0 / 3 | 0 / 3 |
+
+Worker hỏi trước khung kế tiếp, nên phần lớn thời gian chụp chạy song song với mã hóa. Cửa sổ chụp dùng tỷ lệ 1: cửa sổ ẩn 1080×1921 không bị giới hạn trong xvfb 2000×2600.
+
+Các lượt khác trong phiên này cho 25,6–31,7 khung/giây khi có đồ họa và 48,7–50,7 khung/giây khi không có. Như vậy đoạn có đồ họa mất khoảng 1,5–2 lần thời gian. Ước tính video 60 giây có đồ họa suốt mất khoảng 55–70 giây để xuất, thay vì 35 giây trên máy này. Máy Windows có GPU chưa đo.
+
+### Bài mới
+
+| Test | Kết quả |
+|---|---|
+| Unit `graphics.test.ts` (27): đọc chữ giàu định dạng: thẻ lồng nhau, thẻ sai giữ nguyên chữ, giá trị font / cỡ / độ đậm / màu, tách từ giữ xuống dòng, tách ký tự giữ nguyên chữ tiếng Việt có dấu (cả dạng NFD), số cho hoạt ảnh đếm; hoạt ảnh: hoạt ảnh ra chỉ `fill: forwards`, nửa sau của mục bị tách chạy tiếp theo `_offset`, mọi hoạt ảnh ra kết thúc ở trạng thái ẩn, thời điểm bắt đầu so le; trình kiểm tra mẫu: mẫu đi kèm hợp lệ, chặn `<script>`, URL ngoài, khóa lạ, mặc định sai kiểu, hoạt ảnh ra `both`; ép kiểu tham số; làn Đồ họa: chồng thời gian → hàng mới, kéo / cắt mép theo hàng, tách đôi, nhóm và chọn nhiều làn, nhãn bỏ thẻ; schema v6 đọc / ghi, file v5 mở với làn Đồ họa rỗng và kiểu Cổ điển, giá trị sai bị bỏ; dựng cảnh: thứ tự vẽ, font trong thẻ `[f=]`, làn ẩn, phụ đề Cổ điển không vào runtime, từ / từ nhấn / thời điểm từ bản chép lời, chia đều khi không khớp, bật / tắt từ nhấn | Đạt |
+| E2E `g11` làn Đồ họa: thư viện có 9 thẻ (mẫu Chữ + 8 kiểu); thêm Hộp vàng; iframe có `sandbox="allow-scripts"`; `.rt-hl` trong iframe đúng chữ; nút hộp đánh dấu bọc đoạn bôi đen; tích Nghiêng rồi hoàn tác từng bước; đổi sang Serif nhấn giữ vị trí; **chữ tự gõ được giữ khi đổi sang Tiêu đề pop**, hai lần hoàn tác trả lại; menu font ≥ 25 mục có câu mẫu → chọn Lobster; mục thứ hai chồng thời gian → hàng 1; tách đôi → nửa sau `_offset` 1,5 s, không chạy lại hoạt ảnh vào; xóa / hoàn tác; ẩn làn; bản web: hộp Xuất video cảnh báo số mục thiếu, xuất xong có thông báo, file vẫn được tạo | Đạt |
+| E2E `g11` phụ đề: nạp .srt; kiểu Đánh dấu vàng; bấm từ 1, 2 → một hộp `.rt-hl` chứa "đẳng cấp"; Serif nhấn hiện ô "Font dòng nhấn"; Karaoke ẩn ô chọn từ; Cổ điển → runtime không có mục nào | Đạt |
+| E2E `g11` ảnh chụp tài liệu (deviceScaleFactor 2): `15-do-hoa.png`, `17-phu-de-kieu-moi.png`, `16-font-tieng-viet.png` (25 font, `document.fonts.check` đạt cả 25) | Đạt |
+| E2E cũ cập nhật: G1 kỳ vọng schema 6; `g10` thứ tự làn có `graphic`; `g8` dòng tác giả lấy theo `package.json` | Đạt |
+| Smoke đồ họa: dự án thử, khung xem trước đúng 1080×1920, file xuất H.264 + AAC 1080×1920 8 s, số khung chụp khớp đoạn có đồ họa (219, 0 lần chụp lại), bản đối chứng không gọi lớp đồ họa, đo tốc độ, 5 khung so điểm ảnh, không có lỗi console | 12/12 đạt (2 lượt) |
+
+**Xem ảnh chụp, sửa lỗi hiển thị**:
+
+- menu chọn font bị cột Thuộc tính cắt: chuyển thành danh sách nằm trong cột, tự cuộn tới;
+- ô chọn font trên thanh định dạng bị cắt chữ: chỉnh chiều cao;
+- phụ đề Đánh dấu vàng: chữ trong hộp vàng còn viền đen nên nhòe: bỏ viền và bóng trong hộp;
+- nhãn hoàn tác "Đổi "Chữ (Enter = xuống dòng)"": bỏ phần trong ngoặc;
+- mục đồ họa mới thêm nằm dưới đáy timeline: tự cuộn tới.
+
+Ảnh 25 font (`docs/screenshots/16-font-tieng-viet.png`): mọi font hiện đủ dấu, không có ô vuông hay dấu rời.
+
+**Chưa kiểm thử được**:
+
+- chụp lớp đồ họa trên Windows thật, có GPU và không GPU;
+- nhánh tự mở lại cửa sổ chụp ở tỷ lệ 2 khi Windows giới hạn cỡ cửa sổ ẩn;
+- font .ttf / .otf thật của người dùng (test dùng font của gói Fontsource);
+- dựng cảnh bằng video người nói thật (không có video mẫu);
+- karaoke với bản chép lời thật của ElevenLabs.
+
+### Người dùng cần thử trên Windows
+
+1. Cài bản Setup mới từ artifact `windows-builds` của lượt workflow sau commit này, rồi mở app. Dòng tác giả ghi "V2.4.0 by …".
+2. Nạp video người nói, chọn khung 9:16. Ở cột trái, mở tab **Đồ họa** và bấm **Hộp vàng**, sau đó bấm **Serif nhấn** ở một thời điểm khác. Phát thử: chữ đủ dấu, hộp vàng quét, dòng serif hiện từ mờ sang nét.
+3. Bấm đúp mục đồ họa để sửa chữ. Bôi đen một từ rồi bấm nút hộp đánh dấu; đổi font trong ô chọn font (xem câu mẫu); thử đổi kiểu có sẵn: chữ đã gõ phải được giữ.
+4. **Xuất 1080p** trên màn hình 1080p (khung dọc 1080×1920 cao hơn màn hình). Mở file xuất và so với xem trước: vị trí, cỡ chữ, màu, hoạt ảnh. Ghi lại thời gian xuất và thời lượng video. Nếu lỗi, chụp thông báo lỗi.
+5. Phụ đề: tạo phụ đề (hoặc nhập .srt), vào tab Phụ đề → **Đánh dấu vàng**, chọn một dòng và bấm 1–2 từ. Thử **Karaoke**. Xuất rồi xem phụ đề trong file.
+6. Nhập một font .ttf của máy (ví dụ trong `C:\Windows\Fonts`, chỉ để thử), dùng cho một mục đồ họa rồi xuất. Lưu dự án, đóng, mở lại: chữ vẫn dùng font đó.
+7. Bản web (GitHub Pages) với cùng dự án: hộp Xuất video có dòng cảnh báo vàng "Bản web không xuất được lớp đồ họa…".
+
+---
+
 ## 2.4 — giai đoạn A (2026-12-04, `package.json` vẫn 2.3.8)
 
 Môi trường: container Linux 4 vCPU Xeon 2,1 GHz, không GPU, Node 22, Chromium headless (Playwright 1.63), Electron 45.5.0, ffmpeg/ffprobe 6.1.1 của Ubuntu. Bộ cài Windows build và chạy thử trên GitHub Actions `windows-latest`.

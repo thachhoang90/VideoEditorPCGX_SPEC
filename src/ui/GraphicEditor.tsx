@@ -41,7 +41,8 @@ export function GraphicEditor({ sel }: { sel: Selection }) {
     if (!g) groups.push((g = { name, specs: [] }));
     g.specs.push(spec);
   }
-  const set = (key: string, v: GraphicParamValue, live = false) => setGraphicParams(ids, { [key]: v }, `Đổi "${def.schema.params.find((p) => p.key === key)?.label ?? key}"`, live);
+  const label = (key: string) => (def.schema.params.find((p) => p.key === key)?.label ?? key).replace(/\s*\(.*\)\s*$/, '');
+  const set = (key: string, v: GraphicParamValue, live = false) => setGraphicParams(ids, { [key]: v }, `Đổi "${label(key)}"`, live);
   const layer = (delta: 1 | -1) => useEditor.getState().commit(delta > 0 ? 'Đưa đồ họa lên lớp trên' : 'Đưa đồ họa xuống lớp dưới', (d) => shiftImageRows(d, ids, delta, 'graphic'));
   return (
     <div data-testid="graphic-editor">

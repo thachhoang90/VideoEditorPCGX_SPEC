@@ -115,8 +115,29 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
   - Chỉ bản cài đặt tự cài được bản mới; bản portable chỉ báo có bản mới và mở trang tải.
   - Bản cập nhật được kiểm tra bằng mã SHA-512 trong `latest.yml`, chưa có chữ ký số (xem mục 4).
   - Kiểm tra bản mới cần vào được github.com.
-  - Số phiên bản do người dùng quyết định: `package.json` vẫn là 2.3.8 cho đến khi phát hành 2.4.
+  - Số phiên bản do người dùng quyết định. Từ giai đoạn B, `package.json` là 2.4.0 (người dùng tự đặt); chưa có tag hay Release 2.4.
   - Các Release đã có trên GitHub (đến v2.3.8) chỉ có file portable, không có `latest.yml`. Cho đến khi có Release 2.4 do workflow mới đăng, bản cài đặt báo "Bản phát hành mới nhất trên GitHub chưa có file cập nhật" ở Cài đặt → Cập nhật ứng dụng (không hiện hộp lỗi). Release mới phải có số lớn hơn 2.3.8.
 - **yt-dlp tự cập nhật** (`yt-dlp -U`) ghi đè file trong thư mục dữ liệu; phần mềm diệt virus có thể chặn. Khi đó bấm "Cập nhật yt-dlp" trong Cài đặt → Công cụ, hoặc xóa `yt-dlp.exe` trong `%APPDATA%\Video Editor PCGX - thsky\bin` để app chép lại bản đi kèm.
 - **Bản portable lite** không tự tải FFmpeg: phải tự tải ffmpeg.exe và ffprobe.exe rồi chép vào thư mục công cụ (Cài đặt → Công cụ → Mở thư mục công cụ). Nếu không làm, các chức năng proxy, −14 LUFS, lọc ồn và ghép YouTube sẽ tắt.
 - **Spike chụp HTML** mới đo trên Linux không GPU; chưa đo trên Windows thật (xem `docs/ke-hoach-2.4-do-hoa.md` mục 7.1).
+
+## 13. Giới hạn của giai đoạn B (2.4)
+
+- **Bản web không xuất được lớp đồ họa.** Xem trước đủ, nhưng video xuất trên web thiếu mọi mục trên làn Đồ họa, và phụ đề kiểu Đánh dấu vàng / Serif nhấn / Karaoke được vẽ theo kiểu Cổ điển. Hộp Xuất video và thông báo khi xuất ghi rõ số mục bị thiếu. Đây là quyết định của kế hoạch (bản web chỉ xem trước), không phải lỗi.
+- **Chụp lớp đồ họa mới thử trên Linux** (Electron 45, xvfb, không GPU). Chưa chạy trên Windows thật. Hai điểm cần xác nhận:
+  - Windows có thể giữ cửa sổ ẩn nhỏ hơn màn hình. Video dọc 1080×1920 trên màn hình 1080p có thể bị giới hạn chiều cao. App kiểm tra cỡ ảnh nhận được và tự mở lại ở nửa cỡ, mỗi điểm CSS = 2 điểm ảnh. Nhánh này chưa xảy ra trong môi trường test, nên chưa được thử thật.
+  - Máy có GPU có thể cho tốc độ khác (nhanh hơn hoặc chậm hơn) so với số đo dưới đây.
+- **Xuất chậm hơn ở đoạn có đồ họa**: thêm khoảng 12–21 ms cho mỗi khung có đồ họa ở 1080×1920. Số đo được: 25,6–31,7 khung/giây, so với 48,7–50,7 khi không có đồ họa (4 vCPU, không GPU). Video 60 giây có đồ họa suốt cả video mất khoảng 55–70 giây để xuất, thay vì 35 giây. Đoạn không có đồ họa xuất nhanh như cũ.
+- **Xem trước ở khung nhỏ** vẽ chữ ở cỡ nhỏ hơn rồi mới hiển thị, nên nét chữ mảnh (ví dụ serif nghiêng) có thể trông hơi khác file xuất ở mép chữ. Vị trí, cỡ và màu vẫn khớp. Phép so điểm ảnh tự động dùng khung xem trước đúng cỡ file xuất (1:1) vì lý do này.
+- **Font nhập**:
+  - Không kiểm tra đủ dấu tiếng Việt như 25 font đi kèm. Font thiếu ký tự thì trình duyệt tự lấy ký tự từ font khác, nên dấu có thể lệch kiểu.
+  - Mỗi file là một font riêng, đặt tên theo tên file. Nhập file "…-Bold.ttf" tạo một font riêng, không gộp vào cùng họ với bản thường. Nút Đậm / Nghiêng trên font nhập chỉ là đậm / nghiêng giả lập của trình duyệt.
+  - File font không nằm trong dự án. Mở dự án trên máy khác thì phải nhập lại font; nếu không nhập, cả xem trước và file xuất đều dùng Be Vietnam Pro.
+  - Giới hạn 25 MB mỗi file.
+- **Chỉ có một mẫu đồ họa** ("Chữ", 8 kiểu có sẵn). Chưa có mẫu lower third, khung tên, biểu đồ, logo, và chưa cho người dùng tự thêm mẫu (dự kiến các giai đoạn sau).
+- **Karaoke và hoạt ảnh từng từ** của phụ đề cần bản chép lời có mốc thời gian từng từ. Phụ đề nhập từ .srt, hoặc dòng đã sửa chữ không còn khớp lời, thì thời gian chia đều theo độ dài từ, nên có thể lệch với tiếng nói.
+- **Từ nhấn** đếm theo từ tách bằng dấu cách. Sửa chữ của dòng làm thứ tự từ thay đổi thì từ nhấn có thể rơi vào từ khác; bấm lại trong "Bấm từ để nhấn mạnh".
+- **Bố cục mặc định**: timeline cao 340 px, nên làn Đồ họa và làn Phụ đề nằm cuối và phải cuộn xuống mới thấy. Mục mới thêm được tự cuộn tới. Kéo thanh chia phía trên timeline để thấy nhiều làn hơn.
+- **Làn Đồ họa tối đa 8 hàng** (như làn Ảnh). Khi cả 8 hàng đều có mục ở cùng thời điểm, mục thêm vào sẽ nằm chung hàng và chồng lên mục khác; dời nó sang thời điểm khác để tách ra.
+- **File dự án v6** (có làn Đồ họa hoặc phụ đề kiểu mới) không mở được ở bản 2.4 giai đoạn A trở về trước.
+

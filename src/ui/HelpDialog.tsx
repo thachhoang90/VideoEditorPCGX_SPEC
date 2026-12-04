@@ -162,7 +162,59 @@ export const HELP_PAGES: Page[] = [
     ),
   },
   {
-    title: 'Cột Thuộc tính (tab Video / Âm thanh / Video phủ / Ảnh / Phụ đề)',
+    title: 'Đồ họa: chữ động, tiêu đề, từ khóa',
+    body: (
+      <>
+        <p>Làn <b>Đồ họa</b> nằm trên mọi lớp khác. Mỗi mục là một khối chữ có hiệu ứng và hoạt ảnh, dựng bằng HTML và có thể chỉnh từng chi tiết.</p>
+        <ul>
+          <li>
+            Cột trái → tab <b>Đồ họa</b>: mẫu <b>Chữ</b> và 8 kiểu có sẵn (Hộp vàng, Serif nhấn, Tiêu đề pop, Gõ chữ, Gạch ngang vẽ dần, Đếm số, Karaoke, Gradient phát sáng). Bấm để thêm tại kim phát, hoặc kéo xuống
+            làn Đồ họa.
+          </li>
+          <li>
+            Làn có nhiều hàng: hàng trên đè hàng dưới. Kéo để dời, kéo mép để đổi thời lượng, <K>S</K> để tách, <K>Ctrl</K>+<K>G</K> để nhóm với video, hoàn tác bằng <K>Ctrl</K>+<K>Z</K> như các làn khác.
+          </li>
+          <li>
+            Cột Thuộc tính → tab <b>Đồ họa</b>: <b>Nội dung</b> (chữ, thanh định dạng: đậm, nghiêng, hộp đánh dấu, gạch, chữ to, màu, font cho đoạn được bôi đen), <b>Font</b>, <b>Hiệu ứng</b> (viền, bóng, phát
+            sáng, gradient, hộp nền), <b>Vị trí</b>, <b>Hoạt ảnh chữ</b> (từng từ hoặc từng ký tự: mờ → nét, trượt lên, bật, gõ chữ, quét đánh dấu, gạch ngang, đếm số, karaoke) và <b>Vào / nhấn / ra</b>.
+          </li>
+          <li>Bấm một kiểu có sẵn ở đầu tab để đổi nhanh cả bộ hiệu ứng; chữ và vị trí đang có được giữ.</li>
+          <li>Bấm đúp vào mục trên làn để sửa chữ ngay.</li>
+        </ul>
+        <p className="hint">
+          Bản Windows xuất lớp đồ họa đúng như xem trước (đã so từng điểm ảnh). Đoạn có đồ họa xuất chậm hơn, khoảng một nửa tốc độ bình thường. <b>Bản web chỉ xem trước được</b>: video xuất trên web không có lớp đồ
+          họa, hộp Xuất video báo rõ số mục bị thiếu.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Font và phụ đề kiểu mới',
+    body: (
+      <>
+        <p>
+          App có sẵn <b>25 font</b> đã kiểm tra đủ dấu tiếng Việt (không chân, tiêu đề, có chân, viết tay). Ô chọn font hiện câu mẫu tiếng Việt bằng chính font đó.
+        </p>
+        <ul>
+          <li>
+            <b>Nhập font</b>: trong ô chọn font → <b>Nhập font (.ttf, .otf, .woff2)…</b>. Font nhập được giữ trên máy này, không nằm trong file dự án. Mở dự án trên máy khác thì app báo tên font cần nhập lại; trong lúc
+            thiếu, chữ dùng tạm Be Vietnam Pro.
+          </li>
+          <li>
+            Cột Thuộc tính → tab <b>Phụ đề</b> → <b>Kiểu phụ đề</b>: <b>Cổ điển</b> (như trước), <b>Đánh dấu vàng</b> (từng từ bật lên khi được nói, từ nhấn nằm trong hộp màu), <b>Serif nhấn</b> (dòng thứ hai chữ có chân nghiêng, hiện từ mờ
+            → nét), <b>Karaoke</b> (từ đang nói đổi màu). Chọn màu nhấn và font.
+          </li>
+          <li>
+            <b>Nhấn từ</b>: chọn một dòng phụ đề, rồi bấm vào từ trong mục <b>Bấm từ để nhấn mạnh</b>. Bấm lại để bỏ.
+          </li>
+          <li>Karaoke lấy thời điểm từng từ từ bản chép lời; dòng sửa tay không khớp lời thì thời gian chia đều theo độ dài từ.</li>
+        </ul>
+        <p className="hint">Ba kiểu mới do lớp đồ họa vẽ: bản Windows xuất đúng như xem trước; bản web xuất phụ đề theo kiểu Cổ điển.</p>
+      </>
+    ),
+  },
+  {
+    title: 'Cột Thuộc tính (tab Video / Âm thanh / Video phủ / Ảnh / Đồ họa / Phụ đề)',
     body: (
       <>
         <p>Tab tự chuyển theo mục bạn chọn; bạn vẫn bấm sang tab khác được.</p>
@@ -181,7 +233,10 @@ export const HELP_PAGES: Page[] = [
             <b>Ảnh</b>: vị trí, cỡ, độ đậm, lớp của ảnh phủ.
           </li>
           <li>
-            <b>Phụ đề</b>: sửa chữ, thời gian; kiểu chữ (cỡ, vị trí, màu, viền, nền mờ); nhập/xuất .srt.
+            <b>Đồ họa</b>: chữ, font, hiệu ứng, vị trí, hoạt ảnh của mục trên làn Đồ họa (xem trang "Đồ họa").
+          </li>
+          <li>
+            <b>Phụ đề</b>: sửa chữ, thời gian; kiểu phụ đề (Cổ điển, Đánh dấu vàng, Serif nhấn, Karaoke) và từ nhấn; kiểu chữ (cỡ, vị trí, màu, viền, nền mờ); nhập/xuất .srt.
           </li>
         </ul>
         <p className="hint">Chọn nhiều đoạn thì thay đổi áp cho cả nhóm đang chọn.</p>
@@ -286,7 +341,8 @@ export const HELP_PAGES: Page[] = [
     body: (
       <>
         <p>
-          <b>Xuất video</b>: chọn 720p / 1080p / theo vùng cắt, mức chất lượng, nơi lưu. Khoảng trống trên làn video xuất ra màn đen; ảnh, phụ đề, âm thanh thêm vẫn hiện.
+          <b>Xuất video</b>: chọn 720p / 1080p / theo vùng cắt, mức chất lượng, nơi lưu. Khoảng trống trên làn video xuất ra màn đen; ảnh, phụ đề, âm thanh thêm vẫn hiện. Lớp đồ họa và phụ đề kiểu mới chỉ
+          xuất được ở bản Windows.
         </p>
         <p>
           Bản Windows có thêm hai lựa chọn âm thanh (cần FFmpeg, chạy sau khi ghi xong hình): <b>Chuẩn hóa âm lượng −14 LUFS</b> (độ to chuẩn của YouTube, TikTok) và <b>Lọc ồn giọng nói</b> (giảm tiếng quạt, điều hòa, xì

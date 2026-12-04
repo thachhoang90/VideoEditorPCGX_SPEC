@@ -4,7 +4,7 @@
 //   src/fonts/catalog.generated.ts   (the files Vite bundles, with unicode ranges)
 //   docs/font-check.md               (the report, in Vietnamese)
 // Usage: node scripts/fonts-catalog.mjs   (exit code 1 if fewer than 20 fonts pass)
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -172,6 +172,22 @@ const lines = [
   '',
 ];
 writeFileSync(path.join(ROOT, 'docs/font-check.md'), lines.join('\n'));
+
+// ---------- public/licenses/fonts-OFL.txt ----------
+// The SIL Open Font License asks that the copyright notice and the licence
+// travel with the fonts: one file with each bundled font's LICENSE, copied by
+// Vite into the build (web and app.asar).
+const notices = [
+  'Font chữ đóng gói trong Video Editor PCGX - thsky (2.4 giai đoạn B).',
+  'Mỗi font dùng theo SIL Open Font License 1.1; văn bản giấy phép đầy đủ của từng font ở dưới.',
+  'Nguồn: Google Fonts qua Fontsource (https://fontsource.org).',
+  '',
+];
+for (const r of passed) {
+  notices.push('='.repeat(78), `${r.family} — ${r.c.pkg}@${r.version} — ${r.license}`, '='.repeat(78), readFileSync(path.join(ROOT, 'node_modules', r.c.pkg, 'LICENSE'), 'utf8').trim(), '');
+}
+mkdirSync(path.join(ROOT, 'public/licenses'), { recursive: true });
+writeFileSync(path.join(ROOT, 'public/licenses/fonts-OFL.txt'), notices.join('\n'));
 
 for (const r of report) console.log(`${r.ok ? 'OK  ' : 'LOẠI'} ${r.family}${r.ok ? '' : ` — ${r.why}`}`);
 console.log(`${passed.length}/${report.length} font đạt.`);

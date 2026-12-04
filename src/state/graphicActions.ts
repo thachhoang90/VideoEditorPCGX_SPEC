@@ -61,7 +61,11 @@ export function setGraphicParams(ids: string[], patch: Record<string, GraphicPar
   else useEditor.getState().commit(label, fn);
 }
 
-/** Apply a preset of the template to the selected graphics (their text is kept). */
+/**
+ * Apply a preset of the template to the selected graphics. Position is kept;
+ * text the user typed is kept too, while a sample text (the template default
+ * or another preset's) is replaced by this preset's sample.
+ */
 export function applyGraphicPreset(ids: string[], presetId: string): void {
   const st = useEditor.getState();
   const list = items(st.doc, 'graphic').filter((c) => ids.includes(c.id));
@@ -69,12 +73,15 @@ export function applyGraphicPreset(ids: string[], presetId: string): void {
   const def = templateById(list[0].templateId);
   const preset = def?.meta.presets?.find((p) => p.id === presetId);
   if (!def || !preset) return;
+  const samples = new Set<GraphicParamValue>([def.schema.params.find((p) => p.key === 'text')?.default ?? '', ...(def.meta.presets ?? []).map((p) => p.params.text ?? '')]);
   st.commit(`Áp kiểu "${preset.name}"`, (d) =>
     syncFontRefs(
       updateItems(d, 'graphic', ids, (c: GraphicClip) => {
         if (c.templateId !== def.id) return c;
         const keep: Record<string, GraphicParamValue> = {};
         for (const k of ['x', 'y', '_offset']) if (c.params[k] !== undefined) keep[k] = c.params[k];
+        const text = c.params.text;
+        if (typeof text === 'string' && text.trim() && !samples.has(text)) keep.text = text;
         return { ...c, params: { ...preset.params, ...keep } };
       }),
     ),
