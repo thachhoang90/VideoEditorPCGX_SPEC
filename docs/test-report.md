@@ -65,6 +65,8 @@ Tốc độ xuất cảnh này (15 giây, 450 khung, 4 nhân không GPU): 24,2 k
 6. **Xuất 60 giây** video 59,94 khung/giây ở 1080p với mặc định (29,97), ghi lại thời gian xuất; thử thêm một lần "Theo video gốc" để so.
 7. (Còn từ giai đoạn C) Nhập một font .ttf, dùng cho tiêu đề rồi xuất.
 
+**Kết quả người dùng thử (2026-12-04):** cơ bản đạt, không có lỗi cần sửa ngay. Chưa có số liệu chi tiết từng bước (thời gian xuất 60 giây, tránh mặt với video thật).
+
 ## 2.4 — giai đoạn C (2026-12-04, `package.json` 2.4.0)
 
 Môi trường như giai đoạn B: container Linux 4 vCPU Xeon 2,1 GHz, không GPU, Node 22, Chromium headless (Playwright 1.63), Electron 45.5.0 trong xvfb, ffmpeg/ffprobe 6.1.1. Không có Windows. Video thử là video tổng hợp bằng ffmpeg (ô màu cam trên nền tối, có tiếng), không dùng video mẫu của người dùng. Ảnh khung hình video mẫu người dùng gửi chỉ dùng để học phong cách, không đưa vào repo.

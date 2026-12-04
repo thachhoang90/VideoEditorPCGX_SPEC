@@ -1,5 +1,11 @@
 # HANDOFF — Video Editor PCGX - thsky
 
+## 0. Tiến độ phiên đang làm
+
+Phiên đang làm ghi vào đây ở mỗi điểm lưu (commit + push): mục đã xong (kèm commit), mục đang dở và dở chỗ nào, bước kế tiếp, giả định đã chọn, kết quả test gần nhất. Phiên mới đọc mục này trước tiên.
+
+- **Giai đoạn D (Âm thanh): chưa bắt đầu.** Prompt: `docs/prompts/2.4-giai-doan-D.md`. Phiên bị ngắt thì dùng "Prompt nối tiếp" ở cuối file đó.
+
 ## 1. Mục tiêu và mốc hiện tại
 
 Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản Windows (Electron). App chuyển video ngang dài thành video dọc ngắn rồi dựng tiếp như CapCut, theo `SPEC.md`.
@@ -9,7 +15,7 @@ Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản W
 - **Giai đoạn A đã xong** và người dùng đã thử đạt 7/7 bước trên Windows: Video phủ, công cụ FFmpeg / yt-dlp, bản cài NSIS, spike chụp HTML.
 - **Giai đoạn B đã xong**: làn Đồ họa HTML (xem trước + xuất desktop), thư viện 25 font tiếng Việt, mẫu "Chữ", phụ đề kiểu mới. Người dùng thử trên Windows: đạt phần đồ họa, xuất và phụ đề. Chưa tìm thấy nút nhập font (nằm cuối danh sách font), nên phần nhập font chưa được thử. Cảnh báo bản web chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-B.
 - **Giai đoạn C đã xong**: thư viện 34 mẫu / 55 mục có ảnh thu nhỏ và tìm kiếm, 4 bố cục vẽ trên khung video, 2 bộ phong cách, xuất nhanh hơn. Ngoài ra sửa các việc còn lại của B: nút nhập font ở đầu danh sách, mục "Font của tôi", giao diện ở 125–150 %. Người dùng thử trên Windows: bước 1–6 đạt, bước 7 (nhập font) chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-C.
-- **Bổ sung sau thử nghiệm C đã xong** (chưa thử trên Windows): làm theo 2 video và ảnh chụp người dùng gửi. Gồm: tránh mặt khi thêm đồ họa, sửa khoảng trống của số đếm, phụ đề tự thu chữ + chia dòng đều, bóng chữ trên video, cửa sổ vừa màn hình, xuất mặc định tối đa 30 khung/giây, phụ đề **Chữ đuổi**, thêm 5 bộ phong cách (tổng 7). Chi tiết ở mục 4b và `docs/test-report.md` mục "2.4-C bổ sung".
+- **Bổ sung sau thử nghiệm C đã xong**, người dùng thử trên Windows báo **cơ bản đạt**, không có lỗi cần sửa ngay: làm theo 2 video và ảnh chụp người dùng gửi. Gồm: tránh mặt khi thêm đồ họa, sửa khoảng trống của số đếm, phụ đề tự thu chữ + chia dòng đều, bóng chữ trên video, cửa sổ vừa màn hình, xuất mặc định tối đa 30 khung/giây, phụ đề **Chữ đuổi**, thêm 5 bộ phong cách (tổng 7). Chi tiết ở mục 4b và `docs/test-report.md` mục "2.4-C bổ sung".
 - **Giai đoạn D (Âm thanh) chưa làm.** Prompt dán sẵn cho phiên mới: `docs/prompts/2.4-giai-doan-D.md`.
 - `package.json` là **2.4.0** (người dùng tự đổi ở commit 048023d). Người dùng tự chọn số phiên bản, phải hỏi trước khi đổi.
 - Schema dự án **version 7**; công thức `.style.json` version 2.
@@ -185,7 +191,7 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 `KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–15.
 
 - Giai đoạn C: người dùng đã thử bước 1–6 trên Windows (đạt). Chưa thử nút nhập font mới.
-- Bổ sung sau thử nghiệm C chưa chạy trên Windows: tránh mặt với mặt người thật (test chỉ có mặt giả lập; mô hình thật mới được kiểm là tải và chạy được), chữ đuổi với bản chép lời ElevenLabs thật, cửa sổ app trên laptop 125–150 %, xuất video 59,94 khung/giây ở 29,97.
+- Bổ sung sau thử nghiệm C: người dùng báo cơ bản đạt trên Windows, chưa có số liệu chi tiết. Các điểm chưa được kiểm riêng: tránh mặt với mặt người thật (test chỉ có mặt giả lập; mô hình thật mới được kiểm là tải và chạy được), chữ đuổi với bản chép lời ElevenLabs thật, cửa sổ app trên laptop 125–150 %, xuất video 59,94 khung/giây ở 29,97.
 
 - Giai đoạn B chưa chạy trên Windows: chụp lớp đồ họa offscreen (có GPU hoặc không), nhánh tự mở lại ở tỷ lệ 2 khi cửa sổ bị giới hạn cỡ, tốc độ xuất có đồ họa, font nhập thật (.ttf / .otf của người dùng).
 
@@ -256,8 +262,8 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 ## 10. Bước tiếp theo (ưu tiên giảm dần)
 
-1. **Người dùng thử phần bổ sung C trên Windows** (danh sách ở `docs/test-report.md` mục "2.4-C bổ sung") và bước 7 của C (nhập font). Sửa lỗi theo kết quả.
-2. **Giai đoạn D — Âm thanh**: dán `docs/prompts/2.4-giai-doan-D.md` vào phiên mới. Gồm tiếng hiệu ứng tạo bằng thuật toán, mẫu đồ họa gợi ý tiếng khi vào / ra, ducking nhạc, hòa âm ở điểm cắt.
+1. **Giai đoạn D — Âm thanh**: dán `docs/prompts/2.4-giai-doan-D.md` vào phiên mới. Gồm tiếng hiệu ứng tạo bằng thuật toán, mẫu đồ họa gợi ý tiếng khi vào / ra, ducking nhạc, hòa âm ở điểm cắt.
+2. Người dùng còn thử bước 7 của C (nhập font .ttf) khi tiện.
 3. Người dùng chọn thời điểm push tag `v2.4.0`.
 4. Có thể làm thêm cho đồ họa:
    - tham số ảnh trong mẫu (Lưới ô trôi, Thẻ nghiêng 3D đang dùng ô màu);
