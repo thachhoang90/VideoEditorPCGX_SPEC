@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { COMMON_GROUPS, expandSchema } from '../../src/graphics/common';
+import { FONT_CATALOG } from '../../src/fonts/catalog.generated';
 import { DEFAULT_THEME, STYLE_KITS, contrast, cssFamily, hexA, kitById, mixHex, normalizeTheme, onBackgroundVars, themeVars } from '../../src/graphics/theme';
 import { applyBackgroundContrast, makeGraphicClip, paramVars, resolveParams, TEMPLATE_PROBLEMS, templateById, TEMPLATES, validateTemplate, buildScene } from '../../src/graphics/model';
 import { fold, libraryCount, libraryGroups, matches, GROUP_ORDER } from '../../src/graphics/library';
@@ -55,10 +56,16 @@ describe('theme', () => {
     expect(hexA('#ff0000', 0.5)).toBe('rgba(255,0,0,0.5)');
     expect(cssFamily('x";}body{color:red')).toBe('"xbodycolor:red", "Be Vietnam Pro", sans-serif');
   });
-  it('two built-in kits; their preferred templates and presets exist; their fonts are bundled', () => {
-    expect(STYLE_KITS.map((k) => k.id)).toEqual(['den-vang', 'kem-cam-serif']);
+  it('built-in kits; their preferred templates and presets exist; colours read', () => {
+    expect(STYLE_KITS.map((k) => k.id)).toEqual(['den-vang', 'kem-cam-serif', 'trang-xanh-y-te', 'hong-pastel', 'neon-tim', 'xanh-la-tuoi', 'do-tin-tuc']);
     for (const k of STYLE_KITS) {
-      expect(k.transition.kind).toBe('blur');
+      expect(['blur', 'dissolve', 'zoom', 'whip', 'fade', 'flash', 'morph']).toContain(k.transition.kind);
+      // templates put dark text (#141414) on the accent, the card text on the card
+      expect(contrast(k.theme.accent, '#141414'), `${k.id} accent`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(k.theme.cardText, k.theme.card), `${k.id} card`).toBeGreaterThanOrEqual(7);
+      expect(k.preferred.length).toBeGreaterThanOrEqual(6);
+      const fams = new Set(FONT_CATALOG.map((f) => f.family));
+      for (const f of [k.theme.titleFont, k.theme.bodyFont, k.subtitle.font, k.subtitle.emphFont]) if (f) expect(fams.has(f), `${k.id}: ${f}`).toBe(true);
       for (const ref of k.preferred) {
         const [id, preset] = ref.split(':');
         const t = templateById(id);

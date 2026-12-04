@@ -28,7 +28,8 @@ export function ExportDialog() {
   if (!src) return null;
   const settings = doc.exportSettings;
   const size = outputSize(doc.aspect, settings.resolution, src.width, src.height);
-  const fps = outputFps(src.fps);
+  const fps = outputFps(src.fps, settings.fps);
+  const fastSource = src.fps > 30.5;
   const dur = timelineDuration(doc);
   const vbr = videoBitrate(size, fps, settings.quality);
   const abr = audioBitrate(settings.quality);
@@ -99,6 +100,19 @@ export function ExportDialog() {
           ))}
         </div>
       </div>
+      {fastSource && (
+        <div className="field" data-testid="export-fps-field">
+          <span className="field-label">Khung hình/giây</span>
+          <div className="chips">
+            <button className={`chip ${settings.fps !== 'source' ? 'on' : ''}`} onClick={() => set({ fps: 'auto' })} data-testid="fps-auto" title="Đủ mượt cho TikTok, Reels, Shorts; xuất nhanh gần gấp đôi, file nhẹ hơn">
+              {Math.round(outputFps(src.fps, 'auto') * 100) / 100} (nhanh, khuyên dùng)
+            </button>
+            <button className={`chip ${settings.fps === 'source' ? 'on' : ''}`} onClick={() => set({ fps: 'source' })} data-testid="fps-source" title="Giữ chuyển động mượt như video gốc; xuất lâu hơn gần gấp đôi">
+              Theo video gốc ({Math.round(outputFps(src.fps, 'source') * 100) / 100})
+            </button>
+          </div>
+        </div>
+      )}
       <div className="field" data-testid="export-audio-post">
         <span className="field-label">Âm thanh sau khi xuất (FFmpeg)</span>
         <label className="row small" title="Đo độ to cả file rồi chỉnh về −14 LUFS (chuẩn YouTube, TikTok…), 2 lượt, không làm méo tiếng.">
@@ -125,7 +139,7 @@ export function ExportDialog() {
           {Math.round(doc.aspect.w * 100) / 100}:{Math.round(doc.aspect.h * 100) / 100}
         </dd>
         <dt>Khung hình/giây</dt>
-        <dd>{Math.round(fps * 100) / 100} (giữ theo gốc, tối đa 60)</dd>
+        <dd data-testid="export-fps">{Math.round(fps * 100) / 100} {fastSource ? (settings.fps === 'source' ? '(theo gốc)' : `(gốc ${Math.round(src.fps * 100) / 100}, giảm còn một nửa để xuất nhanh)`) : '(giữ theo gốc)'}</dd>
         <dt>Thời lượng</dt>
         <dd>{dur.toFixed(1).replace('.', ',')} giây</dd>
         <dt>Bitrate</dt>

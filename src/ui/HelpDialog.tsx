@@ -187,6 +187,11 @@ export const HELP_PAGES: Page[] = [
           </li>
           <li>Bấm một kiểu có sẵn ở đầu tab để đổi nhanh cả bộ hiệu ứng; chữ và vị trí đang có được giữ.</li>
           <li>Bấm đúp vào mục trên làn để sửa chữ ngay.</li>
+          <li>
+            <b>Tránh mặt</b>: thêm đồ họa tại kim phát thì app nhận diện mặt người trên khung đang xem. Nếu đồ họa che mặt, app dời nó lên hoặc xuống chỗ gần nhất không che (tránh cả dải phụ đề nếu còn chỗ) và báo
+            "Đã dời…". <K>Ctrl</K>+<K>Z</K> một lần để đặt lại. Nút <b>Tránh mặt</b> trong nhóm <b>Vị trí</b> làm lại việc này: đưa kim phát tới đoạn người nói ở chỗ khác rồi bấm. Cần máy có
+            WebGL (card đồ họa); máy không có thì app báo rõ và không dời.
+          </li>
         </ul>
         <p className="hint">
           Bản Windows xuất lớp đồ họa đúng như xem trước (đã so từng điểm ảnh). Đoạn có đồ họa xuất chậm hơn, khoảng một nửa tốc độ bình thường. <b>Bản web chỉ xem trước được</b>: video xuất trên web không có lớp đồ
@@ -200,12 +205,20 @@ export const HELP_PAGES: Page[] = [
     body: (
       <>
         <p>
-          Đầu tab <b>Đồ họa</b> (cột trái) là <b>Bộ phong cách</b>: <b>Đen – Vàng</b> (thẻ tối, màu nhấn vàng, chữ trắng đậm), <b>Kem – Cam Serif</b> (nền kem, thẻ trắng, cam + xanh bạc hà, tiêu đề có chân nghiêng) và{' '}
-          <b>Mặc định</b>.
+          Đầu tab <b>Đồ họa</b> (cột trái) là <b>Bộ phong cách</b>, 7 bộ và <b>Mặc định</b>:
         </p>
         <ul>
+          <li><b>Đen – Vàng</b>: thẻ tối, màu nhấn vàng, chữ trắng đậm; phụ đề Đánh dấu vàng.</li>
+          <li><b>Kem – Cam Serif</b>: nền kem, thẻ trắng, cam + xanh bạc hà, tiêu đề có chân nghiêng; phụ đề Serif nhấn.</li>
+          <li><b>Trắng – Xanh y tế</b>: thẻ trắng, xanh dương + xanh ngọc; phụ đề Chữ đuổi ô xanh. Hợp nội dung bệnh viện, tư vấn sức khỏe.</li>
+          <li><b>Hồng pastel</b>: hồng phấn + tím oải hương, bo tròn; phụ đề Karaoke hồng. Hợp mẹ và bé, làm đẹp.</li>
+          <li><b>Neon tím</b>: nền tím than, xanh lơ + hồng sen, chữ kiểu công nghệ; phụ đề Chữ đuổi ô hồng. Hợp công nghệ, mẹo app.</li>
+          <li><b>Xanh lá tươi</b>: xanh lá non + vàng nắng; phụ đề Đánh dấu xanh. Hợp dinh dưỡng, lối sống khỏe.</li>
+          <li><b>Đỏ tin tức</b>: đỏ + trắng + vàng, tiêu đề cao gọn, góc vuông; phụ đề Cổ điển hộp đỏ (xuất được cả trên web). Hợp tin nhanh, cảnh báo.</li>
+        </ul>
+        <ul>
           <li>
-            Bấm một bộ thì mọi thứ đổi theo cùng lúc: màu, font, độ bo, bóng của mọi đồ họa; kiểu, màu và font phụ đề; chuyển cảnh <b>mờ → nét</b> ở các điểm cắt chưa có chuyển cảnh. Chuyển cảnh bạn tự đặt được giữ.
+            Bấm một bộ thì mọi thứ đổi theo cùng lúc: màu, font, độ bo, bóng của mọi đồ họa; kiểu, màu và font phụ đề; chuyển cảnh của bộ (mờ → nét, hòa tan, phóng to…) ở các điểm cắt chưa có chuyển cảnh. Chuyển cảnh bạn tự đặt được giữ.
           </li>
           <li>
             <K>Ctrl</K>+<K>Z</K> <b>một lần</b> là về đúng như trước khi đổi bộ.
@@ -250,14 +263,15 @@ export const HELP_PAGES: Page[] = [
           </li>
           <li>
             Cột Thuộc tính → tab <b>Phụ đề</b> → <b>Kiểu phụ đề</b>: <b>Cổ điển</b> (như trước), <b>Đánh dấu vàng</b> (từng từ bật lên khi được nói, từ nhấn nằm trong hộp màu), <b>Serif nhấn</b> (dòng thứ hai chữ có chân nghiêng, hiện từ mờ
-            → nét), <b>Karaoke</b> (từ đang nói đổi màu). Chọn màu nhấn và font.
+            → nét), <b>Karaoke</b> (từ đang nói đổi màu), <b>Chữ đuổi</b> (nói đến đâu chữ hiện đến đó, ô màu chạy theo từ đang nói). Chọn màu nhấn và font.
           </li>
           <li>
             <b>Nhấn từ</b>: chọn một dòng phụ đề, rồi bấm vào từ trong mục <b>Bấm từ để nhấn mạnh</b>. Bấm lại để bỏ.
           </li>
-          <li>Karaoke lấy thời điểm từng từ từ bản chép lời; dòng sửa tay không khớp lời thì thời gian chia đều theo độ dài từ.</li>
+          <li>Karaoke và Chữ đuổi lấy thời điểm từng từ từ bản chép lời; dòng sửa tay hoặc nhập từ .srt thì thời gian chia đều theo độ dài từ.</li>
+          <li>Dòng phụ đề hơi dài tự thu chữ (tối đa 25 %) cho vừa một dòng; dài hơn thì xuống dòng đều, không để một chữ đứng riêng.</li>
         </ul>
-        <p className="hint">Ba kiểu mới do lớp đồ họa vẽ: bản Windows xuất đúng như xem trước; bản web xuất phụ đề theo kiểu Cổ điển.</p>
+        <p className="hint">Các kiểu mới do lớp đồ họa vẽ: bản Windows xuất đúng như xem trước; bản web xuất phụ đề theo kiểu Cổ điển.</p>
       </>
     ),
   },
@@ -284,7 +298,7 @@ export const HELP_PAGES: Page[] = [
             <b>Đồ họa</b>: chữ, font, hiệu ứng, vị trí, hoạt ảnh của mục trên làn Đồ họa (xem trang "Đồ họa").
           </li>
           <li>
-            <b>Phụ đề</b>: sửa chữ, thời gian; kiểu phụ đề (Cổ điển, Đánh dấu vàng, Serif nhấn, Karaoke) và từ nhấn; kiểu chữ (cỡ, vị trí, màu, viền, nền mờ); nhập/xuất .srt.
+            <b>Phụ đề</b>: sửa chữ, thời gian; kiểu phụ đề (Cổ điển, Đánh dấu vàng, Serif nhấn, Karaoke, Chữ đuổi) và từ nhấn; kiểu chữ (cỡ, vị trí, màu, viền, nền mờ); nhập/xuất .srt.
           </li>
         </ul>
         <p className="hint">Chọn nhiều đoạn thì thay đổi áp cho cả nhóm đang chọn.</p>
@@ -391,6 +405,10 @@ export const HELP_PAGES: Page[] = [
         <p>
           <b>Xuất video</b>: chọn 720p / 1080p / theo vùng cắt, mức chất lượng, nơi lưu. Khoảng trống trên làn video xuất ra màn đen; ảnh, phụ đề, âm thanh thêm vẫn hiện. Lớp đồ họa và phụ đề kiểu mới chỉ
           xuất được ở bản Windows.
+        </p>
+        <p>
+          <b>Khung hình/giây</b>: video gốc trên 30 khung/giây (50, 60) mặc định xuất một nửa (25, 30). Như vậy đủ mượt cho TikTok, Reels, Shorts và xuất nhanh gần gấp đôi. Chọn <b>Theo video gốc</b> nếu cần
+          chuyển động mượt như gốc (tối đa 60).
         </p>
         <p>
           Bản Windows có thêm hai lựa chọn âm thanh (cần FFmpeg, chạy sau khi ghi xong hình): <b>Chuẩn hóa âm lượng −14 LUFS</b> (độ to chuẩn của YouTube, TikTok) và <b>Lọc ồn giọng nói</b> (giảm tiếng quạt, điều hòa, xì

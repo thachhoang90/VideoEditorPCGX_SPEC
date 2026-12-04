@@ -16,6 +16,7 @@ import * as graphics from '../state/graphicActions';
 import { graphicsPreviewState } from '../ui/GraphicsLayer';
 import * as fontLib from '../fonts/library';
 import * as kits from '../state/kitActions';
+import { faceProbe, facesInPreview } from '../media/faceProbe';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -35,5 +36,7 @@ export function installTestHooks(): void {
     graphicsPreview: graphicsPreviewState,
     fonts: fontLib,
     kits,
+    faceProbe,
+    faces: facesInPreview,
   };
 }

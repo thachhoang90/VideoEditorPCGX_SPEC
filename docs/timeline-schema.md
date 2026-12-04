@@ -247,7 +247,7 @@ Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (
 
 *(v6, không bắt buộc)* Kiểu phụ đề:
 
-- `style.preset`: `"classic"` (mặc định, vẽ bằng canvas như trước), `"highlight"` (Đánh dấu vàng), `"serif"` (Serif nhấn, hai tầng), `"karaoke"`. Ba kiểu sau do lớp đồ họa HTML vẽ, nên chỉ bản desktop xuất được; bản web xuất theo kiểu Cổ điển.
+- `style.preset`: `"classic"` (mặc định, vẽ bằng canvas như trước), `"highlight"` (Đánh dấu vàng), `"serif"` (Serif nhấn, hai tầng), `"karaoke"`, *(2.4 C)* `"follow"` (Chữ đuổi: từ hiện khi được nói, ô màu nhấn chạy theo từ đang nói; không dùng viền). Các kiểu khác `"classic"` do lớp đồ họa HTML vẽ, nên chỉ bản desktop xuất được; bản web xuất theo kiểu Cổ điển. Thêm giá trị mới không đổi version schema: bản cũ gặp giá trị lạ thì dùng `"classic"`.
 - `style.accent` (`#RRGGBB`): màu nhấn (hộp vàng, chữ nhấn, từ đang nói).
 - `style.font`, `style.emphFont`: font chữ và font của dòng nhấn (kiểu Serif nhấn).
 - Mỗi dòng có thể có `emph`: mảng chỉ số từ được nhấn (đếm từ 0 theo từ tách bằng dấu cách), ví dụ `"emph": [1, 2]`. Kiểu Đánh dấu vàng đặt các từ này trong hộp màu nhấn; kiểu Serif nhấn bắt đầu dòng thứ hai từ từ nhấn đầu tiên.
@@ -271,7 +271,7 @@ File âm thanh và video không nhúng vào dự án. Bản web tự lấy lại
 
 ### `exportSettings`
 
-`{ "resolution": "720" | "1080" | "source", "quality": "light" | "balanced" | "high", "burnSubtitles": true, "loudnorm": false, "denoise": false }` — `burnSubtitles`: gắn phụ đề vào hình khi xuất. *(2.4, chỉ bản Electron có FFmpeg)* `loudnorm`: chuẩn hóa độ to file xuất về −14 LUFS (2 lượt); `denoise`: lọc ồn nền dưới giọng nói. Bản web bỏ qua hai trường này.
+`{ "resolution": "720" | "1080" | "source", "quality": "light" | "balanced" | "high", "burnSubtitles": true, "loudnorm": false, "denoise": false }` — `burnSubtitles`: gắn phụ đề vào hình khi xuất. *(2.4, chỉ bản Electron có FFmpeg)* `loudnorm`: chuẩn hóa độ to file xuất về −14 LUFS (2 lượt); `denoise`: lọc ồn nền dưới giọng nói. Bản web bỏ qua hai trường này. *(2.4 C)* `fps`: `"auto"` hoặc thiếu = tối đa 30 khung/giây (video gốc nhanh hơn được chia một số nguyên: 59,94 → 29,97, 60 → 30, 50 → 25); `"source"` = giữ khung/giây của video gốc, tối đa 60.
 
 ### `short`
 

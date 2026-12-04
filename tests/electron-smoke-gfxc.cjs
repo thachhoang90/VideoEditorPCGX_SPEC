@@ -1,5 +1,5 @@
 // 2.4 (giai đoạn C) — smoke test of the templates, canvas layouts and style
-// kits in the packaged Electron app (Linux unpacked build). Two ~15 s scenes
+// kits in the packaged Electron app (Linux unpacked build). Three ~15 s scenes
 // rebuilt only with built-in templates, one per style kit (fixture video,
 // never a user's video):
 //   A "Đen – Vàng": big title over the blurred video, feature cards (blur +
@@ -7,7 +7,9 @@
 //     "Đánh dấu vàng", blur → sharp transition at the cut;
 //   B "Kem – Cam Serif": cream full-screen background + multi-style serif
 //     title, split screen + bar chart, quote card over the blurred video,
-//     grid background + percent ring, serif subtitles.
+//     grid background + percent ring, serif subtitles;
+//   C "Trắng – Xanh y tế" (2.4 C, after the user's test): notice, figures,
+//     percent ring, checklist, subtitles "Chữ đuổi", dissolve at the cut.
 // For each scene:
 //   1. export at 1080×1920 with graphics (offscreen capture), and without
 //      (graphics lane hidden) as a mask and a speed baseline;
@@ -117,6 +119,30 @@ const SCENES = [
       { n: 420, what: 'nền lưới + vòng phần trăm', tpl: 'vong-phan-tram', layout: 'fullscreen' },
     ],
   },
+  {
+    // 2.4 C (sau thử nghiệm): bộ mới + phụ đề "Chữ đuổi"
+    id: 'y-te',
+    name: 'Trắng – Xanh y tế',
+    kit: 'trang-xanh-y-te',
+    transition: 'dissolve',
+    graphics: [
+      { tpl: 'thong-bao', start: 0.3, dur: 3.5, params: { y: 18 } },
+      { tpl: 'so-lieu', start: 4.0, dur: 3.8, params: { y: 22 } },
+      { tpl: 'vong-phan-tram', start: 8.2, dur: 3.4, params: { y: 30 } },
+      { tpl: 'checklist', start: 11.8, dur: 3.2, params: { y: 28 } },
+    ],
+    cues: [
+      { start: 0.5, end: 3.6, text: 'Trẻ sốt cao trên ba ngày cần đi khám' },
+      { start: 4.2, end: 7.6, text: 'Uống đủ nước và theo dõi nhiệt độ mỗi bốn giờ' },
+      { start: 8.4, end: 11.4, text: 'Phần lớn ca sốt ở trẻ do vi rút' },
+    ],
+    frames: [
+      { n: 60, what: 'thông báo + phụ đề chữ đuổi (giữa câu)', tpl: 'thong-bao', sub: 'follow' },
+      { n: 170, what: 'số liệu + chữ đuổi chuyển dòng', tpl: 'so-lieu', sub: 'follow' },
+      { n: 320, what: 'vòng phần trăm (chữ có bóng) + chữ đuổi', tpl: 'vong-phan-tram', sub: 'follow' },
+      { n: 420, what: 'danh sách kiểm', tpl: 'checklist' },
+    ],
+  },
 ];
 
 async function exportTo(app, win, file) {
@@ -192,7 +218,8 @@ async function shot(win, layer, t, file) {
   const win = await app.firstWindow();
   const errors = [];
   win.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text().slice(0, 300));
+    // MediaPipe (face model in a worker) prints its TFLite start-up line as an error
+    if (m.type() === 'error' && !/^INFO: Created TensorFlow Lite/.test(m.text())) errors.push(m.text().slice(0, 300));
   });
   await win.waitForLoadState('domcontentloaded');
   await win.waitForTimeout(800);
@@ -205,6 +232,19 @@ async function shot(win, layer, t, file) {
   // ---- fixture: first 15 s, one cut at 7.5 s, 9:16 ----
   await win.setInputFiles('[data-testid=file-input]', path.resolve('tests/fixtures/sample_3min.mp4'));
   await win.waitForFunction(() => window.__pcgx?.editor.getState().sourceStatus === 'ready', null, { timeout: 60000 });
+  // 2.4 C: "Tránh mặt" — the face model loads and runs in the packaged app (the fixture has no person)
+  await win.waitForTimeout(500);
+  // MediaPipe reads every picture through WebGL; a test VM without a GPU has none (Chromium no longer
+  // falls back to SwiftShader on its own). Then the app must say why, and a second launch with
+  // --enable-unsafe-swiftshader runs the real detector from app://.
+  const faces = await win.evaluate(() => window.__pcgx.faces());
+  const faceErr = await win.evaluate(() => window.__pcgx.faceProbe.error);
+  report.machine.webgl = await win.evaluate(() => {
+    const c = new OffscreenCanvas(1, 1);
+    return !!(c.getContext('webgl2') ?? c.getContext('webgl'));
+  });
+  if (report.machine.webgl) check('Nhận diện mặt (Tránh mặt) chạy được trong app đóng gói', Array.isArray(faces), faces);
+  else check('Máy không có WebGL: Tránh mặt báo rõ lý do "no-webgl"', faces === null && faceErr === 'no-webgl', { faces, faceErr });
   for (const [t, del] of [
     [15, true],
     [7.5, false],
@@ -241,25 +281,27 @@ async function shot(win, layer, t, file) {
   const pw = Math.round(box.width);
   const ph = Math.round(box.height);
   check('Khung xem trước đúng 1080×1920 (so 1:1 với file xuất)', pw === 1080 && ph === 1920, [pw, ph]);
-  const compared = { templates: new Set(), layouts: new Set() };
+  const compared = { templates: new Set(), layouts: new Set(), subs: new Set() };
 
   for (const sc of SCENES) {
     const rep = (report.scenes[sc.id] = { name: sc.name });
     const info = await buildScene(win, sc);
-    check(`${sc.name}: bộ phong cách, ${sc.graphics.length} đồ họa, phụ đề, chuyển cảnh mờ → nét ở điểm cắt`, info.kit === sc.kit && info.graphics === sc.graphics.length && info.cut?.kind === 'blur' && info.cut?.auto === 'kit', info);
+    const trans = sc.transition ?? 'blur';
+    check(`${sc.name}: bộ phong cách, ${sc.graphics.length} đồ họa, phụ đề, chuyển cảnh "${trans}" ở điểm cắt`, info.kit === sc.kit && info.graphics === sc.graphics.length && info.cut?.kind === trans && info.cut?.auto === 'kit', info);
     for (const f of sc.frames) {
       f.preview = path.join(OUT, `v24c-${sc.id}-preview-${f.n}.png`);
       await shot(win, layer, f.n / FPS, f.preview);
     }
     const layoutFrames = await win.evaluate(() => window.__pcgx.engine.layoutStats().frames);
-    check(`${sc.name}: xem trước có vẽ bố cục canvas`, layoutFrames > 0, layoutFrames);
+    if (sc.frames.some((f) => f.layout)) check(`${sc.name}: xem trước có vẽ bố cục canvas`, layoutFrames > 0, layoutFrames);
 
     // export with graphics, then the same without (mask + speed baseline)
     const outG = path.join(OUT, `v24c-${sc.id}.mp4`);
     const exG = await exportTo(app, win, outG);
     const pG = probe(outG);
     check(`${sc.name}: xuất H.264 1080×1920, 15 giây`, pG.width === 1080 && pG.height === 1920 && Math.abs(pG.duration - 15) < 0.3 && pG.streams.includes('video:h264'), pG);
-    check(`${sc.name}: lớp đồ họa và bố cục được vẽ khi xuất`, exG.graphics?.frames > 200 && exG.layout?.frames > 60, { graphics: exG.graphics, layout: exG.layout });
+    const hasLayout = sc.frames.some((f) => f.layout);
+    check(`${sc.name}: lớp đồ họa${hasLayout ? ' và bố cục' : ''} được vẽ khi xuất`, exG.graphics?.frames > 200 && (!hasLayout || exG.layout?.frames > 60), { graphics: exG.graphics, layout: exG.layout });
     await win.evaluate(() => {
       window.__pcgx.editor.getState().commit('test', (d) => ({ ...d, tracks: d.tracks.map((t) => (t.kind === 'graphic' ? { ...t, hidden: true } : t)), exportSettings: { ...d.exportSettings, burnSubtitles: false } }));
     });
@@ -305,6 +347,7 @@ async function shot(win, layer, t, file) {
       const ok = c.pixels > 500 && c.meanDiff < 8 && c.badPct < 3 && best.dx === 0 && best.dy === 0;
       check(`${sc.name} khung ${f.n} (${f.what}): xem trước = xuất, không lệch`, ok, { pixels: c.pixels, meanDiff: c.meanDiff, badPct: c.badPct, shift: [best.dx, best.dy] });
       if (ok) {
+        if (f.sub) compared.subs.add(f.sub);
         compared.templates.add(f.tpl);
         if (f.layout) compared.layouts.add(f.layout);
       }
@@ -323,6 +366,7 @@ async function shot(win, layer, t, file) {
     });
   }
   check('So 1:1 đạt với ít nhất 6 mẫu và 3 bố cục', compared.templates.size >= 6 && compared.layouts.size >= 3, { templates: [...compared.templates], layouts: [...compared.layouts] });
+  check('So 1:1 đạt với phụ đề "Chữ đuổi"', compared.subs.has('follow'), [...compared.subs]);
 
   // ---- scene A again without frame reuse (what reusing saves) ----
   await buildScene(win, SCENES[0]);
@@ -339,9 +383,29 @@ async function shot(win, layer, t, file) {
   check('Dùng lại khung khi lớp đồ họa không đổi: có khung dùng lại, tắt đi thì không có', sp.reused > 0 && report.noReuse.reused === 0, { withReuse: { fps: sp.fpsWith, reused: sp.reused }, without: report.noReuse });
 
   check('Không có lỗi console trong renderer', errors.length === 0, errors.slice(0, 5));
+  await app.close();
+  if (!report.machine.webgl) {
+    const ud = fs.mkdtempSync(path.join(os.tmpdir(), 'pcgx-smoke-face-'));
+    const app2 = await _electron.launch({
+      executablePath: exe,
+      args: ['--enable-unsafe-swiftshader', '--no-sandbox', '--password-store=basic', `--user-data-dir=${ud}`],
+      env: { ...process.env, PCGX_NO_AUTO_UPDATE: '1' },
+    });
+    const w2 = await app2.firstWindow();
+    await w2.waitForLoadState('domcontentloaded');
+    await w2.waitForTimeout(800);
+    const skip2 = w2.getByRole('button', { name: 'Bỏ qua' });
+    if (await skip2.isVisible().catch(() => false)) await skip2.click();
+    await w2.setInputFiles('[data-testid=file-input]', path.resolve('tests/fixtures/sample_3min.mp4'));
+    await w2.waitForFunction(() => window.__pcgx?.editor.getState().sourceStatus === 'ready', null, { timeout: 60000 });
+    await w2.waitForTimeout(500);
+    const f2 = await w2.evaluate(() => window.__pcgx.faces());
+    const e2 = await w2.evaluate(() => window.__pcgx.faceProbe.error);
+    check('Nhận diện mặt (Tránh mặt) chạy được trong app đóng gói (lần chạy thứ hai, WebGL phần mềm SwiftShader)', Array.isArray(f2), { faces: f2, error: e2 });
+    await app2.close();
+  }
   report.results = results;
   fs.writeFileSync(path.join(OUT, 'v24c-gfx.json'), JSON.stringify(report, null, 2));
-  await app.close();
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} đạt`);
   process.exit(failed.length ? 1 : 0);

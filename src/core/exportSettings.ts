@@ -40,10 +40,17 @@ export function audioBitrate(q: ExportQuality): number {
   return AUDIO_BPS[q];
 }
 
-/** Output frame rate: keep the source rate, at most 60. */
-export function outputFps(sourceFps: number): number {
+/**
+ * Output frame rate. "source": keep the source rate, at most 60. "auto"
+ * (default, 2.4 C): at most 30 — a faster source is divided by a whole number
+ * (59.94 → 29.97, 60 → 30, 50 → 25, 120 → 30) so motion stays even and the
+ * export renders half the frames.
+ */
+export function outputFps(sourceFps: number, mode: 'auto' | 'source' = 'auto'): number {
   if (!Number.isFinite(sourceFps) || sourceFps <= 0) return 30;
-  return Math.min(60, sourceFps);
+  if (mode === 'source') return Math.min(60, sourceFps);
+  if (sourceFps <= 30.5) return sourceFps;
+  return sourceFps / Math.ceil(sourceFps / 30.5);
 }
 
 /** Snap a measured fps to a common exact rate (e.g. 29.97 → 30000/1001). */

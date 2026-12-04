@@ -297,6 +297,7 @@ export function parseProject(text: string): ProjectFile {
         : base.exportSettings.quality,
       burnSubtitles: migrated.exportSettings?.burnSubtitles !== false,
       ...(migrated.exportSettings?.loudnorm === true ? { loudnorm: true } : {}),
+      ...(migrated.exportSettings?.fps === 'source' ? { fps: 'source' as const } : {}),
       ...(migrated.exportSettings?.denoise === true ? { denoise: true } : {}),
     },
     short: { ...base.short, ...(typeof migrated.short === 'object' ? migrated.short : {}) },
@@ -381,7 +382,7 @@ function parseCue(v: any): SubtitleCue | null {
   return { id: str(v.id) || uid('s'), start: Math.max(0, start), end, text: str(v.text), ...(emph.length ? { emph } : {}), ...(optStr(v.groupId) ? { groupId: v.groupId } : {}) };
 }
 
-const PRESETS: SubtitlePreset[] = ['classic', 'highlight', 'serif', 'karaoke'];
+const PRESETS: SubtitlePreset[] = ['classic', 'highlight', 'serif', 'karaoke', 'follow'];
 const HEX = /^#[0-9a-f]{6}$/i;
 
 function parseSubtitleStyle(v: any): SubtitleStyle {

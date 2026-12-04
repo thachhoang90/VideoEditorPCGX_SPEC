@@ -1,5 +1,5 @@
 // 2.4 B — subtitle presets ("Cổ điển", "Đánh dấu vàng", "Serif nhấn",
-// "Karaoke") and the word chips of a cue: click a word to mark it as
+// "Karaoke", 2.4 C "Chữ đuổi") and the word chips of a cue: click a word to mark it as
 // emphasised (yellow box, serif second line…). Presets other than "Cổ điển"
 // are drawn by the graphics runtime (HTML), so the web version previews them
 // and exports them in the classic style.
@@ -10,7 +10,7 @@ import { cueWords, isHtmlPreset, PRESET_ACCENT, PRESET_LABEL, toggleEmph } from 
 import { FontPicker } from './FontPicker';
 import { isElectron } from '../platform/electron';
 
-const PRESETS: SubtitlePreset[] = ['classic', 'highlight', 'serif', 'karaoke'];
+const PRESETS: SubtitlePreset[] = ['classic', 'highlight', 'serif', 'karaoke', 'follow'];
 
 export function SubtitlePresetTools() {
   const doc = useEditor((s) => s.doc);
@@ -34,7 +34,7 @@ export function SubtitlePresetTools() {
       {html && (
         <>
           <p className="hint">
-            {preset === 'karaoke' ? 'Từ đang nói đổi màu theo thời điểm từng từ (lấy từ bản ghi lời nói).' : 'Chọn một dòng phụ đề rồi bấm vào từ để nhấn mạnh.'}
+            {preset === 'karaoke' ? 'Từ đang nói đổi màu theo thời điểm từng từ (lấy từ bản ghi lời nói).' : preset === 'follow' ? 'Nói đến đâu chữ hiện đến đó; ô màu nhấn chạy theo từ đang nói. Thời điểm từng từ lấy từ bản ghi lời nói (sửa chữ trong dòng thì chia đều theo độ dài từ).' : 'Chọn một dòng phụ đề rồi bấm vào từ để nhấn mạnh.'}
             {!isElectron() && ' Bản web: xem trước được; video xuất ra trên web dùng kiểu Cổ điển.'}
           </p>
           <label className="row small field">
@@ -62,7 +62,7 @@ export function SubtitlePresetTools() {
 /** Words of one cue as chips: click = mark / unmark as emphasised. */
 export function CueWordChips({ cue }: { cue: SubtitleCue }) {
   const preset = useEditor((s) => subtitleStyle(s.doc).preset ?? 'classic');
-  if (preset === 'classic' || preset === 'karaoke') return null;
+  if (preset === 'classic' || preset === 'karaoke' || preset === 'follow') return null;
   const words = cueWords(cue.text);
   const emph = new Set(cue.emph ?? []);
   const toggle = (i: number) => useEditor.getState().commit(emph.has(i) ? 'Bỏ nhấn từ' : 'Nhấn từ', (d) => updateItems(d, 'subtitle', [cue.id], (c: SubtitleCue) => toggleEmph(c, i)));

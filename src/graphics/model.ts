@@ -299,9 +299,10 @@ export const PRESET_LABEL: Record<SubtitlePreset, string> = {
   highlight: 'Đánh dấu vàng',
   serif: 'Serif nhấn (2 tầng, mờ → nét)',
   karaoke: 'Karaoke',
+  follow: 'Chữ đuổi',
 };
 
-export const PRESET_ACCENT: Record<Exclude<SubtitlePreset, 'classic'>, string> = { highlight: '#F2E36B', serif: '#FFD9A8', karaoke: '#F2E36B' };
+export const PRESET_ACCENT: Record<Exclude<SubtitlePreset, 'classic'>, string> = { highlight: '#F2E36B', serif: '#FFD9A8', karaoke: '#F2E36B', follow: '#4ADE80' };
 
 export function isHtmlPreset(style: Pick<SubtitleStyle, 'preset'>): boolean {
   return !!style.preset && style.preset !== 'classic';
@@ -456,7 +457,7 @@ export function subtitleItems(doc: ProjectDoc, stageH: number, timelineWords?: T
     font: style.font ?? 'Be Vietnam Pro',
     emphFont: style.emphFont ?? 'Playfair Display',
     uppercase: !!style.uppercase,
-    outline: !!style.outline && preset !== 'serif',
+    outline: !!style.outline && preset !== 'serif' && preset !== 'follow',
     outlineColor: style.outlineColor ?? '#000000',
   };
   return track.clips.map((cue) => {

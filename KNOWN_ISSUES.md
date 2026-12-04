@@ -155,7 +155,7 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
 - **Chưa lấy khối mẫu nào của HyperFrames.** Mọi mẫu đều do app tự viết theo mô hình HyperFrames: HTML + CSS + Web Animations, tua theo thời gian.
 - **Chữ trên nền toàn màn hình màu sáng** chỉ tự đổi màu cho đồ họa. Phụ đề giữ màu của kiểu phụ đề. Chọn kiểu phụ đề có nền (Đánh dấu vàng, Hộp đen) nếu cần đọc rõ trên nền kem.
 - **Hộp vàng của phụ đề Đánh dấu vàng** cần khoảng 0,22 giây để phủ hết một từ vừa nói. Trong khoảng đó, phần chữ tối của từ có thể nằm một phần ngoài hộp.
-- **Ảnh thu nhỏ trong thư viện** vẽ bằng màu mặc định. Khi đang dùng bộ Đen – Vàng hay Kem – Cam Serif, đồ họa thật sẽ khác màu với ảnh thu nhỏ.
+- **Ảnh thu nhỏ trong thư viện** vẽ bằng màu mặc định. Khi đang dùng một bộ phong cách, đồ họa thật sẽ khác màu với ảnh thu nhỏ.
 - **Tìm kiếm trong thư viện** khớp theo chuỗi con trong tên, nhóm, mô tả và từ khóa, nên kết quả khá rộng. Ví dụ gõ "gia dem" ra khoảng 12 mục, vì "gia" cũng nằm trong "giao", "giây"… và "dem" nằm trong "đếm", "đêm"….
 - **Màn hình 1366×768 ở 125 %** (khung trình duyệt khoảng 1093×614):
   - khung xem trước khá nhỏ;
@@ -164,8 +164,26 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
 
   Không có chữ nào bị cắt (đã kiểm tra tự động), nhưng nên kéo rộng cột giữa hoặc thu nhỏ timeline nếu thấy chật.
 - **Bộ phong cách**:
-  - Chỉ có 2 bộ dựng sẵn.
+  - Có 7 bộ dựng sẵn (2 bộ đầu + 5 bộ thêm sau thử nghiệm, xem mục 15).
   - Chưa lưu được bộ của riêng người dùng.
   - Chưa lấy màu tự động từ video mẫu (AI học phong cách vẫn chỉ đo nhịp cắt, phụ đề, âm thanh như trước).
 - **Áp bộ phong cách** đưa các màu / font gắn theme của mọi đồ họa về theo bộ. Màu đã tự chọn ở các trường đó sẽ mất, nhưng Ctrl+Z lấy lại được. Các màu không gắn theme (ví dụ màu đường kẻ riêng của một mẫu) giữ nguyên.
 - **File dự án v7** (có bộ phong cách hoặc chuyển cảnh do bộ đặt) không mở được ở bản 2.4 giai đoạn B trở về trước.
+
+## 15. Giới hạn của phần bổ sung sau thử nghiệm (2.4 C)
+
+- **Tránh mặt**:
+  - Chỉ nhìn khung đang hiện ở kim phát lúc thêm (hoặc lúc bấm nút). Người nói di chuyển nhiều trong lúc đồ họa hiện thì vẫn có thể bị che ở đoạn sau. Khi đó, đưa kim phát tới đoạn đó rồi bấm **Tránh mặt** lần nữa.
+  - Chỉ dời lên / xuống, không dời ngang, không thu nhỏ đồ họa.
+  - Tự chạy khi thêm bằng cách bấm thẻ trong thư viện, vì lúc đó đồ họa nằm ở kim phát. Kéo thả xuống một chỗ khác trên timeline thì không tự chạy. Dùng nút nếu cần.
+  - Mặt rất nhỏ (dưới khoảng 1 % bề ngang khung) bị bỏ qua.
+  - Cần WebGL (card đồ họa có trình điều khiển). Máy ảo, phiên Remote Desktop hoặc máy đã tắt tăng tốc phần cứng có thể không có WebGL. Khi đó app báo "Máy này không chạy được nhận diện mặt…", không dời gì; kéo đồ họa bằng tay. App không tự bật WebGL phần mềm (SwiftShader) vì Chromium đã bỏ cách này vì lý do an toàn.
+  - Video mẫu dùng để kiểm thử không có người. Test tự động chỉ xác nhận mô hình nhận diện tải và chạy được (web, và app đóng gói chạy với WebGL phần mềm vì máy test không có GPU). Phần dời được kiểm bằng vị trí mặt giả lập. Cần Mr. Thach thử trên video thật.
+- **Chữ đuổi**:
+  - Từ hiện đúng lúc nói khi có bản ghi lời nói (ElevenLabs) và chữ trong dòng phụ đề chưa bị sửa. Phụ đề nhập từ file SRT hoặc dòng đã sửa chữ thì thời điểm được chia đều theo độ dài từ, nên có thể lệch nhẹ.
+  - Kiểu này không dùng viền chữ (chỉ có bóng đổ), vì viền đen làm từ đang nói trên ô màu khó đọc.
+- **Xuất 30 khung/giây là mặc định mới** cho video gốc trên 30 khung/giây. Dự án cũ với video 50/60 khung/giây sẽ xuất ở 25/30 nếu không đổi lại "Theo video gốc" trong hộp Xuất video.
+- **Phụ đề tự thu chữ** tối đa 25 %, chỉ khi thu xong vừa một dòng. Dòng dài hơn thì giữ cỡ và xuống dòng đều.
+- **Màu của các bộ mới** chưa thử trên nhiều loại video. Video quá sáng (tường trắng bệnh viện) làm thẻ trắng của bộ Trắng – Xanh y tế ít nổi; nên bật "Làm mờ video nền" hoặc tăng độ tối ở nhóm "Video nền khi hiện".
+- **Cửa sổ app**: trên màn hình nhỏ hơn 1440×900 (vùng làm việc), app mở ở chế độ phóng to. Chưa thử trên Windows thật.
+

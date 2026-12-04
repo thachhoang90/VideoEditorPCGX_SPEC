@@ -6,7 +6,7 @@
 //     window.__gfx.load() / seek(t, seq) and captured frame by frame.
 // Only Web Animations, created paused, seeked from the timeline time; nothing
 // reads a clock, so the same t always gives the same pixels.
-import type { RuntimeIn, RuntimeOut, Scene, SceneFont, SceneItem, SceneSubItem, SceneTplItem, TemplateProperty } from '../types';
+import type { NormBox, RuntimeIn, RuntimeOut, Scene, SceneFont, SceneItem, SceneSubItem, SceneTplItem, TemplateProperty } from '../types';
 import { STAGE_W } from '../types';
 import { findNumbers, formatLike, graphemes, parseRich, plainText, toWords, type Run, type RunStyle, type Word } from './richtext';
 import { EASE, easeOutCubic, evenWordTimes, itemAnimations, unitKeyframes, unitsNeedBox, unitStarts, type AnimBy, type AnimSpec, type EmphKind, type InKind, type TextAnimKind } from './anims';
@@ -28,7 +28,7 @@ interface Built {
 
 const BASE_CSS = `
 html,body{margin:0;padding:0;background:transparent;overflow:hidden}
-#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;font-family:var(--th-body-font,"Be Vietnam Pro",sans-serif)}
+#stage{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;font-family:var(--th-body-font,"Be Vietnam Pro",sans-serif);text-wrap:pretty}
 #seq{position:absolute;left:0;width:4px;height:1px;background:#000;display:none}
 .g-pos{position:absolute;box-sizing:border-box}
 .g-in,.g-emph{position:relative;transform-origin:50% 50%}
@@ -43,6 +43,7 @@ html,body{margin:0;padding:0;background:transparent;overflow:hidden}
 .rt-num{display:inline-block;font-variant-numeric:tabular-nums}
 .sub{text-align:center}
 .sub-l1,.sub-l2{display:block}
+.sub-cursor{position:absolute;z-index:-1;display:block;pointer-events:none}
 .g-icon{display:inline-flex;align-items:center;justify-content:center;line-height:1}
 .g-icon svg{width:100%;height:100%;display:block}
 .g-icon-txt{font-weight:800;font-size:.42em;letter-spacing:-.02em;line-height:1}
@@ -758,8 +759,34 @@ function renderCount(host: HTMLElement, src: string, b: Built, rowI: number): vo
   const from = num(host.dataset.from, 0);
   const delay = timeAttr(host.dataset.delay, rowI, 0.2);
   const dur = Math.max(0.01, num(host.dataset.dur, 1.2));
+  // 2.4 C: keep the final width so the layout does not jump while counting,
+  // without a gap inside the text ("+0  %"): a host as wide as its text
+  // reserves the width itself and grows away from its neighbour; inside a
+  // longer text each number keeps its width and grows to the left.
   const k0 = view.width / scene.width || 1;
-  for (const n of nums) n.el.style.minWidth = `${n.el.getBoundingClientRect().width / k0}px`;
+  const hostW = host.getBoundingClientRect().width;
+  const range = document.createRange();
+  range.selectNodeContents(host);
+  const textW = range.getBoundingClientRect().width;
+  if (textW > 0 && hostW - textW < 2 * k0) {
+    if (getComputedStyle(host).display === 'inline') host.style.display = 'inline-block';
+    host.style.minWidth = `${hostW / k0}px`;
+    host.style.whiteSpace = 'nowrap';
+    const solid = (x: Node | null): boolean => !!x && (x.nodeType === 1 || !!x.textContent?.trim());
+    let next: Node | null = host.nextSibling;
+    while (next && !solid(next)) next = next.nextSibling;
+    let prev: Node | null = host.previousSibling;
+    while (prev && !solid(prev)) prev = prev.previousSibling;
+    if (next) host.style.textAlign = 'right';
+    else if (prev) host.style.textAlign = 'left';
+  } else if (range.getBoundingClientRect().height > parseFloat(getComputedStyle(host).fontSize) * k0 * 1.8) {
+    // several lines: keep each number's width so the line breaks never move
+    for (const n of nums) {
+      n.el.style.display = 'inline-block';
+      n.el.style.textAlign = 'right';
+      n.el.style.minWidth = `${n.el.getBoundingClientRect().width / k0}px`;
+    }
+  }
   b.tickers.push((local) => {
     const k = easeOutCubic((local - delay) / dur);
     let out = '';
@@ -786,6 +813,24 @@ function renderClock(host: HTMLElement, b: Built): void {
 }
 
 // ---------------- subtitles (HTML presets) ----------------
+
+/**
+ * 2.4 C — the cue keeps its lines: when shrinking the font (down to 75 %)
+ * makes the longest line fit the box, it shrinks; otherwise the size stays and
+ * the lines wrap evenly (text-wrap: balance), never leaving one word alone.
+ */
+function fitSubBox(box: HTMLElement, size: number, maxW: number): void {
+  box.style.textWrap = 'balance';
+  const keep = { w: box.style.width, ws: box.style.whiteSpace, d: box.style.display };
+  box.style.width = 'max-content';
+  box.style.whiteSpace = 'nowrap';
+  box.style.display = 'block';
+  const natural = box.offsetWidth;
+  box.style.width = keep.w;
+  box.style.whiteSpace = keep.ws;
+  box.style.display = keep.d;
+  if (natural > maxW && maxW / natural >= 0.75) box.style.fontSize = `${(size * maxW) / natural}px`;
+}
 
 function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
   const st = item.style;
@@ -829,6 +874,7 @@ function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
     const u2 = layoutWords(l2, l2Words, { ...opts, colorOf: (w) => (item.words[w.index]?.emph ? st.accent : undefined) });
     box.append(l1);
     if (l2Words.length) box.append(l2);
+    fitSubBox(box, size, W * 0.9);
     const all = [...u1.words, ...u2.words];
     all.forEach((w, i) => {
       const fs = i < u1.words.length ? size * (l2Words.length ? 0.62 : 1) : size * 1.5;
@@ -849,6 +895,7 @@ function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
 
   box.style.fontWeight = '800';
   const u = layoutWords(box, words, opts);
+  fitSubBox(box, size, W * 0.9 - size * 0.5);
   if (item.preset === 'highlight') {
     u.words.forEach((w, i) => {
       const t = item.words[i]?.start ?? 0;
@@ -896,6 +943,10 @@ function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
     }
     return;
   }
+  if (item.preset === 'follow') {
+    buildFollow(item, b, box, u.words);
+    return;
+  }
   // karaoke: every word shown, the spoken one (and those before) in the accent colour
   animate(b, box, { keyframes: [{ opacity: 0 }, { opacity: 1 }], delay: 0, duration: 0.12, fill: 'both', easing: 'linear' });
   u.words.forEach((w, i) => {
@@ -906,7 +957,104 @@ function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
   });
 }
 
+/** Dark or white text, whichever reads better on `hex`. */
+function textOn(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+  if (!m) return '#111111';
+  const v = parseInt(m[1], 16);
+  const lin = (c: number) => {
+    const x = c / 255;
+    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin((v >> 16) & 255) + 0.7152 * lin((v >> 8) & 255) + 0.0722 * lin(v & 255);
+  return L > 0.36 ? '#111111' : '#ffffff';
+}
+
+/**
+ * 2.4 C — "Chữ đuổi": each word appears when it is said, a box in the accent
+ * colour slides from word to word under the word being said, starting when
+ * the word is said (jumps when the line changes); words already said go back
+ * to the text colour.
+ */
+function buildFollow(item: SceneSubItem, b: Built, box: HTMLElement, wordEls: HTMLElement[]): void {
+  const st = item.style;
+  box.style.position = 'relative';
+  box.style.isolation = 'isolate';
+  const fs = parseFloat(box.style.fontSize) || st.size;
+  const cursor = el('i', 'sub-cursor');
+  cursor.style.background = st.accent;
+  cursor.style.borderRadius = `${fs * 0.2}px`;
+  box.prepend(cursor);
+  const padX = fs * 0.14;
+  const padY = fs * 0.02;
+  const rects = wordEls.map((w) => ({ left: w.offsetLeft - padX, top: w.offsetTop - padY, width: w.offsetWidth + padX * 2, height: w.offsetHeight + padY * 2 }));
+  const times = wordEls.map((_, i) => item.words[i]?.start ?? 0);
+  const n = Math.min(rects.length, times.length);
+  if (!n) return;
+  const active = textOn(st.accent);
+  wordEls.forEach((w, i) => {
+    const t = times[i] ?? 0;
+    animate(b, w, {
+      keyframes: [
+        { opacity: 0, transform: 'translateY(.22em) scale(.92)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      delay: t,
+      duration: 0.14,
+      fill: 'both',
+      easing: EASE,
+    });
+    animate(b, w, { keyframes: [{ color: active, textShadow: 'none' }, { color: active, textShadow: 'none' }], delay: t, duration: 0.01, fill: 'forwards', easing: 'linear' });
+    if (i + 1 < n) animate(b, w, { keyframes: [{ color: st.color }, { color: st.color }], delay: times[i + 1], duration: 0.01, fill: 'forwards', easing: 'linear' });
+  });
+  const px = (r: (typeof rects)[number]) => ({ left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+  const D = Math.max(item.duration, times[n - 1] + 0.3);
+  const off = (t: number) => Math.min(1, Math.max(0, t / D));
+  const frames: Keyframe[] = [{ offset: 0, ...px(rects[0]) }];
+  let last = 0;
+  const push = (o: number, r: (typeof rects)[number]) => {
+    o = Math.max(last, o);
+    frames.push({ offset: o, ...px(r) });
+    last = o;
+  };
+  push(off(times[0]), rects[0]);
+  // the box leaves a word when the next one is said and reaches it 0.08 s later
+  // (never ahead of the voice); on a new line it jumps
+  for (let i = 1; i < n; i++) {
+    const gap = i + 1 < n ? Math.max(0, times[i + 1] - times[i]) : 1;
+    const sameLine = Math.abs(rects[i].top - rects[i - 1].top) < fs * 0.3;
+    const slide = sameLine ? Math.min(0.08, gap / 2) : 0.001;
+    push(off(times[i]), rects[i - 1]);
+    push(off(times[i] + slide), rects[i]);
+  }
+  if (last < 1) frames.push({ offset: 1, ...px(rects[n - 1]) });
+  animate(b, cursor, { keyframes: frames, delay: 0, duration: D, fill: 'both', easing: 'linear' });
+  animate(b, cursor, { keyframes: [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: 'none' }], delay: times[0], duration: 0.12, fill: 'both', easing: EASE });
+}
+
 // ---------------- seeking ----------------
+
+/** 2.4 C — visible box of an item (union of its content), 0..1 of the frame; null when not shown. */
+function itemBox(id: string): NormBox | null {
+  const b = built.get(id);
+  if (!b) return null;
+  const host = stage.getBoundingClientRect();
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  const parts = b.root.querySelectorAll<HTMLElement>('.g-emph > *');
+  for (const e of Array.from(parts.length ? parts : [b.root])) {
+    const r = e.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    x0 = Math.min(x0, r.left);
+    y0 = Math.min(y0, r.top);
+    x1 = Math.max(x1, r.right);
+    y1 = Math.max(y1, r.bottom);
+  }
+  if (!Number.isFinite(x0) || host.width < 1 || host.height < 1) return null;
+  return { x: (x0 - host.left) / host.width, y: (y0 - host.top) / host.height, w: (x1 - x0) / host.width, h: (y1 - y0) / host.height };
+}
 
 function applySeek(t: number): number {
   lastT = t;
@@ -1018,6 +1166,14 @@ window.addEventListener('message', (e: MessageEvent<RuntimeIn>) => {
       case 'seek': {
         const n = applySeek(m.t);
         post({ type: 'seeked', t: m.t, active: n });
+        break;
+      }
+      case 'bounds': {
+        const keep = lastT;
+        applySeek(m.t);
+        const box = itemBox(m.id);
+        applySeek(keep);
+        post({ type: 'bounds', req: m.req, box });
         break;
       }
     }

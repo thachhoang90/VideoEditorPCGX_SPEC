@@ -368,7 +368,7 @@ export async function exportVideo(): Promise<void> {
     return;
   }
   const size = outputSize(doc.aspect, doc.exportSettings.resolution, src.width, src.height);
-  const fps = outputFps(src.fps);
+  const fps = outputFps(src.fps, doc.exportSettings.fps);
   const duration = timelineDuration(doc);
   const name = defaultExportName(doc.name, doc.aspect, duration);
   engine.pause();

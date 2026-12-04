@@ -210,7 +210,21 @@ export type RuntimeIn =
   | { type: 'scene'; scene: Scene }
   | { type: 'fonts'; fonts: SceneFont[] }
   | { type: 'view'; width: number; height: number }
-  | { type: 'seek'; t: number };
+  | { type: 'seek'; t: number }
+  /** 2.4 C: box of an item at time t (0..1 of the frame), for "tránh mặt". */
+  | { type: 'bounds'; req: number; id: string; t: number };
 
 /** Messages from the runtime. */
-export type RuntimeOut = { type: 'ready' } | { type: 'error'; message: string } | { type: 'seeked'; t: number; active: number };
+export type RuntimeOut =
+  | { type: 'ready' }
+  | { type: 'error'; message: string }
+  | { type: 'seeked'; t: number; active: number }
+  | { type: 'bounds'; req: number; box: NormBox | null };
+
+/** A box in 0..1 of the frame (left, top, width, height). */
+export interface NormBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}

@@ -24,19 +24,64 @@ export function drawImageClip(ctx: Ctx2D, img: CanvasImageSource, imgW: number, 
 /** Wrap a line to fit maxWidth (measured), keeping explicit line breaks. */
 export function layoutLines(ctx: Ctx2D, text: string, maxWidth: number): string[] {
   const out: string[] = [];
-  for (const para of text.split('\n')) {
-    const words = para.split(/\s+/).filter(Boolean);
-    let line = '';
-    for (const w of words) {
-      const test = line ? `${line} ${w}` : w;
-      if (line && ctx.measureText(test).width > maxWidth) {
-        out.push(line);
-        line = w;
-      } else line = test;
-    }
-    if (line) out.push(line);
-  }
+  for (const para of text.split('\n')) out.push(...wrapWords(ctx, para.split(/\s+/).filter(Boolean), maxWidth));
   return out;
+}
+
+function wrapWords(ctx: Ctx2D, words: string[], maxWidth: number): string[] {
+  const out: string[] = [];
+  let line = '';
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (line && ctx.measureText(test).width > maxWidth) {
+      out.push(line);
+      line = w;
+    } else line = test;
+  }
+  if (line) out.push(line);
+  return out;
+}
+
+/**
+ * 2.4 C — lines of the same count as greedy wrapping, but as even as
+ * possible (no single word left alone on the last line).
+ */
+export function balanceLines(ctx: Ctx2D, para: string, maxWidth: number): string[] {
+  const words = para.split(/\s+/).filter(Boolean);
+  const greedy = wrapWords(ctx, words, maxWidth);
+  if (greedy.length < 2) return greedy;
+  let lo = Math.max(...words.map((w) => ctx.measureText(w).width));
+  let hi = maxWidth;
+  if (lo >= hi) return greedy;
+  for (let i = 0; i < 16 && hi - lo > 0.5; i++) {
+    const mid = (lo + hi) / 2;
+    if (wrapWords(ctx, words, mid).length <= greedy.length) hi = mid;
+    else lo = mid;
+  }
+  return wrapWords(ctx, words, hi);
+}
+
+/** Smallest the font may get to keep a line of the cue on one line (× the chosen size). */
+export const SUBTITLE_MIN_FIT = 0.75;
+
+/**
+ * 2.4 C — font size and lines of a cue: when shrinking the font (down to
+ * 75 %) makes each line of the cue fit the width, it shrinks; otherwise the
+ * size stays and the long lines wrap evenly. `setSize` sets ctx.font.
+ */
+export function fitSubtitle(ctx: Ctx2D, text: string, size: number, maxWidth: number, setSize: (s: number) => void): { size: number; lines: string[] } {
+  const paras = text.split('\n').map((p) => p.split(/\s+/).filter(Boolean).join(' ')).filter(Boolean);
+  setSize(size);
+  const widest = Math.max(0, ...paras.map((p) => ctx.measureText(p).width));
+  let fit = size;
+  // shrink only when that keeps every line on one line; else keep the size and wrap evenly
+  if (widest > maxWidth && maxWidth / widest >= SUBTITLE_MIN_FIT) {
+    fit = Math.floor((size * maxWidth) / widest);
+    setSize(fit);
+  }
+  const lines: string[] = [];
+  for (const p of paras) lines.push(...balanceLines(ctx, p, maxWidth));
+  return { size: fit, lines };
 }
 
 /** "#RRGGBB" + opacity → rgba() (fallback: semi-transparent black). */
@@ -50,13 +95,13 @@ export function rgba(hex: string | undefined, alpha: number): string {
 export function drawSubtitle(ctx: Ctx2D, rawText: string, style: SubtitleStyle, outW: number, outH: number): void {
   if (!rawText.trim()) return;
   const text = style.uppercase ? rawText.toLocaleUpperCase('vi-VN') : rawText;
-  const size = Math.max(8, Math.round(style.size * outH));
   ctx.save();
-  ctx.font = `700 ${size}px ${SUBTITLE_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  const lines = layoutLines(ctx, text, outW * 0.88);
+  const { size, lines } = fitSubtitle(ctx, text, Math.max(8, Math.round(style.size * outH)), outW * 0.88, (s) => {
+    ctx.font = `700 ${s}px ${SUBTITLE_FONT}`;
+  });
   const lh = size * 1.25;
   const blockH = lh * lines.length;
   const cy = Math.min(outH - blockH / 2 - size * 0.3, Math.max(blockH / 2 + size * 0.3, style.posY * outH));

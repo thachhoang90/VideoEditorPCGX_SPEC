@@ -224,7 +224,7 @@ export interface SubtitleCue {
  * exported by the web version); the others are drawn by the HTML graphics
  * runtime, word by word (desktop export only).
  */
-export type SubtitlePreset = 'classic' | 'highlight' | 'serif' | 'karaoke';
+export type SubtitlePreset = 'classic' | 'highlight' | 'serif' | 'karaoke' | 'follow';
 
 export interface SubtitleStyle {
   /** Font size as a fraction of the output height. */
@@ -524,6 +524,11 @@ export interface ExportSettings {
   loudnorm?: boolean;
   /** 2.4 (desktop app, FFmpeg): reduce steady background noise under the voice (afftdn). */
   denoise?: boolean;
+  /**
+   * 2.4 C: frame rate of the file. Missing / "auto" = at most 30 (a 50/60 fps
+   * source is halved: 59.94 → 29.97, 50 → 25), "source" = keep the source rate (≤ 60).
+   */
+  fps?: 'auto' | 'source';
 }
 
 export interface ShortSettings {

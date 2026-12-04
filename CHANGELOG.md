@@ -386,3 +386,38 @@
 - Hướng dẫn sử dụng (nút "i") có trang mới "Mẫu đồ họa, bố cục và bộ phong cách".
 - Cập nhật `docs/timeline-schema.md` (version 7), `docs/third-party.md` (biểu tượng lucide trong mẫu), `docs/test-report.md`.
 - Ảnh chụp mới `docs/screenshots/21`–`26`.
+
+## 2.4 — giai đoạn C, bổ sung sau thử nghiệm: chữ đuổi, 5 bộ phong cách, tránh mặt, xuất 30 khung/giây (package.json vẫn 2.4.0)
+
+Sửa theo 2 video và ảnh chụp người dùng gửi sau khi thử các mục 1–6.
+
+**Sửa lỗi**
+- **Đồ họa che mặt người nói.** Thêm đồ họa tại kim phát thì app nhận diện mặt trên khung đang xem (MediaPipe, chạy offline). Nếu đồ họa che mặt, app dời nó lên hoặc xuống chỗ gần nhất không che mặt, tránh cả dải phụ đề khi còn chỗ. Việc dời là một bước riêng: Ctrl+Z một lần là đặt lại chỗ cũ. Nút **Tránh mặt** trong nhóm "Vị trí" của tab Thuộc tính làm lại việc này bất cứ lúc nào. Không áp dụng cho các mẫu phủ cả khung (bố cục, mẫu có làm mờ / tối nền). Máy không có WebGL (máy ảo, Remote Desktop, đã tắt tăng tốc phần cứng) thì app báo rõ lý do thay vì lỗi chung.
+- **Số đếm có khoảng trống** ("+0   %" lúc đang đếm). Giờ cả khối số giữ bề rộng cuối và mọc về phía không có chữ bên cạnh, nên "%" luôn sát số.
+- **Phụ đề rớt một chữ xuống dòng.** Dòng hơi dài được thu chữ (tối đa 25 %) để vừa một dòng. Dòng dài hơn thì giữ cỡ chữ và chia dòng đều, không để một chữ đứng một mình. Áp dụng cho phụ đề Cổ điển (vẽ canvas) và các kiểu mới (HTML). Tiêu đề và chữ trong mẫu đồ họa cũng tránh để một chữ cuối đứng riêng.
+- **Chữ nhỏ trên nền video sáng khó đọc** (tên người trong Ô chat, nhãn và số của Vòng phần trăm, dòng phụ của Tiêu đề lớn, Tiêu đề nhiều kiểu chữ). Đã thêm bóng đổ mềm; Vòng phần trăm có thêm vầng tối nhẹ sau số.
+- **Cửa sổ app tràn quá thanh tác vụ** trên laptop đặt 125–150 %. Cửa sổ giờ mở vừa vùng làm việc của màn hình, phóng to nếu màn hình nhỏ hơn 1440×900; cỡ tối thiểu không vượt quá màn hình.
+
+**Xuất nhanh hơn: 30 khung/giây**
+- Video gốc trên 30 khung/giây (50, 59,94, 60…) giờ mặc định xuất ở một nửa: 59,94 → 29,97, 60 → 30, 50 → 25. Số khung phải vẽ giảm một nửa, nên đoạn có đồ họa xuất nhanh gần gấp đôi; bitrate tính theo số khung nên file cũng nhẹ đi khoảng một nửa (bản 60 giây 1080p của người dùng nặng quá giới hạn gửi, một phần vì xuất ở 59,94: khoảng 112 MB ở mức Cân bằng, ở 29,97 còn khoảng 56 MB). Đây là giả định của tôi: 30 khung/giây đủ mượt cho TikTok, Reels, Shorts.
+- Hộp Xuất video có lựa chọn **"Theo video gốc"** (tối đa 60) cho ai cần chuyển động mượt như gốc. Lựa chọn lưu trong file dự án (`exportSettings.fps`).
+- Video gốc từ 30 khung/giây trở xuống giữ nguyên như trước.
+
+**Phụ đề "Chữ đuổi"**
+- Kiểu phụ đề thứ 5: **nói đến đâu chữ hiện đến đó**. Mỗi từ hiện đúng lúc được nói (mờ dần + trượt nhẹ lên). Một ô màu nhấn chạy theo, nằm dưới từ đang nói: trượt nhanh sang từ kế tiếp trên cùng dòng, nhảy thẳng khi sang dòng mới. Từ đang nói đổi sang chữ tối hoặc trắng tùy màu ô, để luôn đọc rõ. Từ đã nói trở lại màu chữ thường.
+- Thời điểm từng từ lấy từ bản ghi lời nói (ElevenLabs). Nếu đã sửa chữ trong dòng phụ đề, thời điểm được chia đều theo độ dài từ.
+- Chọn màu ô và font như các kiểu mới khác. Bản web xem trước được; file xuất trên web dùng kiểu Cổ điển (giống các kiểu HTML khác).
+
+**5 bộ phong cách mới** (tổng 7 bộ, ở đầu tab Đồ họa)
+- **Trắng – Xanh y tế**: thẻ trắng, xanh dương + xanh ngọc, tiêu đề Lexend, phụ đề Chữ đuổi ô xanh, chuyển cảnh hòa tan. Hợp nội dung bệnh viện, tư vấn sức khỏe.
+- **Hồng pastel**: hồng phấn + tím oải hương, bo tròn nhiều, Quicksand / Nunito, phụ đề Karaoke hồng. Hợp mẹ và bé, làm đẹp.
+- **Neon tím**: nền tím than, xanh lơ + hồng sen, Chakra Petch, phụ đề Chữ đuổi ô hồng, chuyển cảnh phóng to. Hợp công nghệ, mẹo app.
+- **Xanh lá tươi**: xanh lá non + vàng nắng, Montserrat đậm, phụ đề Đánh dấu xanh. Hợp dinh dưỡng, lối sống khỏe.
+- **Đỏ tin tức**: đỏ + trắng + vàng, Oswald, góc vuông, phụ đề Cổ điển hộp đỏ (xuất được cả trên web), chuyển cảnh lia nhanh. Hợp tin nhanh, cảnh báo.
+- Mỗi bộ có danh sách mẫu gợi ý riêng. Màu đã kiểm tra tương phản: chữ tối trên màu nhấn ≥ 4,5:1, chữ trên thẻ ≥ 7:1.
+
+**Kiểm thử**
+- Unit test mới `tests/unit/c8.test.ts` (12 bài: tránh mặt, khung/giây xuất, cửa sổ vừa màn hình, phụ đề chia dòng đều và thu chữ); `graphicsC.test.ts` kiểm 7 bộ phong cách (mẫu gợi ý có thật, tương phản màu, font có trong thư viện). Tổng 243/243 đạt.
+- E2E mới `tests/e2e/g13-v24c2.spec.ts` (4 bài: Chữ đuổi, Tránh mặt, lựa chọn khung/giây, 5 bộ mới). Tổng 47/47 đạt.
+- Smoke Electron giai đoạn C thêm cảnh thứ 3 "Trắng – Xanh y tế" (phụ đề Chữ đuổi, 4 đồ họa, chuyển cảnh hòa tan), so 1:1 xem trước với file xuất ở 4 khung: sai số trung bình 0,46–1,47 trên 255, không lệch. Kiểm nhận diện mặt trong app đóng gói. Tổng 38/38 đạt. Smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 A 19/19 đạt.
+- Ảnh chụp mới `docs/screenshots/27-phu-de-chu-duoi.png`, `28-bo-phong-cach-y-te.png`.

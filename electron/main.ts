@@ -3,7 +3,7 @@
 // runs in a secure context exactly like the web version (Workers, WASM,
 // WebCodecs). Local videos are served from media://local/<token> with HTTP
 // Range support so a project can reopen its source by absolute path.
-import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, shell, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, net, protocol, safeStorage, screen, shell, type IpcMainInvokeEvent } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createReadStream, promises as fsp } from 'node:fs';
@@ -13,6 +13,7 @@ import { Readable } from 'node:stream';
 import { explainYtdlp, logTail as tail, supportsJsRuntimes } from './ytdlp';
 import { audioPost, autoUpdateYtdlp, cancelJob, checkYtdlp, findTool as findBundledTool, makeProxy, openToolsFolder, seedYtdlp, setWindowGetter, toolsStatus, updateYtdlp } from './tools';
 import { YT_MERGED_FORMAT, ytdlpMergeArgs } from './toolsCore';
+import { fitWindow } from './windowFit';
 import { checkUpdate, downloadUpdate, initUpdater, installUpdate, updateState } from './updater';
 import { gfxClose, gfxCloseAll, gfxFrame, gfxOpen, type GfxOpenArgs } from './graphics';
 
@@ -113,11 +114,13 @@ let win: BrowserWindow | null = null;
 let allowClose = false;
 
 function createWindow(): void {
+  const fit = fitWindow(screen.getPrimaryDisplay().workAreaSize);
   win = new BrowserWindow({
-    width: 1440,
-    height: 900,
-    minWidth: 1100,
-    minHeight: 680,
+    width: fit.width,
+    height: fit.height,
+    minWidth: fit.minWidth,
+    minHeight: fit.minHeight,
+    center: true,
     backgroundColor: '#0d0e12',
     title: 'Video Editor PCGX - thsky',
     autoHideMenuBar: true,
@@ -129,6 +132,7 @@ function createWindow(): void {
       spellcheck: false,
     },
   });
+  if (fit.maximize) win.maximize();
   win.loadURL(`${APP_ORIGIN}/index.html`);
   // External links open in the system browser.
   win.webContents.setWindowOpenHandler(({ url }) => {

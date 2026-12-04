@@ -1,5 +1,69 @@
 # Báo cáo kiểm thử
 
+## 2.4-C bổ sung sau thử nghiệm (2026-12-04, `package.json` 2.4.0)
+
+Làm theo 2 video người dùng xuất bằng app (60 giây 720p 59,94 khung/giây, và 30 giây 1080p 25 khung/giây) và một ảnh chụp app. Khung hình của 2 video chỉ được xem trong thư mục tạm của phiên, không đưa vào repo. Môi trường thử như giai đoạn C.
+
+### Đánh giá 2 video người dùng gửi
+
+| Thấy trong video | Nguyên nhân | Xử lý |
+|---|---|---|
+| Thẻ biểu đồ, ô chat, số đếm nằm đè lên mặt bác sĩ | Mẫu đặt ở giữa khung theo mặc định; app chưa biết mặt người ở đâu | **Tránh mặt**: nhận diện mặt khi thêm, dời lên / xuống; nút làm lại |
+| Số đếm hiện "+0   %" có khoảng trống lúc đang đếm | Mỗi số giữ sẵn bề rộng của số cuối, căn trái | Giữ bề rộng ở cả khối, căn về phía không có chữ bên cạnh |
+| Phụ đề có dòng chỉ một chữ | Chia dòng tham lam: dòng hơi quá khổ thì đẩy một chữ xuống | Thu chữ tối đa 25 % nếu vừa một dòng; không thì chia dòng đều |
+| Tên trong Ô chat, nhãn của Vòng phần trăm khó đọc trên tường trắng | Chữ trắng mảnh, bóng quá nhẹ | Bóng chữ 2 lớp; vầng tối sau số phần trăm |
+| Bản 60 giây 1080p quá nặng để gửi (người dùng phải gửi bản 720p) | Một phần vì xuất giữ 59,94 khung/giây của video gốc: gấp đôi số khung so với 30. Bitrate tính theo số khung nên file nặng gần gấp đôi, và đoạn có đồ họa xuất lâu gần gấp đôi | Mặc định xuất tối đa 30 khung/giây (file và thời gian xuất giảm khoảng một nửa), có lựa chọn "Theo video gốc" |
+| Cửa sổ app tràn xuống dưới thanh tác vụ (ảnh chụp) | Cửa sổ cố định 1440×900, tối thiểu 1100×680 | Cửa sổ theo vùng làm việc của màn hình, phóng to khi màn nhỏ |
+| Các thanh chữ vàng ở video 30 giây | Là phụ đề đã cháy sẵn trong video gốc, không phải lỗi app | Ghi vào việc có thể làm: che phụ đề có sẵn |
+
+Đánh giá chung: đồ họa, bộ phong cách và bố cục chạy đúng như xem trước. Lỗi chính là bố trí (che mặt, dòng lẻ) và độ đọc rõ trên nền sáng. Các lỗi này đã sửa ở mức tự động, kèm nút để làm lại.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | 243/243 đạt (25 file) |
+| E2E (Playwright, Chromium) | 47/47 đạt (5,2 phút). Lần chạy đầu 46/47: ô màu của Chữ đuổi bắt đầu trượt 0,1 giây trước khi từ kế tiếp được nói; đã sửa cho ô trượt đúng lúc từ bắt đầu, chạy lại đạt |
+| Smoke Electron giai đoạn C `tests/electron-smoke-gfxc.cjs` (3 cảnh) | 38/38 đạt. Lần chạy đầu 37/38: máy test không có GPU nên không có WebGL, MediaPipe không đọc được ảnh và Tránh mặt trả về lỗi khó hiểu. Đã sửa: app nhận ra trường hợp này và báo rõ; smoke chạy thêm lần thứ hai với WebGL phần mềm (SwiftShader) và nhận diện chạy được |
+| Smoke Electron giai đoạn B, gốc, 2.4 A | Đạt: smoke đồ họa giai đoạn B 12/12, smoke gốc `ok: true`, smoke 2.4 A 19/19 |
+| Ảnh thu nhỏ | Sinh lại 6 ảnh của 4 mẫu có thêm bóng chữ (các ảnh khác không đổi điểm ảnh nào); `--check` đạt |
+
+### Bài mới
+
+| Test | Kết quả |
+|---|---|
+| Unit `c8.test.ts` (12 bài): tránh mặt (không che thì giữ, che thì dời và không còn che, tránh dải phụ đề, không có chỗ tốt hơn thì giữ); khung/giây (59,94 → 29,97; 60 → 30; 50 → 25; 120 → 30; "theo gốc"; lưu / đọc lại); cửa sổ vừa màn hình; phụ đề chia dòng đều, thu chữ, giữ cỡ khi quá dài | Đạt |
+| Unit `graphicsC.test.ts` cập nhật: 7 bộ phong cách, mẫu gợi ý có thật, tương phản màu nhấn / chữ thẻ, font có trong thư viện | Đạt |
+| E2E `g13` Chữ đuổi: từ đầu hiện, chữ tối trên ô xanh; từ chưa nói ẩn; ô màu nằm dưới từ đang nói; từ đã nói trở lại màu trắng; hết câu thì hiện đủ; câu dài chia dòng đều (dòng cuối ≥ 2 từ); ảnh 27 | Đạt |
+| E2E `g13` Tránh mặt: mô hình thật tải và chạy trên khung xem trước; với mặt giả lập ở giữa khung, mẫu Chữ thêm vào bị dời > 10 % và có thông báo; Ctrl+Z một lần trả về vị trí mẫu; nút "Tránh mặt" dời lại; không có mặt thì báo và không dời; máy không có WebGL thì báo "WebGL bị tắt" và không dời | Đạt |
+| E2E `g13` khung/giây: video 30 khung/giây không hiện lựa chọn; video 59,94 hiện "29.97 (nhanh, khuyên dùng)" và "Theo video gốc (59.94)", lưu vào dự án | Đạt |
+| E2E `g13` 5 bộ mới: thấy đủ, tên không bị cắt; Trắng – Xanh y tế đặt font Lexend + phụ đề Chữ đuổi ô xanh; Đỏ tin tức đặt phụ đề Cổ điển hộp đỏ (vẽ lại bằng canvas); ảnh 28 | Đạt |
+| Smoke gfxc thêm: nhận diện mặt trong app đóng gói (máy test không có GPU: lần chạy chính phải báo "no-webgl", lần chạy thứ hai với WebGL phần mềm SwiftShader phải nhận diện được); cảnh "Trắng – Xanh y tế" 15 giây (Thông báo, Thẻ số liệu, Vòng phần trăm, Checklist, phụ đề Chữ đuổi 3 câu, chuyển cảnh hòa tan) so 1:1 xem trước với file xuất | Đạt |
+
+### So xem trước với file xuất: cảnh "Trắng – Xanh y tế" (Chữ đuổi)
+
+So ở cỡ 1080×1920 trên vùng đồ họa và phụ đề (điểm ảnh mà file xuất có đồ họa khác file xuất không đồ họa quá 40). "Sai số TB" là chênh lệch trung bình (thang 0–255), "Điểm sai" là tỉ lệ điểm chênh quá 48. Thử dịch ±2 điểm ảnh: không hướng nào khớp hơn, tức không lệch. Ngưỡng đạt: sai số TB < 8, điểm sai < 3 %, không lệch.
+
+| Khung | Nội dung | Điểm so | Sai số TB | Điểm sai | Lệch |
+|---|---|---|---|---|---|
+| 60 | Thông báo + Chữ đuổi giữa câu | 238.847 | 1,43 | 0,01 % | 0, 0 |
+| 170 | Thẻ số liệu + Chữ đuổi sang dòng 2 | 321.991 | 0,61 | 0 % | 0, 0 |
+| 320 | Vòng phần trăm (chữ có bóng) + ô màu đang trượt giữa hai từ | 153.037 | 1,47 | 0 % | 0, 0 |
+| 420 | Checklist | 449.859 | 0,46 | 0 % | 0, 0 |
+
+Tốc độ xuất cảnh này (15 giây, 450 khung, 4 nhân không GPU): 24,2 khung/giây khi có đồ họa, 52,8 khi không có; 31,7 ms chụp mỗi khung đồ họa. Cảnh có phụ đề Chữ đuổi đổi hình gần như mỗi khung nên ít khung dùng lại được (20 so với 109 của Đen – Vàng). Hai cảnh cũ giữ tốc độ như giai đoạn C (21,6 và 22,3 khung/giây).
+
+`docs/third-party.md` không đổi: không thêm thư viện, font hay mô hình mới (MediaPipe, BlazeFace và 7 font của các bộ mới đã có sẵn trong danh sách).
+
+### Người dùng cần thử trên Windows
+
+1. Cài bản Setup 2.4.0 mới nhất từ artifact `windows-builds` của lượt workflow mới nhất trên nhánh. Mở app trên laptop (125 % hoặc 150 %): cửa sổ phải nằm gọn trên thanh tác vụ.
+2. Nạp video bác sĩ nói, đưa kim phát tới lúc thấy mặt, bấm một mẫu đặt giữa khung (Thẻ số liệu, Ô chat, Vòng phần trăm). Đồ họa phải tự dời khỏi mặt và có thông báo; Ctrl+Z trả về chỗ cũ; nút **Tránh mặt** (tab Thuộc tính → Vị trí) dời lại.
+3. Tạo phụ đề bằng ElevenLabs, chọn kiểu **Chữ đuổi**. Phát thử: chữ hiện theo lời, ô màu chạy theo từ đang nói. Xem thêm dòng dài: không còn dòng chỉ một chữ.
+4. Thử 5 bộ mới (Trắng – Xanh y tế, Hồng pastel, Neon tím, Xanh lá tươi, Đỏ tin tức); Ctrl+Z một lần sau mỗi lần đổi.
+5. Thêm **Vòng phần trăm**: lúc đếm, số và "%" phải sát nhau.
+6. **Xuất 60 giây** video 59,94 khung/giây ở 1080p với mặc định (29,97), ghi lại thời gian xuất; thử thêm một lần "Theo video gốc" để so.
+7. (Còn từ giai đoạn C) Nhập một font .ttf, dùng cho tiêu đề rồi xuất.
+
 ## 2.4 — giai đoạn C (2026-12-04, `package.json` 2.4.0)
 
 Môi trường như giai đoạn B: container Linux 4 vCPU Xeon 2,1 GHz, không GPU, Node 22, Chromium headless (Playwright 1.63), Electron 45.5.0 trong xvfb, ffmpeg/ffprobe 6.1.1. Không có Windows. Video thử là video tổng hợp bằng ffmpeg (ô màu cam trên nền tối, có tiếng), không dùng video mẫu của người dùng. Ảnh khung hình video mẫu người dùng gửi chỉ dùng để học phong cách, không đưa vào repo.

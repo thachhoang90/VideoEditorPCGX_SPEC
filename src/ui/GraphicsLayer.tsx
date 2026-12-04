@@ -9,10 +9,32 @@ import { hostHtml } from '../graphics/host';
 import { docScene, sceneSize } from '../graphics/docScene';
 import { sceneFamilies } from '../graphics/model';
 import { sceneFonts, useFonts } from '../fonts/library';
-import type { RuntimeIn, RuntimeOut, Scene } from '../graphics/types';
+import type { NormBox, RuntimeIn, RuntimeOut, Scene } from '../graphics/types';
 
 /** Last messages of the runtime (read by E2E tests). */
 export const graphicsPreviewState = { ready: false, active: 0, errors: [] as string[], sceneItems: 0, t: -1, seeks: 0 };
+
+// 2.4 C — box of an item in the preview (for "tránh mặt"): asked to the runtime.
+let frameWin: Window | null = null;
+let boxReq = 0;
+const boxWaiting = new Map<number, (b: NormBox | null) => void>();
+
+/** Visible box of graphic `id` at time t (0..1 of the frame); null if not shown or no preview. */
+export function graphicBoxAt(id: string, t: number, timeoutMs = 1500): Promise<NormBox | null> {
+  if (!frameWin || !graphicsPreviewState.ready) return Promise.resolve(null);
+  const req = ++boxReq;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      boxWaiting.delete(req);
+      resolve(null);
+    }, timeoutMs);
+    boxWaiting.set(req, (b) => {
+      clearTimeout(timer);
+      resolve(b);
+    });
+    frameWin!.postMessage({ type: 'bounds', req, id, t } satisfies RuntimeIn, '*');
+  });
+}
 
 export function GraphicsLayer({ boxW, boxH }: { boxW: number; boxH: number }) {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -44,6 +66,7 @@ export function GraphicsLayer({ boxW, boxH }: { boxW: number; boxH: number }) {
       if (m?.type === 'ready') {
         ready.current = true;
         graphicsPreviewState.ready = true;
+        frameWin = ref.current.contentWindow;
         sentFamilies.current.clear();
         const st = useEditor.getState();
         const sz = sceneSize(st.doc);
@@ -56,13 +79,20 @@ export function GraphicsLayer({ boxW, boxH }: { boxW: number; boxH: number }) {
         graphicsPreviewState.active = m.active;
         graphicsPreviewState.t = m.t;
         graphicsPreviewState.seeks++;
+      } else if (m?.type === 'bounds') {
+        boxWaiting.get(m.req)?.(m.box);
+        boxWaiting.delete(m.req);
       } else if (m?.type === 'error') {
         graphicsPreviewState.errors.push(m.message);
         console.warn('[đồ họa]', m.message);
       }
     };
     window.addEventListener('message', onMsg);
-    return () => window.removeEventListener('message', onMsg);
+    frameWin = ref.current?.contentWindow ?? null;
+    return () => {
+      window.removeEventListener('message', onMsg);
+      frameWin = null;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

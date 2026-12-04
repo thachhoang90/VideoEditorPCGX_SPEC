@@ -1,9 +1,9 @@
 <style>
   /* Tiêu đề 3 tầng nhiều kiểu chữ: in hoa (màu nhấn) / chữ viết tay (màu nhấn 2) / tiêu đề + nét lượn vẽ dần. */
   .tnk { text-align: center; color: var(--th-text); }
-  .tnk-1 { font: 900 calc(var(--p-size) * .62px)/1.05 var(--th-body-font); text-transform: uppercase; letter-spacing: .01em; color: var(--th-accent); text-shadow: 0 4px 22px rgba(0,0,0,.3); }
-  .tnk-2 { font-family: var(--p-scriptFont); font-weight: 700; font-size: calc(var(--p-size) * 1.15px); line-height: 1; color: var(--th-accent2); margin: 6px 0 2px; text-shadow: 0 4px 22px rgba(0,0,0,.25); }
-  .tnk-3 { position: relative; display: inline-block; font-family: var(--th-title-font); font-weight: var(--th-title-weight); font-style: var(--th-title-style); font-size: calc(var(--p-size) * .8px); line-height: 1.1; padding-bottom: calc(var(--p-size) * .22px); text-shadow: 0 4px 22px rgba(0,0,0,.3); }
+  .tnk-1 { font: 900 calc(var(--p-size) * .62px)/1.05 var(--th-body-font); text-transform: uppercase; letter-spacing: .01em; color: var(--th-accent); text-shadow: 0 2px 5px rgba(0,0,0,.4), 0 4px 22px rgba(0,0,0,.3); }
+  .tnk-2 { font-family: var(--p-scriptFont); font-weight: 700; font-size: calc(var(--p-size) * 1.15px); line-height: 1; color: var(--th-accent2); margin: 6px 0 2px; text-shadow: 0 2px 5px rgba(0,0,0,.4), 0 4px 22px rgba(0,0,0,.25); }
+  .tnk-3 { position: relative; display: inline-block; font-family: var(--th-title-font); font-weight: var(--th-title-weight); font-style: var(--th-title-style); font-size: calc(var(--p-size) * .8px); line-height: 1.1; padding-bottom: calc(var(--p-size) * .22px); text-shadow: 0 2px 5px rgba(0,0,0,.4), 0 4px 22px rgba(0,0,0,.3); }
   .tnk-sw { position: absolute; left: -4%; right: -4%; bottom: 0; width: 108%; height: calc(var(--p-size) * .3px); overflow: visible; }
   .tnk-sw path { fill: none; stroke: var(--th-text); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: tnk-draw .7s cubic-bezier(.4,0,.2,1) 1.05s forwards; }
   [data-p-swoosh="0"] .tnk-sw { display: none; }

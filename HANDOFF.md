@@ -8,7 +8,9 @@ Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản W
 
 - **Giai đoạn A đã xong** và người dùng đã thử đạt 7/7 bước trên Windows: Video phủ, công cụ FFmpeg / yt-dlp, bản cài NSIS, spike chụp HTML.
 - **Giai đoạn B đã xong**: làn Đồ họa HTML (xem trước + xuất desktop), thư viện 25 font tiếng Việt, mẫu "Chữ", phụ đề kiểu mới. Người dùng thử trên Windows: đạt phần đồ họa, xuất và phụ đề. Chưa tìm thấy nút nhập font (nằm cuối danh sách font), nên phần nhập font chưa được thử. Cảnh báo bản web chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-B.
-- **Giai đoạn C đã xong** (chưa thử trên Windows): thư viện 34 mẫu / 55 mục có ảnh thu nhỏ và tìm kiếm, 4 bố cục vẽ trên khung video, 2 bộ phong cách, xuất nhanh hơn. Ngoài ra sửa các việc còn lại của B: nút nhập font ở đầu danh sách, mục "Font của tôi", giao diện ở 125–150 %. Chi tiết ở `docs/test-report.md` mục 2.4-C.
+- **Giai đoạn C đã xong**: thư viện 34 mẫu / 55 mục có ảnh thu nhỏ và tìm kiếm, 4 bố cục vẽ trên khung video, 2 bộ phong cách, xuất nhanh hơn. Ngoài ra sửa các việc còn lại của B: nút nhập font ở đầu danh sách, mục "Font của tôi", giao diện ở 125–150 %. Người dùng thử trên Windows: bước 1–6 đạt, bước 7 (nhập font) chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-C.
+- **Bổ sung sau thử nghiệm C đã xong** (chưa thử trên Windows): làm theo 2 video và ảnh chụp người dùng gửi. Gồm: tránh mặt khi thêm đồ họa, sửa khoảng trống của số đếm, phụ đề tự thu chữ + chia dòng đều, bóng chữ trên video, cửa sổ vừa màn hình, xuất mặc định tối đa 30 khung/giây, phụ đề **Chữ đuổi**, thêm 5 bộ phong cách (tổng 7). Chi tiết ở mục 4b và `docs/test-report.md` mục "2.4-C bổ sung".
+- **Giai đoạn D (Âm thanh) chưa làm.** Prompt dán sẵn cho phiên mới: `docs/prompts/2.4-giai-doan-D.md`.
 - `package.json` là **2.4.0** (người dùng tự đổi ở commit 048023d). Người dùng tự chọn số phiên bản, phải hỏi trước khi đổi.
 - Schema dự án **version 7**; công thức `.style.json` version 2.
 - Phát hành trước: tag `v1.2.3`, `v2.3.6`, `v2.3.8` có Release. **2.4 chưa có tag.**
@@ -125,9 +127,24 @@ Thiết kế theo kế hoạch mục 2 (danh mục thành phần) và 5.2 (bố 
 
 **Tài liệu**: CHANGELOG, KNOWN_ISSUES mục 14, `docs/timeline-schema.md` (v7), `docs/third-party.md` (biểu tượng lucide, không có khối HyperFrames), `docs/test-report.md` mục 2.4-C, README, hướng dẫn trong app (trang "Bộ phong cách và bố cục khung hình", cập nhật trang Đồ họa và Font).
 
+## 4b. Bổ sung sau thử nghiệm giai đoạn C
+
+| Phần | File |
+|---|---|
+| Tránh mặt | `src/media/face.worker.ts` + `src/media/faceProbe.ts` (MediaPipe BlazeFace trên ảnh của canvas xem trước, worker riêng, tải chậm; `faceProbe.override` cho test). `src/graphics/faceAvoid.ts` (thuần: `avoidFaceShift` dò vị trí dọc ít che mặt nhất, tránh dải phụ đề, cách mép 4 %). Runtime trả hộp của một mục tại thời điểm t (`bounds` → `graphicBoxAt` trong `src/ui/GraphicsLayer.tsx`). `avoidFaces` / `canAvoidFaces` trong `src/state/graphicActions.ts`, gọi sau `addGraphicAt` khi thêm tại kim phát; nút "Tránh mặt" trong `GraphicEditor.tsx` |
+| Số đếm | `renderCount` trong `src/graphics/runtime/main.ts`: khối số giữ bề rộng cuối ở cấp phần tử chứa, căn về phía không có chữ bên cạnh; chữ nhiều dòng thì giữ bề rộng từng số |
+| Phụ đề chia dòng | `src/core/overlays.ts` (`balanceLines`, `fitSubtitle`, dùng trong `drawSubtitle`); runtime `fitSubBox` (`text-wrap: balance`). Toàn bộ chữ đồ họa dùng `text-wrap: pretty` |
+| Chữ đuổi | preset `follow` (`SubtitlePreset`), `buildFollow` trong runtime: từ hiện theo thời điểm, ô màu (`.sub-cursor`) chạy bằng keyframe left/top/width/height đo từ vị trí từ, chữ từ đang nói tự chọn tối / trắng theo màu ô |
+| Bộ phong cách | `STYLE_KITS` trong `src/graphics/theme.ts`: 7 bộ. Unit test kiểm tra tương phản (màu nhấn với chữ #141414 ≥ 4,5; chữ thẻ ≥ 7) và font có trong thư viện |
+| Khung/giây khi xuất | `outputFps(source, mode)` trong `src/core/exportSettings.ts`; `exportSettings.fps` (`auto` / `source`) trong `types.ts`, `project.ts`; lựa chọn trong `ExportDialog.tsx` chỉ hiện khi video gốc trên 30 khung/giây |
+| Cửa sổ | `electron/windowFit.ts` (`fitWindow`, thuần), dùng trong `electron/main.ts` |
+| Mẫu có chữ trên video | thêm bóng chữ: `o-chat`, `vong-phan-tram`, `tieu-de-lon`, `tieu-de-nhieu-kieu` (ảnh thu nhỏ đã sinh lại) |
+
+Test mới: `tests/unit/c8.test.ts`, `tests/e2e/g13-v24c2.spec.ts`, cảnh thứ 3 "Trắng – Xanh y tế" (Chữ đuổi) và kiểm tra mô hình nhận diện mặt trong `tests/electron-smoke-gfxc.cjs`.
+
 ## 5. Kết quả kiểm thử
 
-Xem `docs/test-report.md` mục 2.4-C, 2.4-B và 2.4-A. Tóm tắt giai đoạn C: typecheck đạt, unit 231/231, E2E 43/43, smoke Electron giai đoạn C 26/26 (dựng lại 2 đoạn 15 giây theo 2 bộ, so 1:1 9 khung: 8 mẫu + 4 bố cục), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 đạt; workflow Windows lượt 47335294826 đạt (thử cài 14/14). Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
+Xem `docs/test-report.md` mục 2.4-C bổ sung, 2.4-C, 2.4-B và 2.4-A. Tóm tắt phần bổ sung sau thử nghiệm C: typecheck đạt, unit 243/243, E2E 47/47, smoke Electron giai đoạn C 38/38 (thêm cảnh "Trắng – Xanh y tế" với phụ đề Chữ đuổi, so 1:1 4 khung; nhận diện mặt chạy trong app đóng gói với WebGL phần mềm, máy không WebGL thì báo rõ), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 A (19/19) đạt. Tóm tắt giai đoạn C: typecheck đạt, unit 231/231, E2E 43/43, smoke Electron giai đoạn C 26/26 (dựng lại 2 đoạn 15 giây theo 2 bộ, so 1:1 9 khung: 8 mẫu + 4 bố cục), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 đạt; workflow Windows lượt 47335294826 đạt (thử cài 14/14). Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
 
 ```bash
 npm ci && npm run gen:fixtures && npm run build
@@ -165,9 +182,10 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 ## 6. Chưa kiểm thử được
 
-`KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–14.
+`KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–15.
 
-- Giai đoạn C chưa chạy trên Windows: bố cục và đồ họa khi xuất, tốc độ xuất, giao diện ở 125 % / 150 % thật (mới thử bằng cỡ khung tương đương), nút nhập font mới, video người nói thật với Chia đôi và Phóng to.
+- Giai đoạn C: người dùng đã thử bước 1–6 trên Windows (đạt). Chưa thử nút nhập font mới.
+- Bổ sung sau thử nghiệm C chưa chạy trên Windows: tránh mặt với mặt người thật (test chỉ có mặt giả lập; mô hình thật mới được kiểm là tải và chạy được), chữ đuổi với bản chép lời ElevenLabs thật, cửa sổ app trên laptop 125–150 %, xuất video 59,94 khung/giây ở 29,97.
 
 - Giai đoạn B chưa chạy trên Windows: chụp lớp đồ họa offscreen (có GPU hoặc không), nhánh tự mở lại ở tỷ lệ 2 khi cửa sổ bị giới hạn cỡ, tốc độ xuất có đồ họa, font nhập thật (.ttf / .otf của người dùng).
 
@@ -238,14 +256,16 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 ## 10. Bước tiếp theo (ưu tiên giảm dần)
 
-1. **Người dùng thử giai đoạn C trên Windows** (danh sách 7 bước ở `docs/test-report.md` mục 2.4-C): màn hình 125 / 150 %, bộ phong cách + Ctrl+Z, bố cục, xuất 30–60 giây và thời gian xuất, nhập font. Sửa lỗi theo kết quả.
-2. **Giai đoạn D — Âm thanh** (`docs/prompts/2.4-cac-giai-doan.md`): tiếng hiệu ứng tạo bằng thuật toán, mẫu đồ họa gợi ý tiếng khi vào / ra, ducking nhạc, hòa âm ở điểm cắt.
+1. **Người dùng thử phần bổ sung C trên Windows** (danh sách ở `docs/test-report.md` mục "2.4-C bổ sung") và bước 7 của C (nhập font). Sửa lỗi theo kết quả.
+2. **Giai đoạn D — Âm thanh**: dán `docs/prompts/2.4-giai-doan-D.md` vào phiên mới. Gồm tiếng hiệu ứng tạo bằng thuật toán, mẫu đồ họa gợi ý tiếng khi vào / ra, ducking nhạc, hòa âm ở điểm cắt.
 3. Người dùng chọn thời điểm push tag `v2.4.0`.
 4. Có thể làm thêm cho đồ họa:
    - tham số ảnh trong mẫu (Lưới ô trôi, Thẻ nghiêng 3D đang dùng ô màu);
    - bộ phong cách của người dùng (lưu / sửa theme);
    - ảnh thu nhỏ theo bộ đang chọn;
    - chữ phụ đề tự đổi màu trên nền sáng;
+   - tránh mặt theo suốt thời gian đồ họa hiện (hiện chỉ nhìn một khung), dời ngang / thu nhỏ khi không đủ chỗ dọc;
+   - che phụ đề có sẵn trong video gốc (video mẫu thứ hai có chữ vàng cháy sẵn trong hình);
    - kiểm tra dấu tiếng Việt khi nhập font;
    - gộp file Bold / Italic cùng họ.
 5. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.

@@ -4,13 +4,13 @@
 // on/off, font picker). Several selected graphics of the same template are
 // edited together.
 import { useEffect, useRef, useState } from 'react';
-import { Bold, Italic, Highlighter, Strikethrough, Trash, BringToFront, SendToBack, Sparkles, Baseline, AArrowUp } from 'lucide-react';
+import { Bold, Italic, Highlighter, Strikethrough, Trash, BringToFront, SendToBack, Sparkles, Baseline, AArrowUp, ScanFace } from 'lucide-react';
 import { useEditor, type Selection } from '../state/store';
 import { items, shiftImageRows } from '../core/tracks';
 import type { GraphicClip, GraphicParamValue } from '../core/types';
 import { docTheme, paramVisible, resolveParams, templateById } from '../graphics/model';
 import type { ParamSpec } from '../graphics/types';
-import { applyGraphicPreset, setGraphicParams, setGraphicTiming } from '../state/graphicActions';
+import { applyGraphicPreset, avoidFaces, canAvoidFaces, setGraphicParams, setGraphicTiming } from '../state/graphicActions';
 import { deleteSelected } from './editActions';
 import { PropSection, TimeField } from './fields';
 import { FontPicker } from './FontPicker';
@@ -79,6 +79,11 @@ export function GraphicEditor({ sel }: { sel: Selection }) {
             {visible.map((spec) => (
               <ParamField key={spec.key} spec={spec} value={values[spec.key]} own={c0.params[spec.key]} onChange={(v, live) => set(spec.key, v, live)} itemKey={ids.join()} />
             ))}
+            {g.name === 'Vị trí' && canAvoidFaces(c0) && (
+              <button className="btn small" onClick={() => void avoidFaces(ids)} title="Nhận diện mặt ở khung đang xem rồi dời đồ họa lên hoặc xuống để không che mặt (Ctrl+Z để đặt lại)" data-testid="avoid-face">
+                <ScanFace size={13} /> Tránh mặt
+              </button>
+            )}
           </PropSection>
         );
       })}
