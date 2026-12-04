@@ -2,6 +2,16 @@
 
 Tài liệu này là đầu vào cho các phiên Claude Code tiếp theo (xem `docs/prompts/2.4-cac-giai-doan.md`). Viết ngày 2026-12-04, dựa trên bản 2.3.8 và 2 video mẫu người dùng gửi.
 
+## 0. Quyết định đã chốt (Mr. Thach xác nhận 2026-12-04)
+
+1. **Bản cài NSIS** (~200–250 MB, kèm FFmpeg, ffprobe, yt-dlp, font, tiếng hiệu ứng) + bản **portable "lite"** không kèm công cụ.
+2. **Bản web chỉ xem trước đồ họa**; xuất video có đồ họa chỉ ở bản desktop.
+3. **AI dùng Gemini**; để sẵn lớp nhà cung cấp cho Claude API sau.
+4. **Remotion**: người dùng là cá nhân, không thương mại, nên thuộc diện Giấy phép miễn phí (Free License cho cá nhân). Vẫn không làm lõi vì lý do kỹ thuật (mục 4); có thể dùng ở giai đoạn F. Nếu sau này app phục vụ một tổ chức vì lợi nhuận trên 3 người thì xem lại giấy phép.
+5. Lớp đồ họa theo mô hình **HyperFrames** (Apache 2.0), hoạt ảnh bằng Web Animations API, **không GSAP**.
+6. Phụ đề: ElevenLabs; Whisper để giai đoạn F.
+7. Số phiên bản do người dùng chọn.
+
 ## 1. Mục tiêu
 
 Dựng được video ngắn dọc (1080×1920) **giống hai video mẫu**: người nói trước máy, phủ nhiều đồ họa chuyển động (chữ nhấn, thẻ giao diện, danh sách, số đếm, khung điện thoại / cửa sổ máy tính, nền mờ…), nhiều kiểu chữ và font. App phải cho phép:
@@ -90,7 +100,7 @@ Dữ kiện đã kiểm tra ngày 2026-12-04 (README / LICENSE trên GitHub, tra
 | **FFmpeg** | Bộ xử lý video/âm thanh dòng lệnh | LGPL / GPL (bản build có x264 là GPL) | **Đóng gói sẵn** trong bản cài. Dùng để: <br>• nhập mọi codec (HEVC, ProRes… mà trình duyệt không giải mã được → tạo bản proxy); <br>• ghép hình + tiếng cho yt-dlp; <br>• chuẩn hóa độ lớn (loudnorm, −14 LUFS cho Shorts); <br>• lọc ồn giọng (afftdn / arnndn); <br>• hạ nhạc theo giọng (sidechaincompress); <br>• tùy chọn xuất x264 / NVENC chất lượng cao. <br>Kèm file giấy phép + link mã nguồn. |
 | **yt-dlp** | Tải video/âm thanh/phụ đề từ YouTube, TikTok… | Unlicense | Đã có (2.3.8). Có FFmpeg thì tải được bản chất lượng tốt nhất (ghép hình + tiếng). Đóng gói sẵn, tự cập nhật. |
 | **HyperFrames** (heygen-com/hyperframes) | Dựng video bằng HTML + CSS + JS hoạt ảnh tua được (GSAP, CSS, WAAPI, Anime.js, Lottie…); render bằng Chrome headless + FFmpeg, kết quả xác định; ~450 khối mẫu (chuyển cảnh, lớp phủ, tiêu đề, chữ động, phụ đề, biểu đồ…); cần Node ≥ 22.19 | **Apache 2.0** | **Dùng mô hình của nó làm lõi lớp đồ họa**: mẫu đồ họa = HTML/CSS + hoạt ảnh tua được, dữ liệu tham số; AI (Claude/Gemini) viết mẫu mới dễ. Có thể tham khảo / chuyển một phần khối mẫu (giữ ghi công Apache 2.0). Xem 5.2 về GSAP. |
-| **Remotion** | Dựng video bằng React, render bằng Chrome headless + FFmpeg | **Remotion License** (mã nguồn xem được, không phải nguồn mở): miễn phí cho cá nhân, tổ chức vì lợi nhuận ≤ 3 người, tổ chức phi lợi nhuận; tổ chức lớn hơn cần mua Company License | **Không dùng làm lõi**: trùng vai trò với HyperFrames, cần bước build React, ràng buộc giấy phép khi dùng trong tổ chức. Để sau, nếu cần, làm "nhập dự án Remotion". |
+| **Remotion** | Dựng video bằng React, render bằng Chrome headless + FFmpeg | **Remotion License** (mã nguồn xem được, không phải nguồn mở): miễn phí cho cá nhân, tổ chức vì lợi nhuận ≤ 3 người, tổ chức phi lợi nhuận; tổ chức lớn hơn cần mua Company License. Người dùng app là cá nhân, không thương mại → thuộc diện miễn phí | **Không dùng làm lõi** (lý do kỹ thuật): trùng vai trò với HyperFrames, cần bước build React. Để giai đoạn F nếu cần, ví dụ "nhập dự án Remotion". |
 | **Whisper** (openai/whisper) | Chép lời offline | MIT | Không cần ngay (đã có ElevenLabs). Tùy chọn sau: **whisper.cpp** (MIT, nhẹ hơn bản Python) làm "Chép lời offline" khi không có mạng/key. Tiếng Việt cần model lớn, CPU chậm. |
 
 ## 5. Kiến trúc đề xuất

@@ -78,6 +78,12 @@ Smoke Electron (Linux, cần xvfb): `npm run build:electron && xvfb-run -a npm r
 - Kế hoạch và phân tích ở `docs/ke-hoach-2.4-do-hoa.md`.
 - Prompt từng giai đoạn A–F ở `docs/prompts/2.4-cac-giai-doan.md`.
 - Phiên mới bắt đầu bằng "Prompt chung" + prompt giai đoạn A, trừ khi người dùng gửi việc khác.
+- Người dùng đã xác nhận (2026-12-04):
+  - bản cài NSIS + portable lite;
+  - web chỉ xem trước đồ họa;
+  - AI dùng Gemini, chừa chỗ cho Claude API;
+  - dùng cá nhân, không thương mại → Remotion thuộc diện Free License (vẫn không làm lõi).
+  - Xem mục 0 của kế hoạch.
 
 
 1. Người dùng thử bản 2.3.8 trên Windows. Cần thử: tải một link YouTube (gửi lại nhật ký lỗi nếu còn lỗi); "Tối ưu video có thoại" với video nói vấp nhiều (xem morph cut có hết giật không); sửa kịch bản cắt / phụ đề rồi áp dụng; áp dụng phong cách đầy đủ.
