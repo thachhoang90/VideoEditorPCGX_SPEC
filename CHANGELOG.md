@@ -165,3 +165,78 @@
 - Hướng dẫn sử dụng (nút "i") có trang mới "AI edit Video" và "AI short video"; trang AI học phong cách cập nhật.
 
 **Kiểm thử**: unit test thêm optical flow / morph, tinh chỉnh điểm cắt theo âm thanh, kịch bản cắt (tạo, đọc lại, sửa), SRT sửa tay, làm mượt điểm cắt, nhận diện chuyển cảnh, quy đổi kiểu phụ đề, áp dụng phong cách, đọc lỗi yt-dlp, schema v4. E2E thêm `g9-v238.spec.ts`: kéo cột và tab xuống hàng, morph WebGL trong Chromium, làm mượt ở xem trước và file xuất, sửa kịch bản cắt / phụ đề rồi áp dụng, áp dụng phong cách đầy đủ. Smoke test Electron thêm: yt-dlp nhận trình chạy Node của app, UTF-8, tải hình và tiếng riêng, lỗi "không phải robot" có giải thích.
+
+## 2.4 — giai đoạn A: Video phủ, công cụ FFmpeg / yt-dlp, bản cài đặt (chưa đổi số phiên bản, package.json vẫn 2.3.8)
+
+**Video thứ hai và làn "Video phủ"** (bản web và desktop)
+- Tab Video ở cột trái có thêm thư viện **Video phụ** cho quay màn hình và B-roll. Thư viện nhận MP4, MOV, WebM, hiện ảnh thu nhỏ, độ phân giải, thời lượng, "không tiếng" và "proxy H.264".
+- Bấm "+" hoặc kéo video xuống timeline thì video vào làn mới **Video phủ**, nằm trên video chính. Ảnh cũng đưa được vào làn này bằng nút lớp ở thư viện Ảnh, khi cần khung và keyframe. Làn có nhiều hàng: hàng trên đè hàng dưới, mục chồng thời gian tự xuống hàng mới. Làn có nút ẩn và tắt tiếng.
+- Cột Thuộc tính có tab **Video phủ**:
+  - bắt đầu, thời lượng, tốc độ, âm lượng riêng;
+  - cỡ, vị trí, xoay, độ mờ;
+  - keyframe: bật / tắt, nhảy keyframe trước / sau, xóa hết, kiểu chuyển động giữa các keyframe;
+  - hiệu ứng vào / ra dựng sẵn bằng keyframe: trượt từ 4 phía, phóng to dần, hiện dần;
+  - **khung cửa sổ macOS** (tối / sáng, có tiêu đề) hoặc **khung điện thoại**;
+  - bo góc, viền và màu viền, bóng đổ;
+  - **nghiêng 3D** (trái / phải, ngả ra sau), có nút dựng sẵn;
+  - đưa lên / xuống lớp.
+- Kéo trực tiếp trên khung xem trước để di chuyển, kéo góc để đổi cỡ. Khi mục đã có keyframe, thao tác kéo tạo hoặc sửa keyframe tại kim phát (auto keyframe).
+- **Xem trước giống file xuất**: cùng một bộ vẽ cho cả hai. Khi xuất, worker mở thêm một `Input` mediabunny cho mỗi video phủ. Tiếng của video phủ được trộn vào file xuất.
+- Schema dự án lên **version 5** (`OverlayTrack`, `OverlayClip`, tài sản `video`, `proxyPath`). File cũ (v1–v4) vẫn mở được; bản ≤ 2.3.8 sẽ báo cần cập nhật khi mở file 2.4.
+
+**Bộ quản lý công cụ** (bản desktop)
+- Bản cài đặt kèm **FFmpeg 8.1.1** (ffmpeg.exe, ffprobe.exe, bản build "essentials" của gyan.dev, GPL v3) và **yt-dlp** (Unlicense), có file giấy phép và đường dẫn mã nguồn.
+- yt-dlp được chép vào thư mục dữ liệu của app và tự cập nhật mỗi tuần.
+- **Cài đặt → Công cụ** hiện từng công cụ: phiên bản, nguồn (đi kèm / thư mục dữ liệu / PATH), giấy phép (bấm để mở mã nguồn). Có nút kiểm tra và cập nhật yt-dlp, nút mở thư mục công cụ. Bản portable lite có hướng dẫn chép ffmpeg.exe và ffprobe.exe vào thư mục công cụ.
+- **Cập nhật ứng dụng** qua GitHub Releases (electron-updater):
+  - bản cài đặt kiểm tra 15 giây sau khi mở, tải và cài khi người dùng bấm (hoặc khi đóng app);
+  - bản portable chỉ báo có bản mới và mở trang tải;
+  - khi có bản mới, thanh trên cùng hiện nút "Có bản x.y.z".
+- Bản web không có các mục này và nói rõ ở Cài đặt và hộp Xuất video.
+
+**FFmpeg trong app** (bản desktop)
+- **Video codec lạ** (HEVC / H.265 từ điện thoại, ProRes…) mà Chromium không giải mã được:
+  - app hỏi rồi tạo **bản proxy H.264** (giữ cỡ ≤ 4K, có thanh tiến độ, hủy được), lưu trong thư mục dữ liệu và dùng lại lần sau;
+  - dự án vẫn ghi file gốc (tên, dung lượng, hash, đường dẫn); mở lại dự án thì dùng proxy luôn, không hỏi lại;
+  - áp dụng cho video chính và video phủ; bảng thông tin nguồn ghi "đang dùng bản proxy H.264";
+  - file xuất đọc từ proxy (xem KNOWN_ISSUES).
+- **Tải YouTube chất lượng tốt nhất** (AI học phong cách): yt-dlp tải hình và tiếng tốt nhất (≤ 1080p, ưu tiên H.264 + AAC) rồi ghép thành một MP4 bằng FFmpeg của app. Thiếu FFmpeg hoặc ghép lỗi thì app quay về cách cũ.
+- **Xuất video** có thêm hai tùy chọn:
+  - **Chuẩn hóa âm lượng −14 LUFS**: loudnorm 2 lượt, tuyến tính; đo lại bằng ebur128 và báo số trước → sau;
+  - **Lọc ồn giọng nói**: highpass 70 Hz + afftdn theo nền ồn.
+
+  Phần hình được chép nguyên, chỉ mã hóa lại tiếng. Lỗi ở bước này không làm hỏng file xuất.
+
+**Đóng gói**
+- **Bản cài đặt NSIS** `VideoEditorPCGX-Setup-<version>.exe`:
+  - một cú bấm, cài cho người dùng hiện tại vào `%LOCALAPPDATA%\Programs`, **không cần quyền admin**;
+  - có lối tắt Desktop và Start Menu;
+  - gỡ cài đặt vẫn giữ dữ liệu người dùng;
+  - kèm công cụ, nên bộ cài lớn khoảng 200 MB.
+- **Bản portable lite** `VideoEditorPCGX-<version>-portable-lite.exe` không kèm công cụ.
+- `scripts/fetch-tools.mjs` tải FFmpeg và yt-dlp theo phiên bản cố định, kiểm SHA-256, chép giấy phép và `tools.json`.
+- Workflow mới `.github/workflows/windows.yml` thay `release.yml`, chạy trên windows-latest:
+  - typecheck, unit test, build hai bản;
+  - **thử cài im lặng → chạy (công cụ, proxy HEVC, −14 LUFS) → tự cập nhật lên một bản thử nghiệm → gỡ**;
+  - tag `v*` thì đăng lên GitHub Release kèm `latest.yml`.
+
+**Spike (chưa vào app)**: chụp lớp HTML/CSS + Web Animations từ cửa sổ Electron offscreen, nền trong suốt, ở 1080×1920.
+- Tốc độ 19–24 khung/giây với `capturePage`, 40–43 khung/giây với sự kiện `paint`, trên máy 4 vCPU không GPU.
+- Xác định từng byte khi đồng bộ bằng dải đánh dấu số lần tua.
+- Kết quả và các bài học cho giai đoạn B ở `docs/ke-hoach-2.4-do-hoa.md` mục 7.1.
+
+**Kiểm thử**
+- **Unit test**: thêm Video phủ (keyframe, auto keyframe, hàng, cắt mép, hộp chạm khi nghiêng 3D, schema v5) và bộ công cụ (thứ tự tìm, phiên bản, `latest.yml`, lệnh proxy / loudnorm / ghép YouTube). Có 2 bài chạy FFmpeg thật: loudnorm đưa tiếng ≈ −30 LUFS về −14 ± 1, proxy HEVC ra H.264.
+- **E2E `g10-v24.spec.ts`**:
+  - quay màn hình trong khung macOS trượt vào bằng keyframe; so khung xem trước với file xuất: sai khác trung bình 2,3 và 1,8 trên 255, trong khi hai thời điểm khác nhau lệch 34,7;
+  - làn nhiều hàng, kéo trên khung xem trước tạo keyframe, khung điện thoại và nghiêng 3D, ảnh vào làn Video phủ;
+  - tùy chọn âm thanh bị tắt trên bản web.
+- **Smoke Electron mới `tests/electron-smoke-24.cjs`** (19 mục): Cài đặt → Công cụ; kiểm tra cập nhật từ `latest.yml` cục bộ; xuất −14 LUFS + lọc ồn rồi đo lại; HEVC → proxy → xuất → mở lại không hỏi; tải YouTube ghép hình + tiếng và nhánh dự phòng.
+- **Thử cài trên Windows**: `tests/install-smoke.cjs`, chạy trong workflow.
+
+**Tài liệu**
+- `docs/third-party.md` (mới): giấy phép và nguồn của FFmpeg, yt-dlp, electron-updater và các thư viện trong app.
+- Hướng dẫn sử dụng (nút "i") có 2 trang mới: "Video phủ: quay màn hình, B-roll" và "Bản Windows: công cụ, proxy, cập nhật". Trang Xuất video ghi thêm hai tùy chọn âm thanh.
+- README: bảng so sánh bản cài đặt và bản lite, Cài đặt → Công cụ, cập nhật, workflow mới, cách phát hành bằng tag.
+- `docs/timeline-schema.md` cập nhật cho schema v5: làn `overlay`, tài nguyên `video`, `proxyPath`, `exportSettings.loudnorm` / `denoise`.
+- Ảnh `docs/screenshots/14-video-phu.png`.

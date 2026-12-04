@@ -2,32 +2,84 @@
 
 ## 1. Mục tiêu và mốc hiện tại
 
-Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) + bản Windows portable (Electron) chuyển video ngang dài thành video dọc ngắn và dựng tiếp như CapCut, theo `SPEC.md`. Mốc hiện tại **v2.3.8** (`package.json`), schema dự án **version 4**, công thức `.style.json` **version 2**. Gồm G1–G5, 1.2.3, 2.2.5, 2.3.6 và 4 nhóm yêu cầu của 2.3.8 (mục 2).
+Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản Windows (Electron). App chuyển video ngang dài thành video dọc ngắn rồi dựng tiếp như CapCut, theo `SPEC.md`.
 
-Phát hành trước: tag `v1.2.3`, `v2.3.6` có Release. 2.3.8 **chưa có tag** (người dùng push tag `v2.3.8` để workflow build `.exe`).
+Đang làm **2.4 theo kế hoạch `docs/ke-hoach-2.4-do-hoa.md`**. **Giai đoạn A đã xong** trên nhánh `claude/dazzling-brown-3ywxr6`: Video phủ, công cụ FFmpeg / yt-dlp, bản cài NSIS, spike chụp HTML.
 
-## 2. Đã làm trong 2.3.8
+- `package.json` vẫn **2.3.8**: người dùng tự chọn số phiên bản, phải hỏi trước khi đổi.
+- Schema dự án **version 5**; công thức `.style.json` version 2.
+- Phát hành trước: tag `v1.2.3`, `v2.3.6` có Release. **2.3.8 và 2.4 chưa có tag.**
 
-**1. Kéo đổi độ rộng cột** — `state/layout.ts` (`useLayout`, `fitLayout`: mỗi cột 220–680 px, khung xem trước ≥ 320 px, timeline 180–720 px; lưu `localStorage` `pcgx.layout.v1` ngay khi đổi), `ui/PanelResizers.tsx` (3 thanh kéo tuyệt đối trên `.app`, bấm đúp = mặc định, `useFittedLayout` theo `ResizeObserver`). `App.tsx` đặt `--left-w / --right-w / --timeline-h`; `theme.css` grid dùng các biến này.
+## 2. Đã làm trong giai đoạn A
 
-**2. Tab "AI short video" / "AI edit Video"** — `ui/LeftPanel.tsx` (tab `short` = `ShortPanel` + `AiOptionsList`; tab `edit` = `CleanupPanel`), `.panel.left .tabs { flex-wrap: wrap }`, nút tab `white-space: nowrap` nên xuống hàng thay vì cắt chữ. `ShortPanel` không còn chứa `CleanupPanel`.
+**Video phủ (làn `overlay`)**
+- Mô hình (`core/types.ts`):
+  - `MediaAsset.kind` thêm `'video'` (có `width/height/hasAudio/videoCodec/proxyPath`);
+  - `OverlayTrack`;
+  - `OverlayClip`: `assetId`, `start`, `sourceStart/End`, `speed`, `row`, tư thế `x/y/w/rotation/opacity`, `keyframes[]` (`t` tính từ đầu mục, `ease`), `frame: none|mac|phone`, `frameTheme`, `frameTitle`, `radius`, `border`, `borderColor`, `shadow`, `tiltX/tiltY`, `volume`, `muted`.
+  - `project.ts` đọc v1–v5, đảm bảo có làn overlay.
+- Lõi `core/overlay.ts` (thuần, có unit test):
+  - thời gian: `overlayDuration/End/SourceTime`;
+  - keyframe: `poseAt` (nội suy theo easing), `setPoseAt` (auto keyframe: có keyframe thì sửa hoặc thêm tại thời điểm đó, không có thì sửa tư thế tĩnh), `applyEnter/applyExit` (6 kiểu);
+  - cắt: `splitOverlayClip`, `trimOverlay`, `overlayTrimBounds`;
+  - hàng: `resolveOverlayRows`, `overlaysInDrawOrder` (hàng thấp vẽ trước);
+  - hình học: `cardLayout` (khung mac / điện thoại), `overlayRect`, `overlayHitRect` (bao các góc sau khi chiếu nghiêng 3D);
+  - nghiêng 3D: `makeProjector` + `triangleAffine` + `tiltGrid` (lưới tam giác affine).
+- Vẽ `core/overlayDraw.ts` `OverlayPainter`: dựng thẻ trên OffscreenCanvas (khung, bo góc, viền), nghiêng bằng lưới, rồi vẽ với tư thế, xoay, độ mờ và bóng theo cỡ khung. Cùng một mã cho `media/player.ts` (xem trước) và `media/export.worker.ts` (xuất).
+- Xem trước `media/player.ts`:
+  - mỗi video phủ có một thẻ `<video>` trong pool: chạy theo khi phát, tua chính xác khi dừng, chuẩn bị trước 1,2 giây;
+  - tiếng đi qua `GainNode`;
+  - `overlaysSettled()` và `overlayStats()` dùng cho test.
+- Xuất:
+  - `export.worker.ts` `OverlayFeed`: mở một `Input` mediabunny mỗi video phủ (mở khi cần), `samplesAtTimestamps` theo các khung xuất, giữ khung cuối;
+  - `state/actions.ts` `exportExtras` gửi `overlays` (ảnh → bitmap, video → `SourceRef`) và trộn tiếng video phủ vào `music` (id `ov_<id>`).
+- UI:
+  - `ui/AssetLibrary.tsx` thêm kind `video` (thư viện "Video phụ" trong tab Video, `LeftPanel`);
+  - `ui/timeline/Timeline.tsx`: làn "Video phủ" nhiều hàng, ảnh thu nhỏ, dấu keyframe, kéo / cắt mép, ẩn / tắt tiếng;
+  - `ui/OverlayEditor.tsx` (tab "Video phủ" ở cột Thuộc tính);
+  - `ui/OverlayBoxes.tsx` (kéo / đổi cỡ trên khung xem trước);
+  - `ui/fields.tsx` (các ô dùng chung, tách từ `RightPanel`).
 
-**3. AI edit Video**
-- *Cắt chuẩn hơn*: `core/speechCleanup.ts` `refineCuts` (mức âm `EnergyEnvelope` 100/s từ `media/energy.worker.ts` + `media/energyClient.ts`, dự phòng cache phân tích 50/s): khoảng lặng không ăn đầu/cuối từ (`speechEdge`), mép cắt khác dời tới chỗ lặng nhất ±0,08 s (`quietest`), bỏ khoảng lặng < `minCut` (0,3), cắt luôn mảnh không lời < `minKeep` (0,35) giữa hai chỗ cắt. Lý do mới `offscript` (Gemini: hậu trường) và `manual` (sửa tay). Gemini `CLEANUP_SCHEMA` thêm `topic`, `sections`. `state/cleanupActions.ts` `buildCleanup` (cắt → làm mượt → tạo lại phụ đề từ lời còn lại theo `segmentOptionsFor(style)`), `applySmoothing`, `parseGeminiCleanup`. Chế độ giả lập: bản chép lời giả nay được lưu vào store; bước đo mức âm bỏ qua (bật bằng `&mockEnergy=1`).
-- *Làm mượt jump cut*: kiểu dữ liệu `Clip.transitionIn` (`morph|dissolve|fade|flash|blur|zoom|whip`, `dur`, `auto: 'cut'|'style'`) và `Clip.fx` (`zoomFrom/zoomTo/shake`). `core/flow.ts` (optical flow: so khớp khối trên kim tự tháp 4 tầng, tinh chỉnh dưới điểm ảnh bằng parabol, median + làm mượt theo độ chi tiết; `morphVerdict` → morph / dissolve / same; `morphGray` = bản CPU của shader), `media/morphGL.ts` (WebGL2 trên OffscreenCanvas: `out = (1−s)·A(y − s·F) + s·B(y + (1−s)·F)`), `media/transitions.ts` `TransitionCompositor` (`capture` khung cuối đoạn trước trước khi vẽ lớp phủ, `compose` vẽ chuyển cảnh; morph tính flow một lần mỗi điểm cắt ở cạnh dài 192 px), `core/fx.ts` (zoom/rung theo thời gian, `motionLayout`, `transitionZoom`). Gắn vào `media/player.ts` (`afterPaint`, `transitionStats()`) và `media/export.worker.ts` (`afterPaint`, thống kê trả về `lastExport.transitions`). `speechCleanup.ts` `smoothJumpCuts` / `isJumpCut` / `jumpCutCount`; `timeline.ts` `splitClipAt` + `splitFx` (tách đoạn thì tách cả zoom, chuyển cảnh ở phần trái). UI: `CleanupPanel` (ô chọn + "Áp dụng cho N điểm cắt"), `RightPanel` nhóm "Chuyển cảnh & hiệu ứng", timeline dải `tr-mark` và dấu `fx-mark`.
-- *Tóm tắt kịch bản cắt / Phụ đề sau cắt*: `core/cutScript.ts` (`buildCutScript` đọc làn Video hiện tại + nhật ký + bản chép lời; `parseCutScript`; `diffWords`: xóa thuần = cắt, thay chữ = sửa phụ đề; `planFromScript` dựng lại làn Video, chỉ từ đã hiện trong kịch bản mới bị cắt bởi văn bản), `core/srtEdit.ts` (`cuesToSrtText`, `parseSrtBlocks` giữ số thứ tự, `planSrtEdit`), `speechCleanup.ts` `timelineRangesToCuts` + `CleanupCut.clipId`, `state/cutEditActions.ts` (`openCutText`, `applyCutScript`, `applySrtText`), `ui/CutTextDialog.tsx` (chỉ đọc → "Sửa nội dung" → "Cập nhật" → hỏi "Bạn có muốn áp dụng cập nhật vào video đang dựng không?").
+**Công cụ (Electron)**
+- `electron/toolsCore.ts` (thuần, có unit test):
+  - thứ tự tìm: biến `PCGX_FFMPEG/FFPROBE/YTDLP` → `resources/tools` → `<userData>/bin` → PATH; riêng yt-dlp tìm thư mục dữ liệu trước bản đi kèm;
+  - đọc phiên bản, so phiên bản app và yt-dlp, `parseLatestYml`;
+  - lệnh `proxyArgs`, `loudnorm*`, `audioPostArgs`, `parseEbur128`, `ytdlpMergeArgs`, `explainFfmpeg`.
+- `electron/tools.ts`:
+  - `findTool`, `toolsStatus` (edition `full` khi có `resources/tools/ffmpeg.exe`);
+  - `seedYtdlp` (chép bản đi kèm sang thư mục dữ liệu), `checkYtdlp`, `updateYtdlp`, `autoUpdateYtdlp` (mỗi tuần, 20 giây sau khi mở);
+  - `makeProxy` (`<userData>/proxies`, tên theo sha1 của đường dẫn, dung lượng và ngày sửa; ghi `.part` rồi đổi tên);
+  - `audioPost` (đo → áp → đo lại bằng ebur128 → thay file);
+  - `cancelJob`, tiến độ `tools:progress`.
+- `electron/updater.ts`:
+  - electron-updater 6.8.11, GitHub `thachhoang90/VideoEditorPCGX_SPEC`;
+  - chỉ bản NSIS đã đóng gói trên Windows tự cài; bản portable (`PORTABLE_EXECUTABLE_FILE`), Linux và test chỉ đọc `latest.yml`;
+  - `PCGX_UPDATE_URL` (feed thay thế), `PCGX_UPDATE_AUTOTEST=1` (CI: kiểm tra → tải → cài im lặng), `PCGX_NO_AUTO_UPDATE`.
+- `main.ts`: IPC `tools:*`, `update:*`, `shell:openExternal` (chỉ https). `downloadYoutube` bước 0: có FFmpeg thì tải `bv*+ba/b` và ghép MP4; lỗi thì về luồng cũ.
+- Renderer:
+  - `ui/ToolsSection.tsx` (Cài đặt → Công cụ, Cập nhật ứng dụng; bản web hiện một dòng giải thích);
+  - `state/appUpdate.ts` + nút `update-badge` ở `TopBar`;
+  - `state/proxyActions.ts` `offerProxy` (hỏi qua `askChoice`, chạy task có tiến độ);
+  - `actions.ts` `importVideo` → `openViaProxy`: lỗi `undecodable` thì dùng `doc.source.proxyPath` nếu còn, không thì hỏi tạo proxy; `info` giữ tên / dung lượng / hash / đường dẫn / codec của file gốc, `sourceRef` trỏ tới proxy;
+  - `assetActions` làm tương tự cho video phủ;
+  - `ExportDialog`: `opt-loudnorm`, `opt-denoise` (`ExportSettings.loudnorm/denoise`); `postProcessAudio` chạy sau khi xuất; `lastExport` chỉ được gán khi file đã xong cả bước âm thanh.
 
-**4. AI học phong cách**
-- *Tải YouTube*: `electron/main.ts` `downloadYoutube` (UTF-8 `PYTHONIOENCODING`/`--encoding`, `-P <dir> -o video.%(ext)s` rồi tìm file bằng `readdir`, `--js-runtimes node:<process.execPath>` + `ELECTRON_RUN_AS_NODE=1` khi yt-dlp ≥ 2025.11.12, thử lại không JS runtime nếu lỗi liên quan; nếu không có bản một file thì tải `bv*` + `ba` riêng; bản yt-dlp của app tự `-U` một lần rồi thử lại; `installTool` kiểm tra file tải về ≥ 1 MB và không phải HTML; IPC mới `style:updateTool`), `electron/ytdlp.ts` (`explainYtdlp`, `supportsJsRuntimes`, `logTail` — thuần, có unit test). Renderer: `styleActions.learnFromYoutube` (`errorDetail`, `canUpdate`, `audioPath` → `AnalysisJob.audioSource`), `StyleLearnDialog` (chi tiết lỗi, sao chép nhật ký, "Cập nhật yt-dlp rồi thử lại"). `analysis.worker.ts` đọc âm thanh từ `audioSource` nếu có.
-- *Áp dụng đầy đủ*: `core/styleApply.ts` (`applyStyle`, `styleAvailability`, `defaultStyleOptions`): nhịp cắt (chia ở khoảng ngắt giữa từ + phần xen kẽ 112 %), zoom, chuyển cảnh, rung, phụ đề (chia lại dòng, `resplitCues` dùng mốc từ thật), B-roll (ảnh thư viện phủ toàn khung, id `sb_`), nhạc nền (id `sm_`); áp dụng lại thì thay phần `auto: 'style'` / `sb_` / `sm_`. `styleActions.applyFormulaToProject`; khối `ApplyStyleBox` trong `StyleLearnDialog`.
-- *Sửa áp dụng kiểu phụ đề*: `styleMath.subtitleStyleFrom(look, base, ref, out)` quy đổi cỡ theo cạnh ngắn, `boxColor` + kiểm tra tương phản (`luminance`, `contrast`), chữ tối không nền thì thêm viền sáng, `wordsPerLine` / `maxLines`. `SubtitleStyle` thêm `boxColor/boxOpacity/outlineColor/uppercase/wordsPerLine/maxLines`; `overlays.drawSubtitle` vẽ theo các trường này. Gemini `STYLE_SCHEMA` thêm `boxColor`, mô tả `sizePct` rõ hơn.
-- *Đo chuyển cảnh*: `style.worker.ts` lấy 19 khung ±0,6 s quanh tối đa 30 điểm cắt; `styleMath.classifyTransition` (lóe sáng / mờ qua đen / hòa trộn / lướt / zoom / làm mờ / cắt thẳng), `transitionStats`; `motionStats` thêm `zoomIns/zoomOuts`; công thức version 2 (`transitions`), bảng có hàng "Chuyển cảnh".
+**Đóng gói**
+- `electron-builder.yml` là cấu hình gốc: portable lite, Linux dir, `publish: github`.
+- `electron-builder.nsis.yml` (`extends`): NSIS `oneClick`, `perMachine: false`, `extraResources` từ `build/tools/win` sang `tools`.
+- `scripts/fetch-tools.mjs`:
+  - FFmpeg 8.1.1 essentials (mirror GyanD/codexffmpeg, SHA-256 `6f58ce88…`);
+  - yt-dlp 2026.11.23 (SHA-256 `622ed480…`);
+  - giấy phép và `tools.json`; cache ở `build/tools/cache`.
+- `.github/workflows/windows.yml` thay `release.yml`; `tests/install-smoke.cjs`; `tests/ci/electron-builder.next.yml` (bản thử 99.0.0, chỉ dùng trong CI).
 
-**Khác**: schema v4 (`core/project.ts` đọc `transitionIn`, `fx`, lý do mới, `topic`/`sections`/`smooth` trong nhật ký); hướng dẫn (nút i) có trang "AI short video" và "AI edit Video"; `platform/testHooks.ts` thêm `cleanup`, `style`, `morphSelfTest`, `layout`; `media/selfTest.ts` (tự kiểm morph bằng WebGL trong trình duyệt).
+**Spike** `scripts/spike-html-capture.cjs`: kết quả ở `docs/ke-hoach-2.4-do-hoa.md` mục 7.1. Chưa đưa vào app.
+
+**Tài liệu**: `docs/third-party.md` (mới, giấy phép mọi thứ đi kèm), README (bản cài đặt / lite, công cụ, cập nhật, phát hành), hướng dẫn trong app (`src/ui/HelpDialog.tsx`: trang "Video phủ" và "Bản Windows"), `docs/timeline-schema.md` (schema v5), CHANGELOG, KNOWN_ISSUES mục 4 và 12, `docs/test-report.md`.
 
 ## 3. Kết quả kiểm thử
 
-Xem `docs/test-report.md` mục 2.3.8. Chạy lại:
+Xem `docs/test-report.md` mục 2.4-A. Chạy lại:
 
 ```bash
 npm ci && npm run gen:fixtures && npm run build
@@ -37,55 +89,74 @@ npm ci && npm run gen:fixtures && npm run build
 npm run typecheck && npm run test:unit && npm run test:e2e
 ```
 
-Smoke Electron (Linux, cần xvfb): `npm run build:electron && xvfb-run -a npm run test:electron` (yt-dlp giả `tests/fake-yt-dlp.cjs`, chế độ đọc từ `test-results/fake-ytdlp-mode.txt`: `ok` / `split` / `bot`). Nếu `node_modules/electron/dist` thiếu sau `npm ci` (tải binary bị ngắt), chạy lại `node node_modules/electron/install.js`.
+Smoke Electron (Linux, cần xvfb và ffmpeg trong PATH):
+
+```bash
+npm run build:electron && npx electron-builder --linux dir --publish never
+```
+
+```bash
+xvfb-run -a node tests/electron-smoke.cjs && xvfb-run -a node tests/electron-smoke-24.cjs
+```
+
+Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-capture.cjs --no-sandbox`.
 
 ## 4. Chưa kiểm thử được
 
-`KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (.exe trên Windows thật), 10–11: tải YouTube thật bằng yt-dlp thật (kể cả Electron làm JS runtime cho yt-dlp), Gemini đọc khung hình thật, tối ưu lời thoại với ElevenLabs/Gemini thật, morph cut trên video người nói thật (mới thử trên khối màu tổng hợp và fixture). **Ảnh lỗi tải YouTube của người dùng chưa đến phiên 2.3.8** (ảnh thứ 3 là bảng kết quả), nên nguyên nhân cụ thể chưa xác nhận.
+`KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–12.
+
+- Chưa ai bấm thử bản cài đặt trên Windows có màn hình. CI chỉ chạy thử cài / cập nhật / gỡ tự động trên máy ảo `windows-latest`.
+- Tải YouTube thật bằng yt-dlp thật.
+- Video HEVC thật từ điện thoại (mới thử file HEVC tổng hợp).
+- Spike chụp HTML trên Windows có GPU.
 
 ## 5. Trạng thái release
 
-- Commit 2.3.8 nằm trên nhánh `claude/dazzling-brown-3ywxr6` (nhánh mặc định của repo). Chưa có tag: người dùng push tag `v2.3.8` trỏ vào commit 2.3.8 để có `VideoEditorPCGX-2.3.8-portable.exe`.
+- Chưa có tag nào cho 2.3.8 hoặc 2.4.
+- Khi người dùng chọn số phiên bản: sửa `version` trong `package.json` (2 dòng đầu của gói gốc trong `package-lock.json`), commit, rồi người dùng push tag `v<version>`. Workflow `windows.yml` build bộ cài + bản lite và đăng Release kèm `latest.yml`, từ đó các bản cài đặt tự cập nhật.
+- Mỗi lần push nhánh, workflow chạy build và thử cài / cập nhật / gỡ, nhưng không đăng gì.
 - Pages tự deploy khi nhánh mặc định được push.
 
 ## 6. Quyết định đã chốt và lý do
 
-- (Giữ từ trước) phụ đề lưu theo thời gian timeline; `burnSubtitles` mặc định bật; một làn video; Hút dính mặc định tắt; tách âm thanh = `audioOffset`; ảnh trên làn video là `Clip` loại `image`; tối ưu lời thoại = quy tắc cục bộ + Gemini, giữ lần nói sau cùng; không tạo nhánh `main`.
-- **Chuyển cảnh nằm trong đầu đoạn sau** (không chồng hai đoạn, không đổi thời lượng): giữ mô hình một làn, lời nói và phụ đề không lệch. Morph dùng khung cuối đoạn trước (đứng yên) và khung đang phát của đoạn sau, flow đo một lần ở khung đầu đoạn sau.
-- **Morph cut tự làm, không dùng thư viện**: block matching nhiều tầng + WebGL warp đủ nhanh cho xem trước thời gian thực, chạy được trong worker xuất. Khung khác cảnh (sai số sau bù > 22 hoặc không giảm) → hòa trộn.
-- **Mặc định làm mượt = morph, 0,24 s**: ngắn để khẩu hình ít lệch.
-- **Kịch bản cắt đọc từ làn Video hiện tại** (không lưu bản chụp trước khi cắt): luôn khớp với bản dựng kể cả khi người dùng sửa tay sau khi tối ưu. Áp dụng = dựng lại làn Video từ văn bản.
-- **Văn bản chỉ cắt được những từ đang hiện trong kịch bản**; đoạn không còn dòng lời nào được giữ nguyên (tránh vô tình cắt cả khối khi lấy lại bằng [GIỮ]).
-- **Phụ đề sau cắt áp dụng trên timeline hiện tại** (cắt theo đúng đoạn chứa câu đó, `clipId`), phụ đề còn lại được dời theo bằng `remapCues`.
-- **Áp dụng phong cách không cắt bỏ nội dung**: nhịp cắt = điểm đổi khung ở chỗ ngắt lời.
-- **Cỡ phụ đề quy đổi theo cạnh ngắn**: cùng cỡ tương đối với bề ngang khi đổi khung ngang → dọc.
+- (Giữ từ trước) phụ đề lưu theo thời gian timeline; một làn video chính; chuyển cảnh nằm trong đầu đoạn sau; morph cut tự làm; không tạo nhánh `main`.
+- **Video phủ là làn riêng** (`overlay`), không trộn vào làn Ảnh: có tiếng, tốc độ, nguồn video. Ảnh vẫn đưa vào được khi cần khung hoặc keyframe.
+- **Keyframe tính từ đầu mục**, auto keyframe chỉ khi mục đã có keyframe: người mới không bị keyframe "tự sinh" ngoài ý muốn.
+- **Nghiêng 3D bằng lưới tam giác affine** trên Canvas 2D (không dùng WebGL): cùng một mã chạy được trong worker xuất, không cần context GPU.
+- **Proxy thay cho file gốc cả khi xuất**: WebCodecs không giải mã được file gốc, và chuyển hẳn sang FFmpeg pipeline là việc lớn ngoài phạm vi giai đoạn A. Proxy CRF 18 gần như không mất chất lượng.
+- **Dự án ghi file gốc, proxy chỉ là `proxyPath`**: đổi máy hoặc xóa proxy thì vẫn nhận lại được file gốc và tạo lại proxy.
+- **yt-dlp chép sang thư mục dữ liệu rồi tự cập nhật ở đó**: `resources` thuộc thư mục cài đặt và bị thay mỗi lần cập nhật app.
+- **Bản lite không tự tải FFmpeg**: tránh tải 100 MB mà người dùng không biết; hướng dẫn chép tay.
+- **Chuẩn hóa âm lượng là bước sau khi xuất**, chỉ mã hóa lại tiếng (`-c:v copy`): không đụng pipeline WebCodecs; lỗi thì giữ file như cũ.
+- **Tải YouTube ghép tối đa 1080p**: video chỉ để đo phong cách rồi xóa.
+- **Spike: đồng bộ khung bằng hàng đánh dấu số lần tua**: hai lần rAF không đủ (xem 7.1).
 
 **Đã thử nhưng loại:**
-- Hiển thị mốc kịch bản 1 chữ số thập phân: áp dụng lại làm lệch điểm cắt 0,05 s, nên đổi sang 2 chữ số.
-- So lời trong đoạn với cả từ được lấy lại (sau khi xóa dòng "- Cắt"): app cắt lại ngay từ vừa lấy lại, nên chỉ so những từ đã hiện trong kịch bản.
-- Lưu cỡ cột có độ trễ 200 ms: tải lại ngay thì mất cỡ, nên chuyển sang lưu ngay.
-- Ô văn bản cửa sổ kịch bản nhận nội dung qua `useEffect`: chậm một nhịp render, nên cửa sổ nay được tạo mới (`key`) mỗi lần mở.
+- Đặt `lastExport` trước bước FFmpeg: test (và người dùng) đọc file khi tiếng chưa được chuẩn hóa. Nay `lastExport` chỉ được gán khi file đã xong.
+- Spike: font `file://` (bị CORS chặn), custom property `inherits:false` (không tới `::before`), hoạt ảnh "ra" `fill:'both'` (đè hoạt ảnh vào).
+- Dựng bộ cài NSIS trên Linux bằng Wine: Wine 64-bit trong container không chạy được trình tạo uninstaller 32-bit (`free(): invalid pointer`). Bộ cài chỉ build trên `windows-latest`.
 
 ## 7. Lệnh và hạn chế môi trường
 
-- `npm run dev` · `npm run typecheck` · `npm run test:unit` · `npm run build` · `npm run test:e2e` (cần build + fixtures) · `npm run build:electron` · `npm run dist:win`.
-- Playwright ghim `@playwright/test` 1.63.0. E2E dài nên ghi log ra file. Không build lại `dist/` khi E2E đang chạy (vite preview phục vụ thư mục này); `build:electron` cũng ghi đè `dist/`.
-- Cloud: không push tag, không tạo nhánh khác; không có key ElevenLabs/Gemini (AI test bằng `?mockAI=1`); proxy chặn YouTube, trang tài liệu, `api.elevenlabs.io`, `github.io`; không có Windows. `package-lock.json`: gói `@mediapipe/tasks-vision` cũng mang version `1.2.3`, nên đừng thay chuỗi version hàng loạt (chỉ sửa hai dòng version của gói gốc).
+- Lệnh: `npm run dev` · `npm run typecheck` · `npm run test:unit` · `npm run build` · `npm run test:e2e` (cần build + fixtures) · `npm run build:electron` · `npm run fetch:tools` · `npm run dist:win` (bộ cài + lite, trên Windows) · `npm run dist:win:setup` · `npm run dist:win:lite`.
+- Playwright ghim `@playwright/test` 1.63.0. E2E dài nên ghi log ra file. Không build lại `dist/` khi E2E đang chạy; `build:electron` cũng ghi đè `dist/`.
+- Cloud:
+  - không push tag; không có key ElevenLabs / Gemini;
+  - proxy chặn YouTube và `api.elevenlabs.io`;
+  - github.com và release assets tải được; yêu cầu HEAD tới `releases/latest` bị chặn;
+  - không có Windows.
+- `package-lock.json`: gói `@mediapipe/tasks-vision` cũng mang version `1.2.3`, đừng thay chuỗi version hàng loạt.
+- Xem kết quả workflow: `gh api "repos/thachhoang90/VideoEditorPCGX_SPEC/actions/runs?branch=claude/dazzling-brown-3ywxr6"`. File `install-smoke.json` và ảnh chụp nằm trong artifact `install-test`.
 
 ## 8. Bước tiếp theo (ưu tiên giảm dần)
 
-**Đã chốt hướng 2.4 (2026-12-04)**: đồ họa chuyển động, chữ, font, bản cài đặt, theo hai video mẫu người dùng gửi.
-- Kế hoạch và phân tích ở `docs/ke-hoach-2.4-do-hoa.md`.
-- Prompt từng giai đoạn A–F ở `docs/prompts/2.4-cac-giai-doan.md`.
-- Phiên mới bắt đầu bằng "Prompt chung" + prompt giai đoạn A, trừ khi người dùng gửi việc khác.
-- Người dùng đã xác nhận (2026-12-04):
-  - bản cài NSIS + portable lite;
-  - web chỉ xem trước đồ họa;
-  - AI dùng Gemini, chừa chỗ cho Claude API;
-  - dùng cá nhân, không thương mại → Remotion thuộc diện Free License (vẫn không làm lõi).
-  - Xem mục 0 của kế hoạch.
-
-
-1. Người dùng thử bản 2.3.8 trên Windows. Cần thử: tải một link YouTube (gửi lại nhật ký lỗi nếu còn lỗi); "Tối ưu video có thoại" với video nói vấp nhiều (xem morph cut có hết giật không); sửa kịch bản cắt / phụ đề rồi áp dụng; áp dụng phong cách đầy đủ.
-2. Nếu morph cut méo ở cảnh người nói quay đầu mạnh: thêm ngưỡng độ lớn chuyển động để tự chuyển sang hòa trộn, hoặc cho chọn kiểu theo từng điểm cắt ngay trong nhật ký.
-3. Có thể làm tiếp: hòa âm 10–20 ms hai bên điểm cắt; chuyển cảnh hiện cả khi dừng rồi nhảy vào giữa (giải mã khung cuối đoạn trước theo yêu cầu); chèn "thẻ câu hỏi" (tiêu đề phần) thành chữ trên hình từ `sections`.
+1. Người dùng thử giai đoạn A trên Windows (xem cuối `docs/test-report.md`):
+   - cài bản Setup từ artifact `windows-builds` của workflow;
+   - mở video HEVC từ điện thoại;
+   - đặt bản quay màn hình trong khung macOS trên video người nói rồi xuất;
+   - xuất có −14 LUFS và lọc ồn;
+   - AI học phong cách với link YouTube thật.
+2. Người dùng chọn số phiên bản (2.4.0?) rồi push tag để có Release và kênh tự cập nhật.
+3. **Giai đoạn B** (`docs/prompts/2.4-cac-giai-doan.md`): runtime đồ họa theo cách A của spike (offscreen + sự kiện `paint` + hàng đánh dấu; font qua `app://`; kiểm tra `fill` của hoạt ảnh ra), làn Đồ họa, thư viện font, chữ giàu định dạng.
+4. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu).
+5. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).

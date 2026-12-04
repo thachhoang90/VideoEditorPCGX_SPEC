@@ -1,11 +1,11 @@
-# Schema file dự án `.timeline.json` (version 4)
+# Schema file dự án `.timeline.json` (version 5)
 
 Tài liệu này mô tả đầy đủ file dự án của Video Editor PCGX - thsky, để có thể nhờ AI (hoặc tự viết tay) tạo/sửa file rồi mở vào app sửa tiếp.
 
 Nguyên tắc chung:
 
 - File là JSON UTF-8. Mọi thời gian tính bằng **giây** (số thực). Tọa độ khung cắt **chuẩn hóa 0..1** theo khung hình gốc.
-- Trường `version` nên có; app hiện ghi `4` và đọc được `1`, `2`, `3` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4 chỉ thêm trường không bắt buộc). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản ≤ 2.3.6 không mở được file 2.3.8).
+- Trường `version` nên có; app hiện ghi `5` (từ 2.4) và đọc được `1`–`4` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4 và v4 → v5 chỉ thêm trường hoặc track không bắt buộc, file cũ có thêm làn Video phủ rỗng). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4).
 - Trường không bắt buộc có thể bỏ; app tự điền mặc định khi mở. Trường lạ bị bỏ qua.
 - **Không bao giờ** chứa API key.
 - Khi mở trên bản web, app yêu cầu chọn lại video nguồn và kiểm tra khớp bằng `source.name` + `source.size` + `source.hash1mb`. Bản Electron dùng `source.path` để tự mở.
@@ -15,13 +15,13 @@ Nguyên tắc chung:
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `app` | `"video-editor-pcgx"` | không | Dấu nhận diện file |
-| `version` | số nguyên | nên có | Phiên bản schema, hiện là `4` |
+| `version` | số nguyên | nên có | Phiên bản schema, hiện là `5` |
 | `name` | chuỗi | không | Tên dự án (dùng cho tên file xuất) |
 | `savedAt` | chuỗi ISO 8601 | không | Thời điểm lưu |
 | `source` | object \| null | không | Thông tin video nguồn (xem dưới) |
 | `aspect` | object | không | Tỉ lệ khung đầu ra, mặc định 9:16 |
 | `tracks` | mảng | có | Danh sách track, phải có ít nhất 1 track `video` |
-| `assets` | mảng | không | Thư viện âm thanh / ảnh đã nhập (xem dưới) |
+| `assets` | mảng | không | Thư viện âm thanh / ảnh / video phụ đã nhập (xem dưới) |
 | `exportSettings` | object | không | Cài đặt xuất |
 | `short` | object | không | Tùy chọn khối "Chuyển Short" |
 | `manualShort` | object | không | Tham số "Chuyển Short thủ công" (gồm seed) |
@@ -43,6 +43,7 @@ Nguyên tắc chung:
 | `videoCodec`, `audioCodec` | chuỗi \| null | Ví dụ `avc`, `aac` |
 | `hasAudio` | boolean | Có track âm thanh giải mã được |
 | `path` | chuỗi | Chỉ bản Electron: đường dẫn tuyệt đối |
+| `proxyPath` | chuỗi | *(2.4)* Chỉ bản Electron: bản proxy H.264 do FFmpeg tạo vì máy không giải mã được file gốc (HEVC, ProRes…). Xem trước và xuất đọc bản này; `name`, `size`, `hash1mb`, `path`, `videoCodec` vẫn mô tả file gốc. Mất file proxy thì app hỏi tạo lại |
 
 ### `aspect`
 
@@ -53,13 +54,13 @@ Nguyên tắc chung:
 | Trường | Kiểu | Mô tả |
 |---|---|---|
 | `id` | chuỗi | Mã track |
-| `kind` | `"video"` \| `"audio"` \| `"music"` \| `"image"` \| `"subtitle"` | Loại track (mỗi loại một track; thiếu thì app tự thêm track rỗng) |
+| `kind` | `"video"` \| `"audio"` \| `"music"` \| `"overlay"` \| `"image"` \| `"subtitle"` | Loại track (mỗi loại một track; thiếu thì app tự thêm track rỗng). `overlay` = làn Video phủ *(2.4)* |
 | `name` | chuỗi | Tên hiển thị |
 | `magnetic` | boolean | Track video chính: nút "Hút dính". `true` = các đoạn xếp liền nhau theo thứ tự mảng, `start` tự tính lại; `false` (mặc định từ 2.3.6) = mỗi đoạn ở đúng `start` của nó, cho phép khoảng trống |
 | `linkedTrackId` | chuỗi | Track âm thanh đi kèm trỏ tới track video (âm thanh lấy theo đoạn của track đó) |
-| `muted` | boolean | Tắt tiếng track (`audio`, `music`) |
-| `hidden` | boolean | Ẩn track (`image`, `subtitle`) |
-| `clips` | mảng | Danh sách mục: track `video` là đoạn video, `music` là đoạn âm thanh thêm, `image` là ảnh, `subtitle` là dòng phụ đề; track `audio` để rỗng |
+| `muted` | boolean | Tắt tiếng track (`audio`, `music`, `overlay`) |
+| `hidden` | boolean | Ẩn track (`overlay`, `image`, `subtitle`) |
+| `clips` | mảng | Danh sách mục: track `video` là đoạn video, `music` là đoạn âm thanh thêm, `overlay` là video phủ, `image` là ảnh, `subtitle` là dòng phụ đề; track `audio` để rỗng |
 | `style` | object | Chỉ track `subtitle`: kiểu phụ đề (xem dưới) |
 
 ### `clips[]` (đoạn)
@@ -118,6 +119,36 @@ Khi "thay âm thanh gốc", app đặt `muted: true` cho track `audio` và thêm
 | `opacity` | số | 0..1 |
 | `row` | số nguyên | Lớp trong làn Ảnh, 0..7 (0 = dưới cùng). Ảnh lớp trên vẽ đè ảnh lớp dưới. Hai ảnh cùng lớp không trùng thời gian. Thiếu trường này (file ≤ 1.2.3) thì app tự xếp các ảnh trùng thời gian vào các lớp khác nhau. *(từ 2.2.5)* |
 
+### Track `overlay` — `clips[]` (Video phủ, 2.4)
+
+Video thứ hai (quay màn hình, B-roll) hoặc ảnh trong thư viện, vẽ trong một "thẻ" đè lên hình chính, dưới ảnh và phụ đề. Thứ tự vẽ: video chính → video phủ (lớp 0 → 5) → ảnh → phụ đề.
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `id` | chuỗi | Tự sinh nếu thiếu |
+| `assetId` | chuỗi | `id` của tài nguyên `video` (hoặc `image`) trong `assets[]` |
+| `sourceStart`, `sourceEnd` | số | Điểm vào / ra trong file (giây). Ảnh: 0..thời lượng hiện |
+| `start` | số | Vị trí trên timeline (giây). Thời lượng trên timeline = (`sourceEnd` − `sourceStart`) / `speed` |
+| `speed` | số | 0,25..4, mặc định 1 (ảnh luôn 1) |
+| `volume` | số | 0..2, âm lượng riêng của video phủ, trộn với âm thanh gốc và âm thanh thêm |
+| `row` | số nguyên | Lớp trong làn, 0..5 (0 = dưới cùng). Hai mục cùng lớp không trùng thời gian |
+| `x`, `y` | số | Tâm thẻ trong khung đầu ra (0..1; ra ngoài −1..2 để trượt vào / ra) |
+| `w` | số | Bề ngang cả thẻ (gồm khung) / bề ngang khung đầu ra (0,03..3); chiều cao theo tỉ lệ video + khung |
+| `rotation` | số | Xoay trong mặt phẳng (độ) |
+| `opacity` | số | 0..1 |
+| `keyframes` | mảng | Rỗng = đứng yên ở `x`, `y`, `w`, `rotation`, `opacity`. Mỗi keyframe `{ "t", "x", "y", "w", "rotation", "opacity", "ease" }`: `t` tính bằng giây **từ đầu video phủ trên timeline**; `ease` là kiểu chuyển động tới keyframe sau: `"ease"` (mặc định, mượt), `"linear"`, `"in"` (chậm → nhanh), `"out"` (nhanh → chậm). Trước keyframe đầu và sau keyframe cuối giữ nguyên tư thế |
+| `radius` | số | Bo góc: tỉ lệ theo cạnh ngắn của thẻ (0..0,5), mặc định 0,04 |
+| `border` | số | Độ dày viền / bề ngang khung đầu ra (0..0,03), mặc định 0 |
+| `borderColor` | `#RRGGBB` | Màu viền, mặc định `#ffffff` |
+| `shadow` | số | Bóng đổ 0..1, mặc định 0,5 |
+| `frame` | `"none"` \| `"mac"` \| `"phone"` | Khung: không / cửa sổ macOS (thanh tiêu đề có 3 chấm) / điện thoại |
+| `frameTheme` | `"dark"` \| `"light"` | Khung macOS tối (mặc định) hoặc sáng |
+| `frameTitle` | chuỗi | Tiêu đề cửa sổ macOS (≤ 80 ký tự) |
+| `tiltX`, `tiltY` | số | Nghiêng 3D (độ): quanh trục ngang (ngả trước / sau) và trục dọc (trái / phải). File nhận −60..60; giao diện cho chỉnh −45..45 |
+| `groupId` | chuỗi | Nhóm (xem `clips[]` của track video) |
+
+Hiệu ứng vào / ra có sẵn trong app (trượt 4 hướng, phóng to dần, hiện dần) chỉ là keyframe ở đầu / cuối đoạn, không có trường riêng.
+
 ### Track `subtitle` — `clips[]` và `style`
 
 Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (giống file .srt xuất ra), `\n` là xuống dòng. Từ 2.2.5, khi đoạn video bị tách, xóa, cắt mép, đổi thứ tự, nhân bản hoặc đổi tốc độ trong app, app tự tính lại `start`/`end` để dòng phụ đề đi theo lời nói (quy đổi qua thời gian video gốc); file vẫn lưu thời gian timeline.
@@ -129,18 +160,20 @@ Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (
 | Trường | Kiểu | Mô tả |
 |---|---|---|
 | `id` | chuỗi | Mã tài nguyên |
-| `kind` | `"audio"` \| `"image"` | Loại |
+| `kind` | `"audio"` \| `"image"` \| `"video"` | Loại. `video` *(2.4)* = video phụ cho làn Video phủ |
 | `name`, `size`, `hash1mb`, `mime` | | Tên, dung lượng, SHA-256 1 MB đầu (để nhận lại file), MIME |
-| `duration` | số | Âm thanh: thời lượng (giây) |
-| `width`, `height` | số | Ảnh: kích thước |
+| `duration` | số | Âm thanh, video: thời lượng (giây) |
+| `width`, `height` | số | Ảnh, video: kích thước |
+| `fps`, `hasAudio`, `videoCodec` | số, boolean, chuỗi | *(2.4)* Chỉ video: khung hình/giây, có tiếng, codec hình |
+| `proxyPath` | chuỗi | *(2.4)* Chỉ video, bản Electron: bản proxy H.264 (như `source.proxyPath`) |
 | `path` | chuỗi | Chỉ Electron: đường dẫn tuyệt đối |
 | `embed` | chuỗi | Ảnh ≤ 400 KB: data URL nhúng sẵn (dự án mở trên máy khác vẫn có ảnh) |
 
-File âm thanh không nhúng vào dự án. Bản web tự lấy lại từ bộ nhớ đệm của trình duyệt nếu đã từng nhập trên máy đó; nếu không, thư viện hiện "Thiếu file — Chọn lại".
+File âm thanh và video không nhúng vào dự án. Bản web tự lấy lại từ bộ nhớ đệm của trình duyệt nếu đã từng nhập trên máy đó; nếu không, thư viện hiện "Thiếu file — Chọn lại".
 
 ### `exportSettings`
 
-`{ "resolution": "720" | "1080" | "source", "quality": "light" | "balanced" | "high", "burnSubtitles": true }` — `burnSubtitles`: gắn phụ đề vào hình khi xuất.
+`{ "resolution": "720" | "1080" | "source", "quality": "light" | "balanced" | "high", "burnSubtitles": true, "loudnorm": false, "denoise": false }` — `burnSubtitles`: gắn phụ đề vào hình khi xuất. *(2.4, chỉ bản Electron có FFmpeg)* `loudnorm`: chuẩn hóa độ to file xuất về −14 LUFS (2 lượt); `denoise`: lọc ồn nền dưới giọng nói. Bản web bỏ qua hai trường này.
 
 ### `short`
 

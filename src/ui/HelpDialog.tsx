@@ -44,7 +44,7 @@ export const HELP_PAGES: Page[] = [
     title: 'Timeline: cắt, kéo, khoảng trống',
     body: (
       <>
-        <p>Các làn từ trên xuống: Video, Khung (keyframe), Âm thanh gốc, Âm thanh thêm, Ảnh (nhiều lớp), Phụ đề.</p>
+        <p>Các làn từ trên xuống: Video, Khung (keyframe), Âm thanh gốc, Âm thanh thêm, Video phủ (nhiều lớp), Ảnh (nhiều lớp), Phụ đề.</p>
         <ul>
           <li>
             <b>Tách</b> (<K>S</K>) tại kim phát; <b>Xóa</b> (<K>Delete</K>); <b>Nhân bản</b> (<K>Ctrl</K>+<K>D</K>); kéo mép đoạn để cắt.
@@ -126,7 +126,43 @@ export const HELP_PAGES: Page[] = [
     ),
   },
   {
-    title: 'Cột Thuộc tính (tab Video / Âm thanh / Ảnh / Phụ đề)',
+    title: 'Video phủ: quay màn hình, B-roll',
+    body: (
+      <>
+        <p>Video phủ nằm trên hình chính, dưới ảnh và phụ đề. Dùng cho bản quay màn hình, cảnh minh họa (B-roll), video người nói ở góc.</p>
+        <ul>
+          <li>
+            Tab <b>Video</b> ở cột trái → mục <b>Video phụ</b> → <b>Thêm video phụ</b> (MP4, MOV, WebM). Kéo xuống làn <b>Video phủ</b> hoặc bấm <b>+</b> để đặt tại kim phát. Làn có nhiều lớp; lớp trên nằm đè lớp dưới.
+          </li>
+          <li>
+            Kéo khung trên màn xem trước để di chuyển, kéo góc để đổi cỡ. Các nút nhanh: <b>Vừa khung</b>, <b>Ra giữa</b>, <b>Nửa trên</b>, <b>Góc dưới phải</b>.
+          </li>
+          <li>
+            <b>Keyframe</b> (tạo chuyển động): đặt kim phát → <b>Thêm keyframe</b> → dời kim phát sang thời điểm khác → đổi vị trí / cỡ / xoay / độ đậm. App tự nội suy giữa hai keyframe; chọn kiểu chuyển động{' '}
+            <b>Mượt</b>, <b>Đều</b>, <b>Chậm → nhanh</b>, <b>Nhanh → chậm</b>. Nút mũi tên nhảy giữa các keyframe; <b>Xóa hết</b> giữ vị trí đang thấy.
+          </li>
+          <li>
+            <b>Hiệu ứng vào / ra</b>: chọn Trượt từ dưới lên / trên xuống / phải sang / trái sang, Phóng to dần, Hiện dần và thời lượng, rồi bấm <b>Áp hiệu ứng vào</b> hoặc <b>Áp hiệu ứng ra</b>. Hiệu ứng chỉ là
+            keyframe ở đầu / cuối đoạn nên chỉnh tiếp được; cắt mép đoạn xong thì áp lại.
+          </li>
+          <li>
+            <b>Khung &amp; kiểu</b>: Không khung, <b>Cửa sổ macOS</b> (tối / sáng, có tiêu đề) hoặc <b>Điện thoại</b>; bo góc, viền (chọn màu), bóng đổ.
+          </li>
+          <li>
+            <b>Nghiêng 3D</b>: nghiêng trái / phải, ngả trước / sau tối đa 45°, có nút nhanh <b>Quay sang trái</b>, <b>Quay sang phải</b>, <b>Ngả ra sau</b>.
+          </li>
+          <li>
+            <b>Âm thanh &amp; tốc độ</b>: âm lượng riêng 0–200% (trộn với âm thanh gốc và nhạc), tốc độ 0,25–4×.
+          </li>
+        </ul>
+        <p className="hint">
+          Màn xem trước và file xuất vẽ video phủ cùng một cách, nên vị trí, khung, bóng khớp nhau. Video phủ HEVC trên bản Windows được hỏi tạo bản proxy H.264 như video chính.
+        </p>
+      </>
+    ),
+  },
+  {
+    title: 'Cột Thuộc tính (tab Video / Âm thanh / Video phủ / Ảnh / Phụ đề)',
     body: (
       <>
         <p>Tab tự chuyển theo mục bạn chọn; bạn vẫn bấm sang tab khác được.</p>
@@ -137,6 +173,9 @@ export const HELP_PAGES: Page[] = [
           </li>
           <li>
             <b>Âm thanh</b>: âm lượng 0–200%, tắt tiếng, độ lệch tiếng so với hình, fade.
+          </li>
+          <li>
+            <b>Video phủ</b>: vị trí, cỡ, keyframe, hiệu ứng vào / ra, khung, bo góc, viền, bóng, nghiêng 3D, âm lượng (xem trang "Video phủ").
           </li>
           <li>
             <b>Ảnh</b>: vị trí, cỡ, độ đậm, lớp của ảnh phủ.
@@ -249,6 +288,10 @@ export const HELP_PAGES: Page[] = [
         <p>
           <b>Xuất video</b>: chọn 720p / 1080p / theo vùng cắt, mức chất lượng, nơi lưu. Khoảng trống trên làn video xuất ra màn đen; ảnh, phụ đề, âm thanh thêm vẫn hiện.
         </p>
+        <p>
+          Bản Windows có thêm hai lựa chọn âm thanh (cần FFmpeg, chạy sau khi ghi xong hình): <b>Chuẩn hóa âm lượng −14 LUFS</b> (độ to chuẩn của YouTube, TikTok) và <b>Lọc ồn giọng nói</b> (giảm tiếng quạt, điều hòa, xì
+          đều). Xuất xong, thông báo ghi độ to trước / sau.
+        </p>
         <table className="help-keys">
           <tbody>
             <tr><td><K>Space</K></td><td>Phát / dừng</td></tr>
@@ -263,6 +306,35 @@ export const HELP_PAGES: Page[] = [
             <tr><td><K>Esc</K></td><td>Bỏ chọn / đóng hộp thoại</td></tr>
           </tbody>
         </table>
+      </>
+    ),
+  },
+  {
+    title: 'Bản Windows: công cụ, proxy, cập nhật',
+    body: (
+      <>
+        <ul>
+          <li>
+            <b>Bản cài đặt</b> (Setup) cài cho tài khoản Windows đang dùng, không cần quyền admin, có sẵn <b>FFmpeg</b>, <b>ffprobe</b>, <b>yt-dlp</b>. <b>Bản portable lite</b> không kèm công cụ: chép{' '}
+            <code>ffmpeg.exe</code>, <code>ffprobe.exe</code> vào thư mục công cụ hoặc đặt trong PATH.
+          </li>
+          <li>
+            <b>Cài đặt</b> → <b>Công cụ</b>: phiên bản, nơi lấy (đi kèm / thư mục dữ liệu của app / PATH), giấy phép và nguồn từng công cụ. <b>Kiểm tra bản mới yt-dlp</b>, <b>Cập nhật yt-dlp</b>,{' '}
+            <b>Mở thư mục công cụ</b>. yt-dlp cũng tự kiểm tra bản mới tối đa mỗi tuần một lần.
+          </li>
+          <li>
+            <b>Video HEVC</b> (quay bằng iPhone, điện thoại Android) không mở được thì app hỏi <b>Tạo bản proxy</b>: FFmpeg làm một bản H.264 để xem, dựng và xuất. File gốc giữ nguyên; bản proxy được dùng lại khi mở
+            lại dự án. Cột trái ghi "đang dùng bản proxy H.264".
+          </li>
+          <li>
+            <b>Tải YouTube</b> (AI học phong cách): yt-dlp tải hình và tiếng rồi FFmpeg ghép lại thành một file.
+          </li>
+          <li>
+            <b>Cập nhật app</b>: khi mở, app kiểm tra bản mới trên GitHub Releases; có bản mới thì thanh trên hiện nút "Có bản …". Bản cài đặt: Cài đặt → <b>Tải bản mới</b> → <b>Cài đặt và khởi động lại</b>{' '}
+            (hoặc tự cài khi đóng app). Bản portable chỉ báo có bản mới và <b>Mở trang tải</b>.
+          </li>
+          <li>Gỡ cài đặt không xóa cài đặt, API key, bản proxy và yt-dlp đã cập nhật (nằm trong thư mục dữ liệu của app).</li>
+        </ul>
       </>
     ),
   },

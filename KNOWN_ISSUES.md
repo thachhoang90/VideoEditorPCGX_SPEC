@@ -23,9 +23,9 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
 - **Mô tả:** số đo trong README lấy từ Chromium headless trong container Linux 4 nhân, không GPU (vẽ canvas và giải mã bằng phần mềm). Trên Windows có GPU, Chrome/Edge giải mã H.264 bằng phần cứng và vẽ canvas bằng GPU nên nhanh hơn đáng kể; chưa đo được trên máy Windows thật.
 - **Đã thử:** tối ưu thứ tự vẽ (một lần downscale khung 1080p cho cả phân tích cảnh và nhận diện), chạy MediaPipe bằng CPU (XNNPACK) thay vì GPU giả lập, detector người chỉ chạy 0,5 lần/giây khi không thấy mặt.
 
-## 4. File .exe portable chưa ký số và chưa chạy trên Windows thật
+## 4. Bộ cài và bản portable chưa ký số; chưa chạy trên máy Windows thật
 
-- **Mô tả:** `.exe` build được trên Linux (electron-builder, không cần Wine) và trên GitHub Actions `windows-latest`, nhưng môi trường build không có Windows để mở thử. Bản Linux đóng gói từ cùng mã nguồn đã mở thử và chạy hết luồng (nạp video, phân tích, mở lại video qua `media://`, safeStorage, xuất MP4). File không có chữ ký số nên Windows SmartScreen sẽ cảnh báo lần đầu.
+- **Mô tả:** từ 2.4, bản cài đặt NSIS và bản portable lite được build trên GitHub Actions `windows-latest`. Workflow chạy thử trên máy ảo Windows của GitHub: cài im lặng, mở app, kiểm tra công cụ, tạo proxy HEVC, chuẩn hóa âm lượng, tự cập nhật lên một bản thử, rồi gỡ (`tests/install-smoke.cjs`). Môi trường làm việc không có Windows có màn hình thật nên chưa ai bấm thử giao diện trên Windows. File không có chữ ký số nên Windows SmartScreen sẽ cảnh báo lần đầu, kể cả khi app tự cập nhật.
 - **Cách tránh:** SmartScreen → "More info" → "Run anyway".
 
 ## 5. Nhận diện khuôn mặt rất nhỏ
@@ -93,3 +93,29 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
   - Phần hook không áp dụng tự động.
   - Công thức lưu bằng 2.3.6 không có số liệu chuyển cảnh: phân tích lại video mẫu.
 - **Cỡ cột** lưu riêng cho từng trình duyệt hoặc từng máy (localStorage), không theo dự án.
+
+## 12. Giới hạn của giai đoạn A (2.4)
+
+- **Proxy H.264 cho HEVC / ProRes**:
+  - Video HDR (10-bit, HLG hoặc PQ, hay gặp ở iPhone) được đổi sang 8-bit SDR **không có bước chuyển màu HDR → SDR** (tone mapping), nên màu có thể nhạt hoặc gắt. Muốn màu chuẩn thì tắt HDR khi quay, hoặc tự chuyển sang SDR bằng phần mềm khác trước khi nhập.
+  - Khi đã dùng proxy, **file xuất đọc từ proxy** (H.264 chất lượng CRF 18), không đọc lại file gốc. Mất chất lượng rất ít nhưng có.
+  - Proxy nằm trong `%APPDATA%\Video Editor PCGX - thsky\proxies`, mỗi video một file. App chưa tự dọn: xóa tay khi cần chỗ trống (xóa rồi thì lần mở sau app hỏi tạo lại).
+  - Bản web không có FFmpeg nên không tạo được proxy: app vẫn báo lỗi codec kèm gợi ý chuyển sang MP4 H.264.
+- **Video phủ**:
+  - Keyframe tính theo thời gian từ đầu mục. Cắt mép trái của mục thì keyframe không dời theo, nên hiệu ứng vào có thể bị cắt mất. Cắt mép phải có thể làm mất hiệu ứng ra: bấm lại "Áp hiệu ứng vào / ra".
+  - Nghiêng 3D vẽ bằng lưới tam giác (phối cảnh xấp xỉ), giới hạn ±45°.
+  - Chưa thử quá 3 video phủ chạy cùng lúc. Mỗi video phủ dùng một bộ giải mã riêng ở xem trước và khi xuất, nên máy yếu có thể giật ở xem trước. File xuất vẫn đúng, chỉ chậm hơn.
+  - Bản web: video phủ có đường dẫn trên máy không được lưu lại; video ≤ 300 MB được giữ trong IndexedDB để mở lại phiên. Video lớn hơn thì khi mở lại dự án phải chọn lại file.
+- **Chuẩn hóa −14 LUFS / Lọc ồn**:
+  - Chỉ có ở bản desktop có FFmpeg (bản cài đặt, hoặc bản lite đã chép ffmpeg.exe vào thư mục công cụ).
+  - Lọc ồn chỉ giảm tốt tiếng ồn nền đều (quạt, điều hòa, xì). Tiếng ồn thay đổi liên tục (xe, người nói chuyện) giảm được ít.
+  - Đoạn xuất rất ngắn (vài giây) đo độ to kém chính xác hơn.
+- **Tải YouTube ghép hình + tiếng**: chỉ thử bằng yt-dlp giả lập, vì môi trường build không vào được YouTube. Bản ghép giới hạn ở 1080p vì video chỉ dùng để đo phong cách rồi bị xóa.
+- **Cập nhật ứng dụng**:
+  - Chỉ bản cài đặt tự cài được bản mới; bản portable chỉ báo có bản mới và mở trang tải.
+  - Bản cập nhật được kiểm tra bằng mã SHA-512 trong `latest.yml`, chưa có chữ ký số (xem mục 4).
+  - Kiểm tra bản mới cần vào được github.com.
+  - Số phiên bản do người dùng quyết định: `package.json` vẫn là 2.3.8 cho đến khi phát hành 2.4.
+- **yt-dlp tự cập nhật** (`yt-dlp -U`) ghi đè file trong thư mục dữ liệu; phần mềm diệt virus có thể chặn. Khi đó bấm "Cập nhật yt-dlp" trong Cài đặt → Công cụ, hoặc xóa `yt-dlp.exe` trong `%APPDATA%\Video Editor PCGX - thsky\bin` để app chép lại bản đi kèm.
+- **Bản portable lite** không tự tải FFmpeg: phải tự tải ffmpeg.exe và ffprobe.exe rồi chép vào thư mục công cụ (Cài đặt → Công cụ → Mở thư mục công cụ). Nếu không làm, các chức năng proxy, −14 LUFS, lọc ồn và ghép YouTube sẽ tắt.
+- **Spike chụp HTML** mới đo trên Linux không GPU; chưa đo trên Windows thật (xem `docs/ke-hoach-2.4-do-hoa.md` mục 7.1).

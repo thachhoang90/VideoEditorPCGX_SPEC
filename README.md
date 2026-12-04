@@ -1,6 +1,6 @@
 # Video Editor PCGX - thsky
 
-Công cụ chuyển video ngang dài (16:9) thành video dọc ngắn cho YouTube Shorts, TikTok, Facebook Reels. Chạy hoàn toàn trong trình duyệt (không có server), có bản Windows portable một file `.exe`.
+Công cụ chuyển video ngang dài (16:9) thành video dọc ngắn cho YouTube Shorts, TikTok, Facebook Reels. Chạy hoàn toàn trong trình duyệt (không có server). Trên Windows có **bản cài đặt** (kèm FFmpeg, yt-dlp, tự cập nhật) và **bản portable lite** một file `.exe`.
 
 - **Tự động reframe:** bấm "Chạy phân tích video" để app phân tích và đặt khung dọc (mặc định 9:16) bám theo khuôn mặt, người hoặc vùng chuyển động; nhảy thẳng tại điểm chuyển cảnh.
 - **Chọn đoạn:** cắt tay trên timeline, hoặc bấm **Chuyển Short thủ công** (offline, có seed) / **Chuyển Short bằng AI** (ElevenLabs chép lời + Gemini chọn đoạn) để app tự xếp đoạn lên timeline rồi sửa tiếp.
@@ -11,20 +11,24 @@ Công cụ chuyển video ngang dài (16:9) thành video dọc ngắn cho YouTub
 - **AI edit Video (tối ưu video có thoại):** tự cắt khoảng lặng, à/ừ/ừm, lặp từ, nói vấp, câu nói lại (giữ lần sau cùng), lời hậu trường; điểm cắt đặt vào chỗ âm thanh lặng nhất; **morph cut** làm mượt chỗ cắt (không giật hình); **Tóm tắt kịch bản cắt** và **Phụ đề sau cắt** sửa được rồi áp dụng lại vào video.
 - **AI học phong cách:** đo công thức dựng của một video mẫu (YouTube hoặc file: nhịp cắt, zoom, chuyển cảnh, phụ đề, B-roll, nhạc nền), lưu `.style.json` và **áp dụng vào video đang dựng**.
 - **Bố cục kéo được:** kéo đổi độ rộng cột trái / phải và chiều cao timeline.
+- **Video phủ (2.4):** đặt bản quay màn hình, B-roll lên trên hình chính, có keyframe vị trí / cỡ / độ mờ / xoay, bo góc, viền, bóng đổ, khung cửa sổ macOS hoặc điện thoại, nghiêng 3D, âm lượng riêng; hiệu ứng vào / ra có sẵn (trượt, phóng to dần, hiện dần). Xem trước và file xuất vẽ cùng một cách.
+- **Công cụ trên bản Windows (2.4):** video HEVC (quay bằng điện thoại) không mở được thì app hỏi rồi tạo bản proxy H.264 bằng FFmpeg; tải YouTube ghép sẵn hình và tiếng; khi xuất có thể **chuẩn hóa âm lượng −14 LUFS** và **lọc ồn giọng nói**.
 - **Xuất MP4 dọc** H.264 + AAC 720p/1080p, ghi thẳng ra ổ đĩa.
 
-Phiên bản hiện tại: **2.3.8** (xem [CHANGELOG.md](CHANGELOG.md)). Trong app, nút **i** trên thanh trên mở hướng dẫn sử dụng đầy đủ.
+Phiên bản hiện tại: **2.3.8**; các tính năng 2.4 giai đoạn A đã có trong mã nhưng chưa đổi số phiên bản (xem [CHANGELOG.md](CHANGELOG.md)). Trong app, nút **i** trên thanh trên mở hướng dẫn sử dụng đầy đủ.
 
 Mọi chức năng chạy offline, trừ hai lời gọi API (ElevenLabs, Gemini). Video gốc không rời khỏi máy.
 
 ![Giao diện sau khi tạo phương án AI](docs/screenshots/05-danh-sach-phuong-an-ai.png)
 
-Thêm ảnh: [AI edit Video (2.3.8)](docs/screenshots/10-toi-uu-video-co-thoai.png) · [tóm tắt kịch bản cắt (2.3.8)](docs/screenshots/12-tom-tat-kich-ban-cat.png) · [áp dụng phong cách (2.3.8)](docs/screenshots/13-ap-dung-phong-cach.png) · [AI học phong cách (2.3.6)](docs/screenshots/11-ai-hoc-phong-cach.png) · [ảnh nhiều lớp (2.2.5)](docs/screenshots/09-anh-nhieu-lop.png) · [chọn nhiều + thư viện + phụ đề](docs/screenshots/08-chon-nhieu-thu-vien-phu-de.png) · [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
+Thêm ảnh: [Video phủ khung macOS (2.4)](docs/screenshots/14-video-phu.png) · [AI edit Video (2.3.8)](docs/screenshots/10-toi-uu-video-co-thoai.png) · [tóm tắt kịch bản cắt (2.3.8)](docs/screenshots/12-tom-tat-kich-ban-cat.png) · [áp dụng phong cách (2.3.8)](docs/screenshots/13-ap-dung-phong-cach.png) · [AI học phong cách (2.3.6)](docs/screenshots/11-ai-hoc-phong-cach.png) · [ảnh nhiều lớp (2.2.5)](docs/screenshots/09-anh-nhieu-lop.png) · [chọn nhiều + thư viện + phụ đề](docs/screenshots/08-chon-nhieu-thu-vien-phu-de.png) · [màn hình trống](docs/screenshots/01-man-hinh-trong.png) · [sau khi nạp](docs/screenshots/02-sau-khi-nap.png) · [reframe, xem khung gốc](docs/screenshots/03-sau-reframe-khung-goc.png) · [xác nhận gửi dữ liệu](docs/screenshots/04-xac-nhan-gui-du-lieu.png) · [hộp thoại xuất](docs/screenshots/06-hop-thoai-xuat.png) · [cài đặt](docs/screenshots/07-cai-dat.png)
 
 ## Yêu cầu
 
 - Google Chrome hoặc Microsoft Edge bản mới trên Windows (cần WebCodecs và File System Access). Trình duyệt khác sẽ thấy cảnh báo.
-- Video đầu vào: MP4/MOV/MKV với H.264 chạy chắc chắn. HEVC/H.265, VP9, AV1 chỉ chạy nếu máy giải mã được; nếu không, app báo bằng tiếng Việt và gợi ý chuyển sang H.264 (HandBrake preset "Fast 1080p30" hoặc `ffmpeg -i vao.mkv -c:v libx264 -crf 20 -c:a aac ra.mp4`).
+- Video đầu vào: MP4/MOV/MKV với H.264 chạy chắc chắn. HEVC/H.265, VP9, AV1 chỉ chạy nếu máy giải mã được. Nếu không giải mã được:
+  - bản Windows có FFmpeg: app hỏi rồi tạo bản proxy H.264 (lưu trong thư mục dữ liệu app, lần sau mở lại dùng luôn);
+  - bản web: app báo bằng tiếng Việt và gợi ý chuyển sang H.264 (HandBrake preset "Fast 1080p30" hoặc `ffmpeg -i vao.mkv -c:v libx264 -crf 20 -c:a aac ra.mp4`).
 
 ## Dùng bản web
 
@@ -74,11 +78,23 @@ Mở link GitHub Pages: `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/` (
 | Ctrl+S | Lưu dự án (Ctrl+Shift+S: lưu thành file khác) |
 | Ctrl + lăn chuột | Phóng to / thu nhỏ timeline |
 
-## Dùng bản Windows portable
+## Dùng bản Windows
 
-1. Vào trang **Releases** của repo, tải `VideoEditorPCGX-<phiên bản>-portable.exe`.
-2. Chạy trực tiếp, không cần cài. File chưa có chữ ký số nên lần đầu Windows SmartScreen có thể cảnh báo: bấm "More info" → "Run anyway".
-3. Cách dùng giống bản web. Khác biệt: lưu/xuất dùng hộp thoại của Windows; dự án lưu đường dẫn tuyệt đối của video nên mở lại tự nạp video; API key được mã hóa bằng `safeStorage` của Windows; mọi lời gọi API đi qua tiến trình chính (không bị giới hạn CORS).
+Từ 2.4 có hai bản trên trang **Releases** của repo:
+
+| | Bản cài đặt `VideoEditorPCGX-Setup-<phiên bản>.exe` (khuyên dùng) | Bản portable lite `VideoEditorPCGX-<phiên bản>-portable-lite.exe` |
+|---|---|---|
+| Cài | Cài cho tài khoản Windows đang dùng, **không cần quyền admin**, vào `%LOCALAPPDATA%\Programs`. Có lối tắt Desktop và Start Menu | Không cần cài, chạy thẳng file `.exe` |
+| FFmpeg, ffprobe, yt-dlp | Có sẵn (FFmpeg 8.1.1, yt-dlp tự cập nhật) | Không kèm. Tự chép `ffmpeg.exe`, `ffprobe.exe` vào thư mục công cụ (Cài đặt → Công cụ → Mở thư mục công cụ) hoặc đặt trong `PATH`; yt-dlp tải được bằng nút "Tải yt-dlp" |
+| Cập nhật | Tự kiểm tra GitHub Releases khi mở; bấm "Tải bản mới" rồi "Cài đặt và khởi động lại" (hoặc tự cài khi đóng app) | Chỉ báo có bản mới và mở trang tải |
+| Dung lượng | Thư mục cài lớn hơn khoảng 225 MB vì có FFmpeg, ffprobe, yt-dlp | Nhỏ |
+
+1. File chưa có chữ ký số nên lần đầu Windows SmartScreen có thể cảnh báo: bấm "More info" → "Run anyway".
+2. Gỡ cài đặt: Settings → Apps → Installed apps → "Video Editor PCGX - thsky". Gỡ xong vẫn giữ cài đặt, API key, bản proxy và yt-dlp đã cập nhật trong `%APPDATA%\Video Editor PCGX - thsky`; xóa thư mục này nếu muốn sạch hẳn.
+3. Cài đặt → **Công cụ**: xem phiên bản và nơi lấy từng công cụ (đi kèm bản cài đặt / thư mục dữ liệu của app / `PATH`), giấy phép và nguồn, kiểm tra và cập nhật yt-dlp, mở thư mục công cụ, kiểm tra bản app mới.
+4. Cách dùng giống bản web. Khác biệt: lưu/xuất dùng hộp thoại của Windows; dự án lưu đường dẫn tuyệt đối của video nên mở lại tự nạp video; API key được mã hóa bằng `safeStorage` của Windows; mọi lời gọi API đi qua tiến trình chính (không bị giới hạn CORS); có proxy HEVC, chuẩn hóa âm lượng và lọc ồn khi xuất (cần FFmpeg).
+
+Giấy phép FFmpeg (GPL v3), yt-dlp (Unlicense) và các thư viện khác: [docs/third-party.md](docs/third-party.md).
 
 ## Lấy API key
 
@@ -145,7 +161,12 @@ npm run dev
 | `npm run test:e2e` | E2E (Playwright, Chromium) — chạy `npm run build` và `npm run gen:fixtures` trước |
 | `npm run build:electron` | Build web cho Electron + bundle main/preload |
 | `npm run electron:start` | Chạy bản Electron từ mã nguồn |
-| `npm run dist:win` | Đóng gói `.exe` portable vào `release/` |
+| `npm run fetch:tools` | Tải FFmpeg 8.1.1 + yt-dlp (đúng mã SHA-256) vào `build/tools/win/` cho bộ cài |
+| `npm run dist:win` | Đóng gói bộ cài NSIS (kèm công cụ) và bản portable lite vào `release/` (chạy trên Windows) |
+| `npm run dist:win:setup` / `npm run dist:win:lite` | Chỉ bộ cài / chỉ bản lite |
+| `npx playwright test` + `node tests/electron-smoke.cjs` + `node tests/electron-smoke-24.cjs` | E2E và smoke Electron (cần `npm run build:electron`, ffmpeg trong `PATH`) |
+| `node tests/install-smoke.cjs release release-next` | Test cài → chạy → cập nhật → gỡ (chỉ Windows; CI tự chạy) |
+| `node scripts/spike-html-capture.cjs` | Spike đo chụp HTML offscreen (kết quả ở `docs/ke-hoach-2.4-do-hoa.md` mục 7.1) |
 
 Kiểm thử AI không cần key: mở app với `?mockAI=1` (provider giả, không gửi dữ liệu ra ngoài) hoặc `?mockAI=bad` (giả lập Gemini trả JSON lỗi). Có key thật thì tạo `.env.local` (đã nằm trong `.gitignore`) và chạy thử với video ngắn không quá 2 phút.
 
@@ -154,16 +175,17 @@ Kiến trúc và lựa chọn kỹ thuật: [PLAN.md](PLAN.md). Kết quả ki�
 ### Phát hành
 
 - Push lên **nhánh mặc định** của repo (hiện là `claude/dazzling-brown-3ywxr6`; nếu sau này đổi sang `main` thì là `main`) → workflow **Deploy GitHub Pages** build và deploy (base path tự lấy theo tên repo). Push nhánh khác không deploy. Có thể chạy tay ở Actions → Deploy GitHub Pages → Run workflow.
-- Push tag `v*` (ví dụ `git tag v2.3.8` rồi `git push origin v2.3.8`) → workflow **Release Windows portable** build `.exe` trên `windows-latest` và gắn vào GitHub Releases.
+- Mỗi lần push (trừ thay đổi chỉ ở `.md` / `docs/`) → workflow **Windows build, install test, release** trên `windows-latest`: typecheck, unit test, build bộ cài + bản lite, rồi test cài im lặng → mở app → tự cập nhật lên một bản thử 99.0.0 (không phát hành) → gỡ cài đặt. Ảnh chụp và `install-smoke.json` nằm trong artifact `install-test`; file `.exe` trong `windows-builds`.
+- Push tag `v*` (ví dụ `git tag v2.4.0` rồi `git push origin v2.4.0`) → cùng workflow build và đăng lên GitHub Releases: bộ cài, `.blockmap`, `latest.yml` (app đọc file này để tự cập nhật) và bản lite. Số trong tag phải lớn hơn bản người dùng đang cài thì app mới thấy bản mới.
 
 ## Việc cần tự làm
 
 1. GitHub Pages: kiểm tra Settings → Pages → Build and deployment → Source là **GitHub Actions**. Workflow "Deploy GitHub Pages" chạy mỗi khi nhánh mặc định được cập nhật và deploy lên `https://thachhoang90.github.io/VideoEditorPCGX_SPEC/`. Không cần tạo nhánh `main` (nếu muốn dùng `main`, đặt `main` làm nhánh mặc định; workflow tự theo).
-2. Bản portable: mỗi tag `v*` được GitHub Actions build thành `.exe` và gắn vào trang Releases. Để phát hành 2.3.8, push tag `v2.3.8` trỏ vào commit mới nhất của nhánh (môi trường build tự động không được phép đẩy tag).
-3. Chưa có chữ ký số cho `.exe`: SmartScreen sẽ cảnh báo lần đầu (xem mục "Dùng bản Windows portable").
+2. Bản Windows: mỗi tag `v*` được GitHub Actions build thành bộ cài + bản lite và gắn vào trang Releases. Chọn số phiên bản (ví dụ 2.4.0), sửa `version` trong `package.json`, rồi push tag trỏ vào commit đó (môi trường build tự động không được phép đẩy tag).
+3. Chưa có chữ ký số cho `.exe`: SmartScreen sẽ cảnh báo lần đầu (xem mục "Dùng bản Windows").
 4. Nhập key Gemini (và ElevenLabs nếu có) trong Cài đặt, bấm "Kiểm tra kết nối", thử "Chuyển Short bằng AI" với một video ngắn (≤ 2 phút) trước.
 5. Trên bản web, kiểm tra "Kiểm tra kết nối" ElevenLabs: nếu báo lỗi CORS thì dùng bản portable cho ElevenLabs (xem KNOWN_ISSUES.md mục 1).
 
 ## Giới hạn hiện tại
 
-Chưa có mẫu chữ/tiêu đề động, hiệu ứng, chuyển cảnh, bộ lọc màu, xuất 4K. Xem [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+Chưa có mẫu chữ/tiêu đề động (đồ họa HTML, các giai đoạn sau của 2.4), hiệu ứng, chuyển cảnh, bộ lọc màu, xuất 4K. Xem [KNOWN_ISSUES.md](KNOWN_ISSUES.md).

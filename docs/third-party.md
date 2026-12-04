@@ -1,0 +1,70 @@
+# Thành phần bên thứ ba và giấy phép
+
+Danh sách mọi thứ được đóng gói hoặc tải về cùng app, giấy phép và nguồn. Cập nhật lần cuối: 2.4 giai đoạn A (2026-12-04). Kiểm tra bằng `package.json` của từng gói trong `node_modules`, file LICENSE và README của bản build.
+
+## 1. Công cụ đi kèm bản cài đặt Windows (từ 2.4)
+
+Bản cài đặt (`VideoEditorPCGX-Setup-<version>.exe`) có kèm các công cụ dưới đây, nằm trong `resources/tools`. Bản portable lite không kèm. App gọi chúng như **chương trình riêng** (tiến trình con), không liên kết mã của chúng vào app. Script `scripts/fetch-tools.mjs` tải đúng phiên bản và kiểm tra SHA-256. Bộ cài chép theo cả giấy phép và `tools.json` (phiên bản, nguồn, mã băm) vào `resources/tools/licenses`.
+
+| Thành phần | Phiên bản | Giấy phép | Nguồn / mã nguồn |
+|---|---|---|---|
+| FFmpeg (`ffmpeg.exe`, `ffprobe.exe`), bản build "essentials" của gyan.dev | 8.1.1-essentials_build-www.gyan.dev | **GPL v3** (bản build bật libx264, libx265… nên toàn bộ theo GPL v3) | Mã nguồn đúng phiên bản: https://github.com/FFmpeg/FFmpeg/commit/239f2c733d · Bản build: https://www.gyan.dev/ffmpeg/builds/ · File tải: https://github.com/GyanD/codexffmpeg/releases/download/8.1.1/ffmpeg-8.1.1-essentials_build.zip (SHA-256 `6f58ce889f59c311410f7d2b18895b33c03456463486f3b1ebc93d97a0f54541`) |
+| yt-dlp (`yt-dlp.exe`) | 2026.11.23 (tự cập nhật sau khi cài) | **Unlicense** (phạm vi công cộng). File .exe đóng gói bằng PyInstaller có kèm Python (PSF-2.0) và các thư viện khác, gồm mutagen (GPL-2.0+), certifi (MPL-2.0), curl-cffi, requests, urllib3, websockets… Danh sách đủ ở `THIRD_PARTY_LICENSES.txt` của yt-dlp, được chép vào `licenses/yt-dlp-THIRD_PARTY_LICENSES.txt` | https://github.com/yt-dlp/yt-dlp/tree/2026.11.23 · https://github.com/yt-dlp/yt-dlp/releases/download/2026.11.23/yt-dlp.exe (SHA-256 `622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c`) |
+
+Ghi chú về GPL của FFmpeg:
+
+- Phân phối bản build GPL cần kèm văn bản giấy phép và cách lấy mã nguồn tương ứng. Bộ cài kèm `FFmpeg-LICENSE-GPLv3.txt`, `FFmpeg-build-README.txt` (cấu hình build và danh sách thư viện) và liên kết tới commit mã nguồn. Cài đặt → Công cụ cũng có nút mở trang mã nguồn.
+- App (mã của Video Editor PCGX) chỉ chạy FFmpeg như chương trình riêng, nên không phải chuyển sang GPL.
+- Nếu sau này cần bản build chỉ LGPL, thay link tải trong `scripts/fetch-tools.mjs` bằng bản "lgpl" của BtbN. Khi đó mất libx264: proxy phải dùng bộ mã hóa khác.
+
+## 2. Thư viện trong app (đóng gói vào `app.asar`)
+
+| Gói | Phiên bản | Giấy phép | Dùng để |
+|---|---|---|---|
+| react, react-dom | 19.3.1 | MIT | Giao diện |
+| zustand | 5.1.0 | MIT | Trạng thái |
+| lucide-react | 1.85.0 | ISC | Biểu tượng |
+| mediabunny, @mediabunny/aac-encoder | 1.66.5 | MPL-2.0 | Đọc / ghi MP4, giải mã / mã hóa qua WebCodecs (nhiều `Input` cho Video phủ) |
+| @mediapipe/tasks-vision (+ model `blaze_face_full_range.tflite`, `efficientdet_lite0.tflite`) | 1.2.3 | Apache-2.0 | Nhận diện mặt / người |
+| @fontsource/be-vietnam-pro | 5.3.0 | OFL-1.1 | Font giao diện và phụ đề |
+| **electron-updater** (mới ở 2.4) | 6.8.11 | MIT | Tự cập nhật bản cài đặt từ GitHub Releases |
+
+Các gói electron-updater kéo theo, được bundle vào `dist-electron/main.cjs` (đều là giấy phép dễ dãi):
+
+| Gói | Phiên bản | Giấy phép |
+|---|---|---|
+| builder-util-runtime | 9.7.0 | MIT |
+| fs-extra | 10.1.0 | MIT |
+| graceful-fs | 4.2.12 | BlueOak-1.0.0 |
+| jsonfile | 6.2.1 | MIT |
+| universalify | 2.0.1 | MIT |
+| js-yaml | 4.3.2 | MIT |
+| argparse | 2.0.1 | Python-2.0 |
+| lazy-val | 1.0.5 | MIT |
+| lodash.escaperegexp | 4.1.2 | MIT |
+| lodash.isequal | 4.5.0 | MIT |
+| semver | 7.8.6 | ISC |
+| tiny-typed-emitter | 2.1.0 | MIT |
+| debug | 4.4.3 | MIT |
+| ms | 2.1.3 | MIT |
+| sax | 1.6.1 | BlueOak-1.0.0 |
+
+Chưa làm: app chưa kèm một file tổng hợp văn bản giấy phép (THIRD_PARTY_NOTICES) của các gói npm đã bundle. Các giấy phép MIT / ISC / BlueOak yêu cầu giữ thông báo bản quyền khi phân phối, nên cần thêm ở bản phát hành sau, ví dụ sinh tự động khi build.
+
+## 3. Nền tảng và công cụ build
+
+| Thành phần | Phiên bản | Giấy phép | Ghi chú |
+|---|---|---|---|
+| Electron (kèm Chromium, Node.js) | 45.5.0 | MIT (Chromium: BSD và các giấy phép khác) | electron-builder chép `LICENSE.electron.txt` và `LICENSES.chromium.html` vào thư mục cài |
+| electron-builder (NSIS, portable) | 26.18.0 | MIT | Chỉ dùng khi build. Bộ cài NSIS dùng NSIS (zlib/libpng license) |
+| Vite, TypeScript, esbuild, Vitest, Playwright | xem `package.json` | MIT / Apache-2.0 | Chỉ dùng khi build và test |
+
+## 4. Đã xem xét nhưng không đưa vào
+
+- **GSAP**: giấy phép "Standard No Charge" có điều khoản hạn chế dùng trong công cụ tạo hoạt ảnh không cần code. Đồ họa dùng HTML + CSS + Web Animations API (xem `docs/ke-hoach-2.4-do-hoa.md` mục 5.2).
+- **Remotion**: Free License cho cá nhân. Chưa đưa vào; chỉ cân nhắc ở giai đoạn F.
+- **HyperFrames engine** (Puppeteer + chrome-headless-shell): chưa cần. Spike cho thấy cửa sổ Electron offscreen đủ nhanh và xác định (mục 7.1 kế hoạch).
+
+## 5. Dữ liệu thử
+
+Video, ảnh và tiếng dùng trong test được tạo bằng ffmpeg (`scripts/gen-fixtures.sh`, nguồn `testsrc2`, `sine`, `anoisesrc`) và không nằm trong repo. Video mẫu của người dùng không được đưa vào repo.
