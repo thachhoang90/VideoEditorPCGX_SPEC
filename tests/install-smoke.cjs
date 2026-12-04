@@ -32,7 +32,9 @@ function check(name, ok, detail) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function ps(command) {
-  return execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8' }).trim();
+  // `exit 0`: with -ErrorAction SilentlyContinue a missing key still leaves $? false, and
+  // powershell -Command then exits 1 with empty output (seen on windows-latest before the install).
+  return execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `${command}; exit 0`], { encoding: 'utf8' }).trim();
 }
 
 /** The app's entry under HKCU\…\Uninstall (per-user install), or null. */
