@@ -52,6 +52,10 @@ contextBridge.exposeInMainWorld('pcgx', {
     ipcRenderer.on('update:state', (_e, s) => cb(s));
   },
   openExternal: (url: string) => invoke('shell:openExternal', url),
+  // 2.4 B: graphics layer of the export
+  gfxOpen: (args: unknown) => invoke('gfx:open', args),
+  gfxFrame: (id: number, t: number) => invoke('gfx:frame', id, t),
+  gfxClose: (id: number) => invoke('gfx:close', id),
   onBeforeClose: (cb: () => Promise<void> | void) => {
     ipcRenderer.removeAllListeners('app:before-close');
     ipcRenderer.on('app:before-close', async () => {

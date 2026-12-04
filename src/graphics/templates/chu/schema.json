@@ -1,0 +1,697 @@
+{
+ "version": 1,
+ "params": [
+  {
+   "key": "text",
+   "label": "Chữ (Enter = xuống dòng)",
+   "type": "richtext",
+   "default": "Nhập chữ ở đây",
+   "group": "Nội dung",
+   "help": "Định dạng từng đoạn: [b]đậm[/b], [i]nghiêng[/i], [c=#ffcc00]màu[/c], [f=Playfair Display]font[/f], [s=1.5]cỡ[/s], [hl]hộp đánh dấu[/hl], [del]gạch ngang[/del]. Bôi đen chữ rồi bấm nút trên thanh công cụ."
+  },
+  {
+   "key": "font",
+   "label": "Font",
+   "type": "font",
+   "default": "Be Vietnam Pro",
+   "group": "Font"
+  },
+  {
+   "key": "weight",
+   "label": "Độ đậm",
+   "type": "select",
+   "default": "800",
+   "group": "Font",
+   "options": [
+    {
+     "value": "300",
+     "label": "Mảnh (300)"
+    },
+    {
+     "value": "400",
+     "label": "Thường (400)"
+    },
+    {
+     "value": "500",
+     "label": "Vừa (500)"
+    },
+    {
+     "value": "600",
+     "label": "Hơi đậm (600)"
+    },
+    {
+     "value": "700",
+     "label": "Đậm (700)"
+    },
+    {
+     "value": "800",
+     "label": "Rất đậm (800)"
+    },
+    {
+     "value": "900",
+     "label": "Đen (900)"
+    }
+   ]
+  },
+  {
+   "key": "italic",
+   "label": "Nghiêng",
+   "type": "bool",
+   "default": false,
+   "group": "Font"
+  },
+  {
+   "key": "size",
+   "label": "Cỡ chữ",
+   "type": "number",
+   "default": 96,
+   "group": "Font",
+   "min": 12,
+   "max": 400,
+   "step": 1,
+   "unit": "px"
+  },
+  {
+   "key": "color",
+   "label": "Màu chữ",
+   "type": "color",
+   "default": "#ffffff",
+   "group": "Font"
+  },
+  {
+   "key": "uppercase",
+   "label": "VIẾT HOA",
+   "type": "bool",
+   "default": false,
+   "group": "Font"
+  },
+  {
+   "key": "letterSpacing",
+   "label": "Giãn chữ",
+   "type": "number",
+   "default": 0,
+   "group": "Font",
+   "min": -10,
+   "max": 50,
+   "step": 1,
+   "unit": "%"
+  },
+  {
+   "key": "lineHeight",
+   "label": "Giãn dòng",
+   "type": "number",
+   "default": 1.15,
+   "group": "Font",
+   "min": 0.8,
+   "max": 2,
+   "step": 0.05
+  },
+  {
+   "key": "align",
+   "label": "Căn lề",
+   "type": "select",
+   "default": "center",
+   "group": "Font",
+   "options": [
+    {
+     "value": "left",
+     "label": "Trái"
+    },
+    {
+     "value": "center",
+     "label": "Giữa"
+    },
+    {
+     "value": "right",
+     "label": "Phải"
+    }
+   ]
+  },
+  {
+   "key": "hlColor",
+   "label": "Màu hộp đánh dấu",
+   "type": "color",
+   "default": "#F2E36B",
+   "group": "Hiệu ứng",
+   "help": "Màu của [hl]…[/hl], quét đánh dấu và karaoke."
+  },
+  {
+   "key": "hlText",
+   "label": "Màu chữ trong hộp",
+   "type": "color",
+   "default": "#111111",
+   "group": "Hiệu ứng"
+  },
+  {
+   "key": "outline",
+   "label": "Viền chữ",
+   "type": "number",
+   "default": 0,
+   "group": "Hiệu ứng",
+   "min": 0,
+   "max": 20,
+   "step": 0.5,
+   "unit": "px"
+  },
+  {
+   "key": "outlineColor",
+   "label": "Màu viền",
+   "type": "color",
+   "default": "#000000",
+   "group": "Hiệu ứng",
+   "showIf": {
+    "key": "outline",
+    "not": [
+     0
+    ]
+   }
+  },
+  {
+   "key": "shadow",
+   "label": "Bóng đổ",
+   "type": "number",
+   "default": 0.35,
+   "group": "Hiệu ứng",
+   "min": 0,
+   "max": 1,
+   "step": 0.05
+  },
+  {
+   "key": "shadowColor",
+   "label": "Màu bóng",
+   "type": "color",
+   "default": "#000000",
+   "group": "Hiệu ứng"
+  },
+  {
+   "key": "glow",
+   "label": "Phát sáng",
+   "type": "number",
+   "default": 0,
+   "group": "Hiệu ứng",
+   "min": 0,
+   "max": 60,
+   "step": 1,
+   "unit": "px"
+  },
+  {
+   "key": "glowColor",
+   "label": "Màu phát sáng",
+   "type": "color",
+   "default": "#ffffff",
+   "group": "Hiệu ứng",
+   "showIf": {
+    "key": "glow",
+    "not": [
+     0
+    ]
+   }
+  },
+  {
+   "key": "gradient",
+   "label": "Chữ gradient",
+   "type": "bool",
+   "default": false,
+   "group": "Hiệu ứng"
+  },
+  {
+   "key": "gradTo",
+   "label": "Màu gradient thứ hai",
+   "type": "color",
+   "default": "#ffb36b",
+   "group": "Hiệu ứng",
+   "showIf": {
+    "key": "gradient",
+    "in": [
+     true
+    ]
+   }
+  },
+  {
+   "key": "gradAngle",
+   "label": "Góc gradient",
+   "type": "number",
+   "default": 90,
+   "group": "Hiệu ứng",
+   "min": 0,
+   "max": 360,
+   "step": 5,
+   "unit": "°",
+   "showIf": {
+    "key": "gradient",
+    "in": [
+     true
+    ]
+   }
+  },
+  {
+   "key": "box",
+   "label": "Hộp nền",
+   "type": "select",
+   "default": "none",
+   "group": "Hiệu ứng",
+   "options": [
+    {
+     "value": "none",
+     "label": "Không"
+    },
+    {
+     "value": "box",
+     "label": "Hộp bo góc"
+    },
+    {
+     "value": "pill",
+     "label": "Viên thuốc (pill)"
+    },
+    {
+     "value": "line",
+     "label": "Theo dòng"
+    },
+    {
+     "value": "word",
+     "label": "Từng từ"
+    }
+   ]
+  },
+  {
+   "key": "boxColor",
+   "label": "Màu hộp nền",
+   "type": "color",
+   "default": "#000000",
+   "group": "Hiệu ứng",
+   "showIf": {
+    "key": "box",
+    "not": [
+     "none"
+    ]
+   }
+  },
+  {
+   "key": "boxOpacity",
+   "label": "Độ đục hộp nền",
+   "type": "number",
+   "default": 0.6,
+   "group": "Hiệu ứng",
+   "min": 0,
+   "max": 1,
+   "step": 0.05,
+   "showIf": {
+    "key": "box",
+    "not": [
+     "none"
+    ]
+   }
+  },
+  {
+   "key": "boxRadius",
+   "label": "Bo góc hộp",
+   "type": "number",
+   "default": 18,
+   "group": "Hiệu ứng",
+   "min": 0,
+   "max": 80,
+   "step": 1,
+   "unit": "px",
+   "showIf": {
+    "key": "box",
+    "not": [
+     "none"
+    ]
+   }
+  },
+  {
+   "key": "boxPad",
+   "label": "Lề trong hộp",
+   "type": "number",
+   "default": 24,
+   "group": "Hiệu ứng",
+   "min": 0,
+   "max": 80,
+   "step": 1,
+   "unit": "px",
+   "showIf": {
+    "key": "box",
+    "not": [
+     "none"
+    ]
+   }
+  },
+  {
+   "key": "strikeColor",
+   "label": "Màu gạch ngang",
+   "type": "color",
+   "default": "#ff4d4f",
+   "group": "Hiệu ứng"
+  },
+  {
+   "key": "x",
+   "label": "Ngang",
+   "type": "number",
+   "default": 50,
+   "group": "Vị trí",
+   "min": -20,
+   "max": 120,
+   "step": 0.5,
+   "unit": "%"
+  },
+  {
+   "key": "y",
+   "label": "Dọc",
+   "type": "number",
+   "default": 50,
+   "group": "Vị trí",
+   "min": -20,
+   "max": 120,
+   "step": 0.5,
+   "unit": "%"
+  },
+  {
+   "key": "width",
+   "label": "Bề rộng khối chữ",
+   "type": "number",
+   "default": 86,
+   "group": "Vị trí",
+   "min": 10,
+   "max": 100,
+   "step": 1,
+   "unit": "%"
+  },
+  {
+   "key": "rotate",
+   "label": "Xoay",
+   "type": "number",
+   "default": 0,
+   "group": "Vị trí",
+   "min": -45,
+   "max": 45,
+   "step": 0.5,
+   "unit": "°"
+  },
+  {
+   "key": "textAnim",
+   "label": "Hoạt ảnh chữ",
+   "type": "select",
+   "default": "blur",
+   "group": "Hoạt ảnh chữ",
+   "options": [
+    {
+     "value": "none",
+     "label": "Không"
+    },
+    {
+     "value": "blur",
+     "label": "Mờ → nét"
+    },
+    {
+     "value": "slideUp",
+     "label": "Trượt lên"
+    },
+    {
+     "value": "pop",
+     "label": "Bật (pop)"
+    },
+    {
+     "value": "typewriter",
+     "label": "Gõ chữ"
+    },
+    {
+     "value": "sweep",
+     "label": "Quét đánh dấu"
+    },
+    {
+     "value": "strike",
+     "label": "Gạch ngang vẽ dần"
+    },
+    {
+     "value": "count",
+     "label": "Đếm số"
+    },
+    {
+     "value": "karaoke",
+     "label": "Karaoke"
+    }
+   ]
+  },
+  {
+   "key": "animBy",
+   "label": "Theo",
+   "type": "select",
+   "default": "word",
+   "group": "Hoạt ảnh chữ",
+   "options": [
+    {
+     "value": "word",
+     "label": "Từng từ"
+    },
+    {
+     "value": "char",
+     "label": "Từng ký tự"
+    },
+    {
+     "value": "line",
+     "label": "Từng dòng"
+    }
+   ],
+   "showIf": {
+    "key": "textAnim",
+    "in": [
+     "blur",
+     "slideUp",
+     "pop"
+    ]
+   }
+  },
+  {
+   "key": "stagger",
+   "label": "Cách nhau",
+   "type": "number",
+   "default": 0.08,
+   "group": "Hoạt ảnh chữ",
+   "min": 0,
+   "max": 0.6,
+   "step": 0.01,
+   "unit": "s"
+  },
+  {
+   "key": "textDur",
+   "label": "Độ dài mỗi bước",
+   "type": "number",
+   "default": 0.45,
+   "group": "Hoạt ảnh chữ",
+   "min": 0.05,
+   "max": 3,
+   "step": 0.05,
+   "unit": "s"
+  },
+  {
+   "key": "textDelay",
+   "label": "Bắt đầu sau",
+   "type": "number",
+   "default": 0,
+   "group": "Hoạt ảnh chữ",
+   "min": 0,
+   "max": 10,
+   "step": 0.05,
+   "unit": "s"
+  },
+  {
+   "key": "in",
+   "label": "Vào",
+   "type": "select",
+   "default": "fade",
+   "group": "Vào / nhấn / ra",
+   "options": [
+    {
+     "value": "none",
+     "label": "Không"
+    },
+    {
+     "value": "fade",
+     "label": "Hiện dần"
+    },
+    {
+     "value": "blur",
+     "label": "Mờ → nét"
+    },
+    {
+     "value": "slideUp",
+     "label": "Trượt lên"
+    },
+    {
+     "value": "slideDown",
+     "label": "Trượt xuống"
+    },
+    {
+     "value": "slideLeft",
+     "label": "Trượt sang trái"
+    },
+    {
+     "value": "slideRight",
+     "label": "Trượt sang phải"
+    },
+    {
+     "value": "pop",
+     "label": "Bật (pop)"
+    },
+    {
+     "value": "zoom",
+     "label": "Thu nhỏ vào"
+    },
+    {
+     "value": "wipe",
+     "label": "Lau ngang"
+    }
+   ]
+  },
+  {
+   "key": "inDur",
+   "label": "Thời gian vào",
+   "type": "number",
+   "default": 0.3,
+   "group": "Vào / nhấn / ra",
+   "min": 0.05,
+   "max": 3,
+   "step": 0.05,
+   "unit": "s",
+   "showIf": {
+    "key": "in",
+    "not": [
+     "none"
+    ]
+   }
+  },
+  {
+   "key": "emph",
+   "label": "Nhấn",
+   "type": "select",
+   "default": "none",
+   "group": "Vào / nhấn / ra",
+   "options": [
+    {
+     "value": "none",
+     "label": "Không"
+    },
+    {
+     "value": "pulse",
+     "label": "Phập phồng"
+    },
+    {
+     "value": "shake",
+     "label": "Rung"
+    },
+    {
+     "value": "glow",
+     "label": "Phát sáng"
+    },
+    {
+     "value": "bounce",
+     "label": "Nảy"
+    },
+    {
+     "value": "wiggle",
+     "label": "Lắc"
+    }
+   ]
+  },
+  {
+   "key": "emphAt",
+   "label": "Nhấn lúc",
+   "type": "number",
+   "default": 1,
+   "group": "Vào / nhấn / ra",
+   "min": 0,
+   "max": 60,
+   "step": 0.1,
+   "unit": "s",
+   "showIf": {
+    "key": "emph",
+    "not": [
+     "none"
+    ]
+   }
+  },
+  {
+   "key": "emphDur",
+   "label": "Thời gian nhấn",
+   "type": "number",
+   "default": 0.6,
+   "group": "Vào / nhấn / ra",
+   "min": 0.1,
+   "max": 3,
+   "step": 0.05,
+   "unit": "s",
+   "showIf": {
+    "key": "emph",
+    "not": [
+     "none"
+    ]
+   }
+  },
+  {
+   "key": "out",
+   "label": "Ra",
+   "type": "select",
+   "default": "fade",
+   "group": "Vào / nhấn / ra",
+   "options": [
+    {
+     "value": "none",
+     "label": "Không"
+    },
+    {
+     "value": "fade",
+     "label": "Mờ dần"
+    },
+    {
+     "value": "blur",
+     "label": "Nét → mờ"
+    },
+    {
+     "value": "slideUp",
+     "label": "Trượt lên"
+    },
+    {
+     "value": "slideDown",
+     "label": "Trượt xuống"
+    },
+    {
+     "value": "slideLeft",
+     "label": "Trượt sang trái"
+    },
+    {
+     "value": "slideRight",
+     "label": "Trượt sang phải"
+    },
+    {
+     "value": "pop",
+     "label": "Thu nhỏ (pop)"
+    },
+    {
+     "value": "zoom",
+     "label": "Phóng to ra"
+    },
+    {
+     "value": "wipe",
+     "label": "Lau ngang"
+    }
+   ]
+  },
+  {
+   "key": "outDur",
+   "label": "Thời gian ra",
+   "type": "number",
+   "default": 0.3,
+   "group": "Vào / nhấn / ra",
+   "min": 0.05,
+   "max": 3,
+   "step": 0.05,
+   "unit": "s",
+   "showIf": {
+    "key": "out",
+    "not": [
+     "none"
+    ]
+   }
+  }
+ ]
+}

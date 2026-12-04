@@ -7,6 +7,8 @@ import { timelineDuration } from '../core/timeline';
 import type { ExportQuality, ExportResolution } from '../core/types';
 import { formatBytes } from '../core/format';
 import { electron } from '../platform/electron';
+import { items, subtitleStyle } from '../core/tracks';
+import { isHtmlPreset } from '../graphics/model';
 
 const RES: Array<{ id: ExportResolution; label: string }> = [
   { id: '720', label: '720p' },
@@ -36,6 +38,9 @@ export function ExportDialog() {
     useEditor.getState().commit('Đổi cài đặt xuất', (d) => ({ ...d, exportSettings: { ...d.exportSettings, ...patch } }));
   const upscale = settings.resolution !== 'source' && size.height > src.height;
   const desktop = !!electron();
+  // 2.4 B: the web version cannot capture the HTML graphics layer
+  const graphicCount = items(doc, 'graphic').filter((c) => c.start < dur).length;
+  const htmlSubs = settings.burnSubtitles && isHtmlPreset(subtitleStyle(doc)) && items(doc, 'subtitle').length > 0;
 
   return (
     <Modal
@@ -60,6 +65,19 @@ export function ExportDialog() {
         </>
       }
     >
+      {!desktop && (graphicCount > 0 || htmlSubs) && (
+        <div className="notice warn" data-testid="export-graphics-web" role="alert">
+          <b>Bản web không xuất được lớp đồ họa.</b>{' '}
+          {graphicCount > 0 && `Video xuất ra sẽ thiếu ${graphicCount} mục trên làn Đồ họa. `}
+          {htmlSubs && 'Phụ đề kiểu mới sẽ được vẽ theo kiểu Cổ điển. '}
+          Dùng bản Windows để xuất đủ đồ họa như lúc xem trước.
+        </div>
+      )}
+      {desktop && graphicCount > 0 && (
+        <p className="hint" data-testid="export-graphics-desktop">
+          Có {graphicCount} mục đồ họa: app chụp lớp đồ họa từng khung bằng một cửa sổ ẩn, nên xuất chậm hơn một chút ở đoạn có đồ họa.
+        </p>
+      )}
       <div className="field">
         <span className="field-label">Độ phân giải (theo cạnh ngắn)</span>
         <div className="chips">

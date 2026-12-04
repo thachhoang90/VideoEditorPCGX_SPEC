@@ -9,6 +9,7 @@ import type {
   ClipCrop,
   ClipMotionFx,
   ClipTransition,
+  GraphicClip,
   CropKeyframe,
   ImageClip,
   MediaAsset,
@@ -17,12 +18,15 @@ import type {
   ProjectDoc,
   ProjectFile,
   SubtitleCue,
+  SubtitlePreset,
+  SubtitleStyle,
   Track,
   Transcript,
+  UserFontRef,
 } from './types';
 import { PROJECT_SCHEMA_VERSION } from './types';
 import { clampSpeed, packTrack, uid } from './timeline';
-import { assignImageRows, DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks, MAX_IMAGE_ROWS } from './tracks';
+import { assignImageRows, DEFAULT_SUBTITLE_STYLE, defaultTracks, ensureTracks, MAX_GRAPHIC_ROWS, MAX_IMAGE_ROWS, resolveRows } from './tracks';
 import { clampPose, DEFAULT_OVERLAY_STYLE, MAX_OVERLAY_ROWS, resolveOverlayRows } from './overlay';
 
 export function newProject(name = 'Dự án mới'): ProjectDoc {
@@ -219,6 +223,12 @@ export function parseProject(text: string): ProjectFile {
           tracks.push({ id, kind: 'overlay', name: name || 'Video phủ', muted: !!t.muted, hidden: !!t.hidden, clips: clips.sort((a, b) => a.start - b.start) });
           break;
         }
+        case 'graphic': {
+          // 2.4 B: overlapping graphics of one row are moved to free rows (below)
+          const clips = list.map(parseGraphicClip).filter((c): c is GraphicClip => !!c);
+          tracks.push({ id, kind: 'graphic', name: name || 'Đồ họa', hidden: !!t.hidden, clips: clips.sort((a, b) => a.start - b.start) });
+          break;
+        }
         case 'subtitle':
           tracks.push({
             id,
@@ -226,7 +236,7 @@ export function parseProject(text: string): ProjectFile {
             name: name || 'Phụ đề',
             hidden: !!t.hidden,
             clips: list.map(parseCue).filter((c): c is SubtitleCue => !!c).sort((a, b) => a.start - b.start),
-            style: { ...DEFAULT_SUBTITLE_STYLE, ...(t.style && typeof t.style === 'object' ? t.style : {}) },
+            style: parseSubtitleStyle(t.style),
           });
           break;
         default:
@@ -239,6 +249,11 @@ export function parseProject(text: string): ProjectFile {
     }
   }
   tracks = ensureTracks(tracks).map(packTrack);
+  const graphics = tracks.find((t) => t.kind === 'graphic');
+  if (graphics?.clips.length) {
+    const tmp = resolveRows({ ...base, tracks }, 'graphic', graphics.clips.map((c) => c.id));
+    tracks = tmp.tracks;
+  }
   const assets: MediaAsset[] = (Array.isArray(migrated.assets) ? migrated.assets : []).map(parseAsset).filter((a: MediaAsset | null): a is MediaAsset => !!a);
 
   const src = migrated.source;
@@ -291,6 +306,8 @@ export function parseProject(text: string): ProjectFile {
     analysis: migrated.analysis && typeof migrated.analysis === 'object' ? migrated.analysis : undefined,
     transcript: migrated.transcript && Array.isArray(migrated.transcript.words) ? migrated.transcript : undefined,
   };
+  const fonts = parseFonts(migrated.fonts);
+  if (fonts.length) file.fonts = fonts;
   return file;
 }
 
@@ -304,7 +321,10 @@ export function parseProject(text: string): ProjectFile {
  * the clean-up log topic / sections / smooth and the reasons offscript /
  * manual (all optional). v4 → v5 (2.4): video assets, the "overlay" track
  * ("Video phủ") and source.proxyPath (all new, nothing to convert; older
- * files get an empty overlay track from ensureTracks).
+ * files get an empty overlay track from ensureTracks). v5 → v6 (2.4 B): the
+ * "graphic" track ("Đồ họa"), cue.emph, the subtitle style preset / accent /
+ * font / emphFont and the project's imported fonts (all new, nothing to
+ * convert; older files get an empty graphic track and the "classic" preset).
  */
 function migrate(raw: any, version: number): any {
   if (version < 2) return { ...raw, assets: raw.assets ?? [] };
@@ -351,7 +371,55 @@ function parseCue(v: any): SubtitleCue | null {
   const start = num(v.start, 'start', NaN);
   const end = num(v.end, 'end', NaN);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
-  return { id: str(v.id) || uid('s'), start: Math.max(0, start), end, text: str(v.text), ...(optStr(v.groupId) ? { groupId: v.groupId } : {}) };
+  const emph = Array.isArray(v.emph) ? Array.from(new Set(v.emph.filter((i: unknown) => Number.isInteger(i) && (i as number) >= 0 && (i as number) < 500) as number[])).sort((a, b) => a - b) : [];
+  return { id: str(v.id) || uid('s'), start: Math.max(0, start), end, text: str(v.text), ...(emph.length ? { emph } : {}), ...(optStr(v.groupId) ? { groupId: v.groupId } : {}) };
+}
+
+const PRESETS: SubtitlePreset[] = ['classic', 'highlight', 'serif', 'karaoke'];
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function parseSubtitleStyle(v: any): SubtitleStyle {
+  const st: SubtitleStyle = { ...DEFAULT_SUBTITLE_STYLE, ...(v && typeof v === 'object' ? v : {}) };
+  if (!PRESETS.includes(st.preset as SubtitlePreset)) delete st.preset;
+  if (st.accent !== undefined && !(typeof st.accent === 'string' && HEX.test(st.accent))) delete st.accent;
+  for (const k of ['font', 'emphFont'] as const) if (st[k] !== undefined && !(typeof st[k] === 'string' && st[k]!.trim() && st[k]!.length <= 80)) delete st[k];
+  return st;
+}
+
+const PARAM_KEY = /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/;
+
+/** 2.4 B: a graphic of the "Đồ họa" lane. Unknown templates are kept (shown as missing). */
+function parseGraphicClip(v: any): GraphicClip | null {
+  if (!v || typeof v !== 'object' || typeof v.templateId !== 'string' || !/^[a-z0-9-]{1,40}$/.test(v.templateId)) return null;
+  const params: GraphicClip['params'] = {};
+  if (v.params && typeof v.params === 'object') {
+    for (const [k, x] of Object.entries(v.params)) {
+      if (!PARAM_KEY.test(k)) continue;
+      if (typeof x === 'string') params[k] = x.slice(0, 4000);
+      else if (typeof x === 'number' && Number.isFinite(x)) params[k] = x;
+      else if (typeof x === 'boolean') params[k] = x;
+    }
+  }
+  return {
+    id: str(v.id) || uid('g'),
+    templateId: v.templateId,
+    start: Math.max(0, num(v.start, 'start', 0)),
+    duration: Math.min(600, Math.max(0.1, num(v.duration, 'duration', 3))),
+    row: Math.min(MAX_GRAPHIC_ROWS - 1, Math.max(0, Math.round(num(v.row, 'row', 0)))),
+    params,
+    ...(optStr(v.groupId) ? { groupId: v.groupId } : {}),
+  };
+}
+
+function parseFonts(v: any): UserFontRef[] {
+  if (!Array.isArray(v)) return [];
+  const out: UserFontRef[] = [];
+  for (const f of v) {
+    if (!f || typeof f !== 'object' || typeof f.family !== 'string' || !f.family.trim() || typeof f.hash !== 'string' || !/^[0-9a-f]{64}$/.test(f.hash)) continue;
+    if (out.some((x) => x.hash === f.hash)) continue;
+    out.push({ family: f.family.slice(0, 80), hash: f.hash, name: str(f.name, f.family).slice(0, 200) });
+  }
+  return out;
 }
 
 function parseCleanupLog(v: any): CleanupLog | undefined {

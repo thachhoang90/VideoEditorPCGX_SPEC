@@ -10,6 +10,7 @@ import { setAspectPreset, setFreeAspect } from '../state/actions';
 import { CropOverlay } from './CropOverlay';
 import { ImageOverlay } from './ImageOverlay';
 import { OverlayBoxes } from './OverlayBoxes';
+import { GraphicsLayer } from './GraphicsLayer';
 
 export function PreviewPanel() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -89,6 +90,7 @@ export function PreviewPanel() {
         {src ? (
           <div className="preview-box" style={{ width: boxW, height: boxH }}>
             <canvas ref={canvasRef} data-testid="preview-canvas" />
+            {viewMode === 'output' && <GraphicsLayer boxW={boxW} boxH={boxH} />}
             {viewMode === 'source' && <CropOverlay boxW={boxW} boxH={boxH} />}
             {viewMode === 'output' && <OverlayBoxes boxW={boxW} boxH={boxH} />}
             {viewMode === 'output' && <ImageOverlay boxW={boxW} boxH={boxH} />}

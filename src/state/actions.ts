@@ -3,18 +3,21 @@ import { findPreset, FREE_ASPECT_ID } from '../config/aspects';
 import { defaultExportName, outputFps, outputSize, videoBitrate, audioBitrate } from '../core/exportSettings';
 import { docFromFile, newProject, parseProject, ProjectParseError, serializeProject } from '../core/project';
 import { makeClip, mainClips, timelineDuration, withMainClips } from '../core/timeline';
-import type { AnalysisCache, ProjectDoc, SourceInfo } from '../core/types';
+import type { AnalysisCache, ProjectDoc, SourceInfo, UserFontRef } from '../core/types';
 import { formatDuration, formatSeconds } from '../core/format';
 import { engine } from '../media/player';
 import { hashHead, mediaUrl, matchesSource, probeSource, refName, refSize, SourceError, type SourceRef } from '../media/source';
 import { pickOutputSink, SaveCancelled } from '../media/outputSink';
-import { ExportCancelled, runExport, verifyOutput } from '../media/exportClient';
+import { ExportCancelled, runExport, verifyOutput, type GraphicsProvider } from '../media/exportClient';
+import { exportScene } from '../graphics/docScene';
+import { graphicsRanges, isHtmlPreset, sceneFamilies } from '../graphics/model';
+import { hostHtml } from '../graphics/host';
 import type { ExportJob } from '../media/exportTypes';
 import { assetById, getTrack, items, subtitleStyle } from '../core/tracks';
 import { overlaysInDrawOrder } from '../core/overlay';
 import { assetRuntime, forgetAsset, restoreAssets } from '../media/assets';
 import { SUBTITLE_FONT_FILES } from '../media/fonts';
-import { electron } from '../platform/electron';
+import { electron, type GfxStats } from '../platform/electron';
 import { idbGet, idbSet } from '../storage/idb';
 import { markSessionClean } from '../storage/autosave';
 import { startTask, toast, useEditor } from './store';
@@ -22,6 +25,7 @@ import { usePlayback } from './playback';
 import { ANALYSIS_TASK_LABEL, stopAnalysis } from './analysisActions';
 import { askChoice } from './choice';
 import { offerProxy } from './proxyActions';
+import { loadUserFonts, missingUserFonts, sceneFonts } from '../fonts/library';
 
 let revokeUrl: (() => void) | null = null;
 
@@ -280,6 +284,7 @@ export async function openProjectFromText(text: string, handle?: FileSystemFileH
     revokeUrl = null;
     useEditor.getState().loadDoc(docFromFile(file), { analysis: file.analysis, transcript: file.transcript });
     void restoreAssets(file.assets);
+    void warnMissingFonts(file.fonts);
     const needsVideo = !!file.source || file.tracks.some((t) => t.clips.length > 0);
     useEditor.setState({ sourceRef: null, sourceStatus: needsVideo ? 'missing' : 'none' });
     projectHandle = handle ?? null;
@@ -292,6 +297,15 @@ export async function openProjectFromText(text: string, handle?: FileSystemFileH
     const msg = e instanceof ProjectParseError ? e.message : (e as Error).message;
     toast('error', `Không mở được dự án: ${msg}`);
   }
+}
+
+/** 2.4 B: fonts imported on another computer are not in this app — say which (graphics fall back to Be Vietnam Pro). */
+async function warnMissingFonts(refs: UserFontRef[] | undefined): Promise<void> {
+  if (!refs?.length) return;
+  await loadUserFonts();
+  const miss = missingUserFonts(refs);
+  if (miss.length)
+    toast('warning', `Dự án dùng ${miss.length} font chưa có trong app: ${miss.map((f) => `"${f.family}" (${f.name})`).join(', ')}. Đồ họa dùng tạm Be Vietnam Pro; nhập lại file font qua nút "Nhập font" ở cột Thuộc tính.`, undefined, 12000);
 }
 
 /** Electron keeps absolute paths: reopen the source without asking. */
@@ -368,13 +382,17 @@ export async function exportVideo(): Promise<void> {
   }
   const audioTrack = doc.tracks.find((t) => t.kind === 'audio');
   let extras: Awaited<ReturnType<typeof exportExtras>>;
+  let gfx: Awaited<ReturnType<typeof prepareGraphics>>;
   try {
     extras = await exportExtras(doc);
+    gfx = await prepareGraphics(doc, size.width, size.height, duration, !!extras.subtitles);
+    if (gfx.subtitlesInGraphics) extras = { ...extras, subtitles: null };
   } catch (e) {
     await sink.abort();
     toast('error', (e as Error).message);
     return;
   }
+  const started = performance.now();
   const running = runExport(
     {
       source: sourceRef,
@@ -390,14 +408,18 @@ export async function exportVideo(): Promise<void> {
       audioBitrate: audioBitrate(doc.exportSettings.quality),
       includeAudio: src.hasAudio && !audioTrack?.muted,
       ...extras,
+      graphics: gfx.ranges ? { ranges: gfx.ranges } : null,
     },
     sink,
     (p, detail) => task.update(p, detail),
+    gfx.provider,
   );
   // the cancel button stops the encoder, then (desktop) the FFmpeg audio step
   const task = startTask(`Đang xuất ${size.width}×${size.height}…`, () => (postRunning ? void electron()?.toolsCancel() : running.cancel()));
   try {
     const result = await running.promise;
+    const encodeMs = performance.now() - started;
+    const capture = await gfx.close();
     task.setLabel('Đang kiểm tra file đầu ra…');
     task.update(null);
     const ref = await sink.readBack().catch(() => null);
@@ -408,7 +430,8 @@ export async function exportVideo(): Promise<void> {
       const text = `Đã xuất "${sink.location}": ${v.width}×${v.height}, ${formatSeconds(v.duration)}, ${v.hasAudio ? 'có âm thanh' : 'không có âm thanh'}.`;
       if (okDur && okSize) toast('success', text, undefined, 9000);
       else toast('warning', `${text} Kết quả lệch so với dự kiến (${size.width}×${size.height}, ${formatSeconds(duration)}).`, undefined, 12000);
-      const done: NonNullable<typeof lastExport> = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions, overlays: result.overlays };
+      const graphics = result.graphics ? { ...result.graphics, captureMs: Math.round(capture?.ms ?? 0), retries: capture?.retries ?? 0, scale: capture?.scale ?? 1 } : undefined;
+      const done: NonNullable<typeof lastExport> = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions, overlays: result.overlays, graphics, encodeMs: Math.round(encodeMs) };
       postRunning = true;
       // set when the file is final (after the FFmpeg audio step, desktop)
       lastExport = { ...done, ...(await postProcessAudio(sink.path, v.hasAudio, doc, task)) };
@@ -420,8 +443,56 @@ export async function exportVideo(): Promise<void> {
     else toast('error', `Xuất video thất bại: ${(e as Error).message}`);
   } finally {
     postRunning = false;
+    await gfx.close();
     task.done();
   }
+}
+
+/**
+ * 2.4 B: graphics layer of the export. Desktop: an offscreen window runs the
+ * graphics runtime and the worker asks it for each frame that has graphics
+ * (HTML subtitle presets included when subtitles are burned in). Web: no
+ * capture window — warn that the file will not have the graphics and that
+ * HTML subtitle presets are drawn in the classic style.
+ */
+async function prepareGraphics(
+  doc: ProjectDoc,
+  outW: number,
+  outH: number,
+  duration: number,
+  burnSubs: boolean,
+): Promise<{ ranges: Array<[number, number]> | null; provider?: GraphicsProvider; subtitlesInGraphics: boolean; close: () => Promise<GfxStats | null> }> {
+  const none = { ranges: null, subtitlesInGraphics: false, close: async () => null };
+  const el = electron();
+  const htmlSubs = burnSubs && isHtmlPreset(subtitleStyle(doc));
+  const transcript = useEditor.getState().transcript;
+  const canCapture = !!el?.gfxOpen && !!el.gfxFrame && !!el.gfxClose;
+  const scene = exportScene(doc, transcript, outW, outH, htmlSubs && canCapture);
+  scene.items = scene.items.filter((it) => it.start < duration);
+  const graphicCount = scene.items.filter((it) => it.kind === 'tpl').length;
+  if (!canCapture) {
+    if (graphicCount || htmlSubs) {
+      const parts = [graphicCount ? `thiếu ${graphicCount} mục đồ họa` : '', htmlSubs ? 'phụ đề vẽ theo kiểu Cổ điển' : ''].filter(Boolean);
+      toast('warning', `Bản web chưa xuất được lớp đồ họa. Trong video xuất ra: ${parts.join('; ')}. Dùng bản Windows để xuất đủ.`, undefined, 12000);
+    }
+    return none;
+  }
+  if (!scene.items.length) return none;
+  const { fonts, missing } = await sceneFonts(sceneFamilies(scene), 'base64');
+  if (missing.length) toast('warning', `Thiếu font ${missing.map((f) => `"${f}"`).join(', ')}: đồ họa dùng tạm Be Vietnam Pro.`, undefined, 9000);
+  let opened: { id: number; scale: number };
+  try {
+    opened = await el!.gfxOpen!({ html: hostHtml(), scene, fonts, width: outW, height: outH });
+  } catch (e) {
+    throw new Error(`Không mở được lớp đồ họa để xuất: ${(e as Error).message}`);
+  }
+  let closed: Promise<GfxStats | null> | null = null;
+  return {
+    ranges: graphicsRanges(scene),
+    provider: (t) => el!.gfxFrame!(opened.id, t),
+    subtitlesInGraphics: htmlSubs,
+    close: () => (closed ??= el!.gfxClose!(opened.id).catch(() => null)),
+  };
 }
 
 let postRunning = false;
@@ -536,5 +607,5 @@ async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 
 
 /** Last verified export (read by E2E tests and the export dialog). */
 export let lastExport:
-  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number }; denoised?: boolean })
+  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number }; denoised?: boolean; graphics?: { frames: number; empty: number; waitMs: number; captureMs: number; retries: number; scale: number }; encodeMs?: number })
   | null = null;

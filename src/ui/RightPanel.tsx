@@ -1,7 +1,7 @@
 // Properties of the selection. One item: full editor. Several items: the
 // controls apply to all of them at once (speed, volume, crop, zoom, …).
 import { useEffect, useRef, useState } from 'react';
-import { SlidersHorizontal, Info, Music, Image as ImageIcon, Captions, Trash, Upload, Download, Sparkles, BringToFront, SendToBack, Film, FlipHorizontal2, Link2, Sun, Contrast, Droplet, Layers } from 'lucide-react';
+import { SlidersHorizontal, Info, Music, Image as ImageIcon, Captions, Trash, Upload, Download, Sparkles, BringToFront, SendToBack, Film, FlipHorizontal2, Link2, Sun, Contrast, Droplet, Layers, Type } from 'lucide-react';
 import { useEditor, select, toast, type Selection, type SelKind } from '../state/store';
 import { usePlayback } from '../state/playback';
 import { clampSpeed, clipDuration, isImageClip, mainClips, trimClip, updateClips } from '../core/timeline';
@@ -13,6 +13,8 @@ import { defaultTransitionDur, TRANSITION_LABEL } from '../core/fx';
 import { deleteSelected } from './editActions';
 import { PropSection, SliderField, SpeedControl, TimeField } from './fields';
 import { OverlayEditor } from './OverlayEditor';
+import { GraphicEditor } from './GraphicEditor';
+import { SubtitlePresetTools, CueWordChips } from './SubtitlePresets';
 import { autoSubtitles, exportSrtFile, importSrtFile } from '../state/subtitleActions';
 
 const MODES: Array<{ id: CropMode; label: string; hint: string }> = [
@@ -24,10 +26,10 @@ const MODES: Array<{ id: CropMode; label: string; hint: string }> = [
 
 const NO_INTERVALS: Array<{ start: number; end: number }> = [];
 
-type PTab = 'video' | 'audio' | 'overlay' | 'image' | 'subtitle';
+type PTab = 'video' | 'audio' | 'overlay' | 'image' | 'graphic' | 'subtitle';
 
 function tabFor(kind: SelKind): PTab {
-  return kind === 'video' ? 'video' : kind === 'audio' || kind === 'music' ? 'audio' : kind === 'image' ? 'image' : kind === 'overlay' ? 'overlay' : 'subtitle';
+  return kind === 'video' ? 'video' : kind === 'audio' || kind === 'music' ? 'audio' : kind === 'image' ? 'image' : kind === 'overlay' ? 'overlay' : kind === 'graphic' ? 'graphic' : 'subtitle';
 }
 
 const PTABS: Array<{ id: PTab; label: string; icon: React.ReactNode }> = [
@@ -35,6 +37,7 @@ const PTABS: Array<{ id: PTab; label: string; icon: React.ReactNode }> = [
   { id: 'audio', label: 'Âm thanh', icon: <Music size={13} /> },
   { id: 'overlay', label: 'Video phủ', icon: <Layers size={13} /> },
   { id: 'image', label: 'Ảnh', icon: <ImageIcon size={13} /> },
+  { id: 'graphic', label: 'Đồ họa', icon: <Type size={13} /> },
   { id: 'subtitle', label: 'Phụ đề', icon: <Captions size={13} /> },
 ];
 
@@ -70,6 +73,8 @@ export function RightPanel() {
       ) : (
         <div className="hint">Chọn một mục trên làn Video phủ để chỉnh khung (cửa sổ macOS, điện thoại), bo góc, bóng, nghiêng 3D, keyframe vị trí/cỡ và âm lượng. Thêm video phụ ở tab Video bên trái (mục "Video phụ").</div>
       );
+  } else if (tab === 'graphic') {
+    body = selection?.kind === 'graphic' ? <GraphicEditor sel={selection} /> : <div className="hint">Chọn một mục trên làn Đồ họa để chỉnh chữ, font, hiệu ứng và hoạt ảnh. Thêm mẫu ở tab Đồ họa bên trái hoặc nút + ở đầu làn.</div>;
   } else if (tab === 'image') {
     body = selection?.kind === 'image' ? <ImageEditor sel={selection} /> : <div className="hint">Chọn một ảnh trên làn Ảnh để chỉnh vị trí, cỡ, độ đậm, lớp. Ảnh nằm trên làn Video thì chỉnh ở tab Video.</div>;
   } else {
@@ -677,6 +682,7 @@ function SubtitleEditor({ sel }: { sel: Selection }) {
             <span className="field-label">Nội dung (Enter để xuống dòng)</span>
             <textarea ref={textRef} rows={3} defaultValue={c0.text} key={c0.id + c0.text} onBlur={(e) => e.target.value !== c0.text && upd({ text: e.target.value }, 'Sửa phụ đề')} data-testid="cue-text" />
           </div>
+          <CueWordChips cue={c0} />
           <div className="row">
             <TimeField label="Bắt đầu" value={c0.start} fps={30} onCommit={(v) => upd({ start: Math.max(0, Math.min(v, c0.end - 0.1)) }, 'Đổi thời điểm phụ đề')} />
             <TimeField label="Kết thúc" value={c0.end} fps={30} onCommit={(v) => upd({ end: Math.max(c0.start + 0.1, v) }, 'Đổi thời điểm phụ đề')} />
@@ -735,6 +741,7 @@ function SubtitleTools({ compact }: { compact?: boolean }) {
       <label className="row" style={{ marginBottom: 8 }}>
         <input type="checkbox" checked={burn} onChange={(e) => st().commit('Đổi gắn phụ đề khi xuất', (d) => ({ ...d, exportSettings: { ...d.exportSettings, burnSubtitles: e.target.checked } }))} data-testid="burn-subs" /> Gắn phụ đề vào hình khi xuất
       </label>
+      <SubtitlePresetTools />
       <SliderField label={`Cỡ chữ: ${Math.round(style.size * 1000) / 10}% chiều cao`} min={0.025} max={0.1} step={0.001} value={style.size} onLive={(v) => setStyle({ size: v }, true)} commitLabel="Đổi cỡ chữ phụ đề" />
       <SliderField label={`Vị trí dọc: ${Math.round(style.posY * 100)}%`} min={0.05} max={0.95} step={0.005} value={style.posY} onLive={(v) => setStyle({ posY: v }, true)} commitLabel="Đổi vị trí phụ đề" />
       <div className="row wrap" style={{ marginBottom: 8 }}>

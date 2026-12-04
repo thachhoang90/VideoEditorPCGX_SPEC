@@ -59,6 +59,23 @@ export interface AppUpdateState {
   url?: string;
 }
 
+/** A frame of the graphics layer: the non-transparent box, BGRA premultiplied. */
+export interface GfxFrame {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  data: Uint8Array;
+}
+
+export interface GfxStats {
+  frames: number;
+  empty: number;
+  retries: number;
+  ms: number;
+  scale: number;
+}
+
 export interface PcgxBridge {
   isElectron: true;
   platform: string;
@@ -110,6 +127,10 @@ export interface PcgxBridge {
   updateInstall(): Promise<void>;
   onUpdateState(cb: (s: AppUpdateState) => void): void;
   openExternal(url: string): Promise<void>;
+  /** 2.4 B: graphics layer of the export (offscreen window in the main process). */
+  gfxOpen?(args: { html: string; scene: unknown; fonts: unknown; width: number; height: number }): Promise<{ id: number; scale: number }>;
+  gfxFrame?(id: number, t: number): Promise<GfxFrame | null>;
+  gfxClose?(id: number): Promise<GfxStats | null>;
 }
 
 declare global {

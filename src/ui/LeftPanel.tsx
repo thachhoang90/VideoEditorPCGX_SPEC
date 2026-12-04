@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Film, Upload, Music, Image as ImageIcon, ScanSearch, CircleCheck, Square, Sparkles, Wand2 } from 'lucide-react';
+import { Film, Upload, Music, Image as ImageIcon, ScanSearch, CircleCheck, Square, Sparkles, Wand2, Type } from 'lucide-react';
 import { AssetLibrary } from './AssetLibrary';
 import { useEditor } from '../state/store';
 import { importVideo } from '../state/actions';
@@ -9,8 +9,9 @@ import { ShortPanel } from './ShortPanel';
 import { ANALYSIS_TASK_LABEL, ANALYSIS_VERSION, startAnalysis, stopAnalysis } from '../state/analysisActions';
 import { AiOptionsList } from './AiOptionsList';
 import { CleanupPanel } from './CleanupPanel';
+import { GraphicsLibrary } from './GraphicsLibrary';
 
-type Tab = 'video' | 'audio' | 'image' | 'short' | 'edit';
+type Tab = 'video' | 'audio' | 'image' | 'graphic' | 'short' | 'edit';
 
 export function LeftPanel() {
   const [tab, setTab] = useState<Tab>('video');
@@ -28,6 +29,9 @@ export function LeftPanel() {
           </button>
           <button className={tab === 'image' ? 'on' : ''} onClick={() => setTab('image')} role="tab" data-testid="tab-image">
             <ImageIcon size={14} /> Ảnh{nImage ? ` (${nImage})` : ''}
+          </button>
+          <button className={tab === 'graphic' ? 'on' : ''} onClick={() => setTab('graphic')} role="tab" data-testid="tab-graphic" title="Mẫu đồ họa: chữ động, hộp đánh dấu, đếm số…">
+            <Type size={14} /> Đồ họa
           </button>
           <button className={tab === 'short' ? 'on' : ''} onClick={() => setTab('short')} role="tab" data-testid="tab-short" title="Chuyển video dài thành video ngắn (AI hoặc thủ công)">
             <Sparkles size={14} /> AI short video
@@ -47,6 +51,7 @@ export function LeftPanel() {
         )}
         {tab === 'audio' && <AssetLibrary kind="audio" />}
         {tab === 'image' && <AssetLibrary kind="image" />}
+        {tab === 'graphic' && <GraphicsLibrary />}
       </div>
       {tab === 'short' && (
         <>

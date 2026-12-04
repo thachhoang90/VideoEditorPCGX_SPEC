@@ -1,8 +1,9 @@
 // Minimal promise wrapper around IndexedDB (one key-value store per name).
 
 const DB_NAME = 'pcgx';
-const DB_VERSION = 2;
-const STORES = ['sessions', 'analysis', 'assets'] as const;
+const DB_VERSION = 3;
+// 2.4 B: "fonts" = fonts the user imported (key = SHA-256 of the file)
+const STORES = ['sessions', 'analysis', 'assets', 'fonts'] as const;
 export type StoreName = (typeof STORES)[number];
 
 let dbPromise: Promise<IDBDatabase> | null = null;
@@ -44,4 +45,9 @@ export function idbSet(store: StoreName, key: string, value: unknown): Promise<v
 
 export function idbDelete(store: StoreName, key: string): Promise<void> {
   return tx(store, 'readwrite', (s) => s.delete(key)).then(() => undefined);
+}
+
+/** Every value of a store. */
+export function idbAll<T>(store: StoreName): Promise<T[]> {
+  return tx<T[]>(store, 'readonly', (s) => s.getAll() as IDBRequest<T[]>);
 }

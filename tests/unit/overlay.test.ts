@@ -213,7 +213,7 @@ describe('geometry', () => {
 
 describe('project schema v5', () => {
   it('saves and reads overlays and video assets; v4 files get an empty overlay lane', () => {
-    expect(PROJECT_SCHEMA_VERSION).toBe(5);
+    expect(PROJECT_SCHEMA_VERSION).toBeGreaterThanOrEqual(5);
     let d: ProjectDoc = { ...newProject(), assets: [{ ...video, proxyPath: '/p/proxy.mp4', fps: 30, videoCodec: 'hevc' }] };
     d = addOverlayClip(d, applyEnter(clip({ frame: 'mac', frameTitle: 'Màn hình', tiltY: 12, border: 0.004, borderColor: '#ff0000' }), 'slide-up'));
     const back = parseProject(serializeProject(d));
@@ -228,7 +228,7 @@ describe('project schema v5', () => {
     expect(back.assets[0].hasAudio).toBe(true);
     const v4 = JSON.stringify({ version: 4, tracks: [{ id: 'v1', kind: 'video', clips: [{ sourceStart: 0, sourceEnd: 3 }] }] });
     const f = parseProject(v4);
-    expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'overlay', 'image', 'subtitle']);
+    expect(f.tracks.map((t) => t.kind)).toEqual(['video', 'audio', 'music', 'overlay', 'image', 'graphic', 'subtitle']);
     expect(items(f, 'overlay')).toEqual([]);
   });
 
@@ -257,7 +257,7 @@ describe('project schema v5', () => {
     expect(list[0].tiltX).toBe(60);
     expect(list[0].keyframes[0].ease).toBeUndefined();
     expect(list[1].row).toBe(1); // overlapped row 0
-    expect(() => parseProject(JSON.stringify({ ...raw, version: 6 }))).toThrow(/phiên bản 6/);
+    expect(() => parseProject(JSON.stringify({ ...raw, version: 7 }))).toThrow(/phiên bản 7/);
   });
 });
 

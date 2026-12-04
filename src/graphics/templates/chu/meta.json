@@ -1,0 +1,81 @@
+{
+  "id": "chu",
+  "name": "Chữ",
+  "group": "Chữ",
+  "description": "Khối chữ giàu định dạng: nhiều font, màu, hộp đánh dấu, viền, bóng, phát sáng, gradient; hoạt ảnh theo từ hoặc ký tự (mờ → nét, trượt lên, pop, gõ chữ, quét đánh dấu, gạch ngang, đếm số, karaoke).",
+  "defaultDuration": 3,
+  "sfx": "whoosh",
+  "license": "Mẫu của Video Editor PCGX (thsky), viết riêng cho app",
+  "source": "src/graphics/templates/chu",
+  "presets": [
+    {
+      "id": "hop-vang",
+      "name": "Hộp vàng (từ khóa)",
+      "params": {
+        "text": "[hl]quá đẳng cấp[/hl]",
+        "weight": 900,
+        "size": 118,
+        "hlColor": "#F2E36B",
+        "hlText": "#111111",
+        "shadow": 0,
+        "textAnim": "sweep",
+        "textDur": 0.35,
+        "in": "pop",
+        "inDur": 0.3,
+        "out": "fade",
+        "y": 50
+      }
+    },
+    {
+      "id": "serif-nhan",
+      "name": "Serif nhấn (2 tầng, mờ → nét)",
+      "params": {
+        "text": "tạo giao diện editor\n[f=Playfair Display][i][w=700][s=1.75]không tốn token[/s][/w][/i][/f]",
+        "font": "Be Vietnam Pro",
+        "weight": 600,
+        "size": 62,
+        "lineHeight": 1.12,
+        "shadow": 0.35,
+        "textAnim": "blur",
+        "animBy": "word",
+        "stagger": 0.14,
+        "textDur": 0.5,
+        "in": "none",
+        "out": "blur",
+        "outDur": 0.35,
+        "y": 62
+      }
+    },
+    {
+      "id": "tieu-de-pop",
+      "name": "Tiêu đề pop",
+      "params": { "text": "Chỉnh rồi render", "weight": 900, "size": 120, "uppercase": true, "textAnim": "pop", "stagger": 0.09, "textDur": 0.35, "in": "none", "shadow": 0.5, "emph": "pulse", "emphAt": 1.2 }
+    },
+    {
+      "id": "go-chu",
+      "name": "Gõ chữ",
+      "params": { "text": "Bấm gửi là xong…", "weight": 600, "size": 72, "textAnim": "typewriter", "stagger": 0.05, "in": "none", "box": "box", "boxColor": "#ffffff", "boxOpacity": 0.95, "color": "#111111", "shadow": 0 }
+    },
+    {
+      "id": "gach-ngang",
+      "name": "Gạch ngang vẽ dần",
+      "params": { "text": "[del]tốn hàng triệu token[/del]", "weight": 800, "size": 84, "textAnim": "strike", "textDelay": 0.5, "textDur": 0.5, "in": "fade" }
+    },
+    {
+      "id": "dem-so",
+      "name": "Đếm số",
+      "params": { "text": "20 đô", "weight": 900, "size": 160, "color": "#7ef0c8", "textAnim": "count", "textDur": 1.4, "in": "pop", "shadow": 0.4 },
+      "duration": 3
+    },
+    {
+      "id": "karaoke",
+      "name": "Karaoke",
+      "params": { "text": "từng chữ đổi màu theo lời nói", "weight": 800, "size": 76, "textAnim": "karaoke", "hlColor": "#F2E36B", "in": "fade", "out": "fade" }
+    },
+    {
+      "id": "gradient-sang",
+      "name": "Gradient phát sáng",
+      "params": { "text": "Nhanh gấp 3 lần", "weight": 900, "size": 110, "gradient": true, "color": "#ffd36b", "gradTo": "#ff6b9a", "glow": 18, "glowColor": "#ff9a6b", "textAnim": "slideUp", "in": "none" }
+    }
+  ]
+}

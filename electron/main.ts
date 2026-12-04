@@ -14,6 +14,7 @@ import { explainYtdlp, logTail as tail, supportsJsRuntimes } from './ytdlp';
 import { audioPost, autoUpdateYtdlp, cancelJob, checkYtdlp, findTool as findBundledTool, makeProxy, openToolsFolder, seedYtdlp, setWindowGetter, toolsStatus, updateYtdlp } from './tools';
 import { YT_MERGED_FORMAT, ytdlpMergeArgs } from './toolsCore';
 import { checkUpdate, downloadUpdate, initUpdater, installUpdate, updateState } from './updater';
+import { gfxClose, gfxCloseAll, gfxFrame, gfxOpen, type GfxOpenArgs } from './graphics';
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true, codeCache: true } },
@@ -149,6 +150,8 @@ function createWindow(): void {
   });
   win.on('closed', () => {
     win = null;
+    // hidden graphics windows of an export must not keep the app alive
+    gfxCloseAll();
   });
 }
 
@@ -288,6 +291,10 @@ function registerIpc(): void {
   });
   registerStyleIpc();
   registerToolsIpc();
+  // 2.4 B: graphics layer of the export (offscreen window, see graphics.ts)
+  handle('gfx:open', (a: GfxOpenArgs) => gfxOpen(a));
+  handle('gfx:frame', (id: number, t: number) => gfxFrame(Number(id), Number(t)));
+  handle('gfx:close', (id: number) => gfxClose(Number(id)));
   ipcMain.on('app:close-ready', () => {
     allowClose = true;
     win?.close();

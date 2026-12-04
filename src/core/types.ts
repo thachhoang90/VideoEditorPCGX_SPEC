@@ -1,7 +1,7 @@
 // Core data model. Everything here is plain JSON-serialisable data.
 // See docs/timeline-schema.md for the on-disk (.timeline.json) description.
 
-export const PROJECT_SCHEMA_VERSION = 5;
+export const PROJECT_SCHEMA_VERSION = 6;
 
 export type AspectPresetId = '9:16' | '3:4' | 'free' | (string & {});
 
@@ -211,8 +211,17 @@ export interface SubtitleCue {
   start: number;
   end: number;
   text: string;
+  /** 2.4 B: indices of the emphasised words (split on spaces / line breaks), for the HTML presets. */
+  emph?: number[];
   groupId?: string;
 }
+
+/**
+ * 2.4 B: look of the subtitles. "classic" = the canvas drawing of 2.3.8 (also
+ * exported by the web version); the others are drawn by the HTML graphics
+ * runtime, word by word (desktop export only).
+ */
+export type SubtitlePreset = 'classic' | 'highlight' | 'serif' | 'karaoke';
 
 export interface SubtitleStyle {
   /** Font size as a fraction of the output height. */
@@ -237,6 +246,13 @@ export interface SubtitleStyle {
   maxLines?: number;
   /** 2.3.8: words per line when cues are (re)built (overrides maxCharsPerLine when set). */
   wordsPerLine?: number;
+  /** 2.4 B: preset (default "classic"). */
+  preset?: SubtitlePreset;
+  /** 2.4 B: accent colour of the presets (highlight box, emphasised / spoken word). */
+  accent?: string;
+  /** 2.4 B: font family of the presets (emphasis font for "serif"). */
+  font?: string;
+  emphFont?: string;
 }
 
 export interface SubtitleTrack extends TrackBase {
@@ -318,7 +334,43 @@ export interface OverlayTrack extends TrackBase {
   clips: OverlayClip[];
 }
 
-export type Track = VideoTrack | LinkedAudioTrack | MusicTrack | ImageTrack | SubtitleTrack | OverlayTrack;
+// ---------------- 2.4 B: "Đồ họa" (HTML graphics lane) ----------------
+
+export type GraphicParamValue = string | number | boolean;
+
+/**
+ * One motion graphic: a template from src/graphics/templates/<templateId>
+ * (template.html + schema.json + meta.json) with its parameters. Drawn by the
+ * HTML graphics runtime above everything else (preview: sandboxed iframe;
+ * desktop export: offscreen window captured frame by frame).
+ */
+export interface GraphicClip {
+  id: string;
+  templateId: string;
+  start: number;
+  duration: number;
+  /** Layer in the lane (0 = bottom). Two graphics of a row never overlap in time. */
+  row: number;
+  /** Values of the template's schema.json parameters (missing = default). */
+  params: Record<string, GraphicParamValue>;
+  groupId?: string;
+}
+
+export interface GraphicTrack extends TrackBase {
+  kind: 'graphic';
+  clips: GraphicClip[];
+}
+
+/** 2.4 B: a font the user imported (.ttf / .otf / .woff / .woff2); the bytes stay in the app's storage. */
+export interface UserFontRef {
+  family: string;
+  /** SHA-256 of the file (hex), key in the font store. */
+  hash: string;
+  /** File name. */
+  name: string;
+}
+
+export type Track = VideoTrack | LinkedAudioTrack | MusicTrack | ImageTrack | SubtitleTrack | OverlayTrack | GraphicTrack;
 export type TrackKind = Track['kind'];
 export type TrackOf<K extends TrackKind> = Extract<Track, { kind: K }>;
 
@@ -534,6 +586,8 @@ export interface ProjectDoc {
   aiOptions: AiOption[];
   activeAiOptionId?: string;
   cleanupLog?: CleanupLog;
+  /** 2.4 B: imported fonts used by the project (name + hash; the files are in the app's font store). */
+  fonts?: UserFontRef[];
 }
 
 /** Full project file content (doc + caches). */

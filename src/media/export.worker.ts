@@ -34,7 +34,7 @@ import { isOverlayActive, overlayEnd, overlaySourceTime } from '../core/overlay'
 import { OverlayPainter } from '../core/overlayDraw';
 import { openInput } from './source';
 import { packPlanar, renderMix } from './audioMix';
-import type { ExportJob, ExportWorkerIn, ExportWorkerOut } from './exportTypes';
+import type { ExportJob, ExportWorkerIn, ExportWorkerOut, GfxFrameData } from './exportTypes';
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -50,10 +50,87 @@ self.onmessage = (e: MessageEvent<ExportWorkerIn>) => {
   if (msg.type === 'ack') {
     acks.get(msg.id)?.();
     acks.delete(msg.id);
+  } else if (msg.type === 'gfx') {
+    gfxWaiters.get(msg.id)?.(msg.frame);
+    gfxWaiters.delete(msg.id);
   } else if (msg.type === 'start') {
     run(msg.job).catch((err) => post({ type: 'error', message: err instanceof Error ? err.message : String(err) }));
   }
 };
+
+// ---- 2.4 B: graphics layer (desktop) ----
+const gfxWaiters = new Map<number, (f: GfxFrameData | null) => void>();
+let gfxSeq = 0;
+
+function requestGfx(t: number): Promise<GfxFrameData | null> {
+  const id = ++gfxSeq;
+  return new Promise((resolve) => {
+    gfxWaiters.set(id, resolve);
+    post({ type: 'gfx', id, t });
+  });
+}
+
+/**
+ * Frames of the HTML graphics layer, asked one or two ahead so the capture
+ * window works while this frame is encoded. A frame comes as the
+ * non-transparent box in BGRA with premultiplied alpha (offscreen bitmap,
+ * spike lesson 5): converted to RGBA straight alpha, then drawn source-over.
+ */
+class GraphicsLayer {
+  private pending = new Map<number, Promise<GfxFrameData | null>>();
+  private scratch = new OffscreenCanvas(1, 1);
+  private sctx = this.scratch.getContext('2d')!;
+  readonly stats = { frames: 0, empty: 0, waitMs: 0 };
+  constructor(
+    private ranges: Array<[number, number]>,
+    private fps: number,
+  ) {}
+  private active(k: number): boolean {
+    const t = k / this.fps;
+    return this.ranges.some(([a, b]) => t >= a - 1e-6 && t < b);
+  }
+  private ask(k: number): void {
+    if (!this.pending.has(k) && this.active(k)) this.pending.set(k, requestGfx(k / this.fps));
+  }
+  async draw(ctx: OffscreenCanvasRenderingContext2D, k: number): Promise<void> {
+    this.ask(k);
+    this.ask(k + 1);
+    const p = this.pending.get(k);
+    if (!p) return;
+    const t0 = performance.now();
+    const f = await p;
+    this.stats.waitMs += performance.now() - t0;
+    this.pending.delete(k);
+    this.stats.frames++;
+    if (!f) {
+      this.stats.empty++;
+      return;
+    }
+    const src = f.data;
+    const out = new Uint8ClampedArray(f.w * f.h * 4);
+    for (let i = 0; i < out.length; i += 4) {
+      const a = src[i + 3];
+      if (a === 0) continue;
+      if (a === 255) {
+        out[i] = src[i + 2];
+        out[i + 1] = src[i + 1];
+        out[i + 2] = src[i];
+      } else {
+        const m = 255 / a;
+        out[i] = src[i + 2] * m;
+        out[i + 1] = src[i + 1] * m;
+        out[i + 2] = src[i] * m;
+      }
+      out[i + 3] = a;
+    }
+    if (this.scratch.width < f.w || this.scratch.height < f.h) {
+      this.scratch.width = Math.max(this.scratch.width, f.w);
+      this.scratch.height = Math.max(this.scratch.height, f.h);
+    }
+    this.sctx.putImageData(new ImageData(out, f.w, f.h), 0, 0);
+    ctx.drawImage(this.scratch, 0, 0, f.w, f.h, f.x, f.y, f.w, f.h);
+  }
+}
 
 function sendChunk(chunk: StreamTargetChunk): Promise<void> {
   const id = ++chunkSeq;
@@ -279,6 +356,7 @@ async function run(job: ExportJob): Promise<void> {
       if (cue) drawSubtitle(ctx, cue.text, job.subtitles.style, job.outW, job.outH);
     }
   };
+  const gfx = job.graphics?.ranges.length ? new GraphicsLayer(job.graphics.ranges, fps) : null;
   const black = () => {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, job.outW, job.outH);
@@ -287,6 +365,7 @@ async function run(job: ExportJob): Promise<void> {
   const emit = async (k: number) => {
     if (overlays.length) await drawVideoOverlays(k);
     drawOverlays(k / fps);
+    if (gfx) await gfx.draw(ctx, k);
     await pumpAudio(k / fps + 1);
     await videoSource.add(k / fps, 1 / fps);
     frameIndex++;
@@ -386,5 +465,5 @@ async function run(job: ExportJob): Promise<void> {
   for (const o of job.overlays) o.bitmap?.close();
   overlayStats.drawn = painter.stats.drawn;
   overlayStats.tilted = painter.stats.tilted;
-  post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder, transitions: { ...tc.stats }, overlays: overlayStats });
+  post({ type: 'done', duration: totalFrames / fps, frames: totalFrames, audioEncoder, transitions: { ...tc.stats }, overlays: overlayStats, graphics: gfx ? { ...gfx.stats, waitMs: Math.round(gfx.stats.waitMs) } : undefined });
 }

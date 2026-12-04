@@ -1,17 +1,20 @@
 // Operations on the free-position tracks: added audio ("music"), image
 // overlays and subtitles. All immutable.
-import type { AudioClip, ImageClip, MediaAsset, OverlayClip, ProjectDoc, SubtitleCue, SubtitleStyle, Track, TrackKind, TrackOf } from './types';
+import type { AudioClip, GraphicClip, ImageClip, MediaAsset, OverlayClip, ProjectDoc, SubtitleCue, SubtitleStyle, Track, TrackKind, TrackOf } from './types';
 import { resolveOverlayRows, MAX_OVERLAY_ROWS } from './overlay';
 import { clamp, clampSpeed, uid } from './timeline';
 
-export type FreeKind = 'music' | 'image' | 'subtitle' | 'overlay';
-export type FreeItem = AudioClip | ImageClip | SubtitleCue | OverlayClip;
+export type FreeKind = 'music' | 'image' | 'subtitle' | 'overlay' | 'graphic';
+export type FreeItem = AudioClip | ImageClip | SubtitleCue | OverlayClip | GraphicClip;
 export interface FreeItemMap {
   music: AudioClip;
   image: ImageClip;
   subtitle: SubtitleCue;
   overlay: OverlayClip;
+  graphic: GraphicClip;
 }
+/** Lanes made of layers (rows) of items with start + duration. */
+export type RowKind = 'image' | 'graphic';
 
 export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
   size: 0.05,
@@ -31,6 +34,8 @@ export function defaultTracks(): Track[] {
     // 2.4: second videos / pictures in a card over the main video
     { id: 'o1', kind: 'overlay', name: 'Video phủ', clips: [] },
     { id: 'i1', kind: 'image', name: 'Ảnh', clips: [] },
+    // 2.4 B: HTML motion graphics (text, cards…), drawn above everything
+    { id: 'g1', kind: 'graphic', name: 'Đồ họa', clips: [] },
     { id: 's1', kind: 'subtitle', name: 'Phụ đề', clips: [], style: { ...DEFAULT_SUBTITLE_STYLE } },
   ];
 }
@@ -39,7 +44,7 @@ export function defaultTracks(): Track[] {
 export function ensureTracks(tracks: Track[]): Track[] {
   const out = tracks.slice();
   for (const t of defaultTracks()) if (!out.some((x) => x.kind === t.kind)) out.push(t);
-  const order: TrackKind[] = ['video', 'audio', 'music', 'overlay', 'image', 'subtitle'];
+  const order: TrackKind[] = ['video', 'audio', 'music', 'overlay', 'image', 'graphic', 'subtitle'];
   return out.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
 
@@ -127,7 +132,7 @@ export function duplicateItems(doc: ProjectDoc, kind: FreeKind, ids: string[]): 
   });
   const newIds = copies.map((c) => c.id);
   let next = withTrack(doc, kind, (t) => ({ ...t, clips: sortByStart([...(t.clips as FreeItem[]), ...copies]) }) as typeof t);
-  if (kind === 'image') next = resolveImageRows(next, newIds);
+  if (kind === 'image' || kind === 'graphic') next = resolveRows(next, kind, newIds);
   if (kind === 'overlay') next = withOverlayRows(next, newIds);
   return { doc: next, newIds };
 }
@@ -191,17 +196,25 @@ export function makeImageClip(asset: MediaAsset, start: number, duration: number
 /** Add an image; if its row is busy at that time it goes to the nearest free row. */
 export function addImageClip(doc: ProjectDoc, clip: ImageClip): ProjectDoc {
   const d = withTrack(doc, 'image', (t) => ({ ...t, clips: sortByStart([...t.clips, clip]) }));
-  return resolveImageRows(d, [clip.id]);
+  return resolveRows(d, 'image', [clip.id]);
 }
 
-// ---------- image rows (layers) ----------
+// ---------- rows (layers) of the image and graphics lanes ----------
 
 /** Rows of the image lane (layers). Row 0 is the bottom layer. */
 export const MAX_IMAGE_ROWS = 8;
+/** 2.4 B: rows of the "Đồ họa" lane. */
+export const MAX_GRAPHIC_ROWS = 8;
 const ROW_EPS = 1e-3;
 
-function clampRow(r: number): number {
-  return Math.min(MAX_IMAGE_ROWS - 1, Math.max(0, Math.round(Number.isFinite(r) ? r : 0)));
+type RowItem = { id: string; start: number; duration: number; row: number };
+
+function maxRows(kind: RowKind): number {
+  return kind === 'graphic' ? MAX_GRAPHIC_ROWS : MAX_IMAGE_ROWS;
+}
+
+function clampRowOf(r: number, max: number): number {
+  return Math.min(max - 1, Math.max(0, Math.round(Number.isFinite(r) ? r : 0)));
 }
 
 function timeOverlap(a: { start: number; duration: number }, b: { start: number; duration: number }): boolean {
@@ -209,16 +222,18 @@ function timeOverlap(a: { start: number; duration: number }, b: { start: number;
 }
 
 /** Number of rows in use (at least 1). */
-export function usedImageRows(clips: ImageClip[]): number {
+export function usedImageRows(clips: Array<Pick<RowItem, 'row'>>): number {
   return clips.reduce((m, c) => Math.max(m, (c.row ?? 0) + 1), 1);
 }
+export const usedRows = usedImageRows;
 
-/** Bottom layer first: the order in which images are drawn. */
+/** Bottom layer first: the order in which images / graphics are drawn. */
 export function imagesInDrawOrder<T extends Pick<ImageClip, 'row' | 'start'>>(clips: T[]): T[] {
   return clips.slice().sort((a, b) => (a.row ?? 0) - (b.row ?? 0) || a.start - b.start);
 }
+export const rowsInDrawOrder = imagesInDrawOrder;
 
-function rowFree(placed: ImageClip[], row: number, c: ImageClip): boolean {
+function rowFree(placed: RowItem[], row: number, c: RowItem): boolean {
   return !placed.some((p) => p.row === row && timeOverlap(p, c));
 }
 
@@ -226,72 +241,81 @@ function rowFree(placed: ImageClip[], row: number, c: ImageClip): boolean {
  * Nearest row (from `c.row`) where `c` does not overlap `placed`. Searches in
  * the preferred direction first, then the other way. Falls back to c.row.
  */
-function nearestFreeRow(placed: ImageClip[], c: ImageClip, prefer: 'up' | 'down'): number {
-  const r0 = clampRow(c.row);
+function nearestFreeRow(placed: RowItem[], c: RowItem, prefer: 'up' | 'down', max: number): number {
+  const r0 = clampRowOf(c.row, max);
   if (rowFree(placed, r0, c)) return r0;
   const up: number[] = [];
   const down: number[] = [];
-  for (let r = r0 + 1; r < MAX_IMAGE_ROWS; r++) up.push(r);
+  for (let r = r0 + 1; r < max; r++) up.push(r);
   for (let r = r0 - 1; r >= 0; r--) down.push(r);
   for (const r of prefer === 'up' ? [...up, ...down] : [...down, ...up]) if (rowFree(placed, r, c)) return r;
   return r0;
 }
 
 /**
- * Move the given images out of overlaps: each one that shares its row with
- * another image at the same time goes to the nearest free row.
+ * Move the given items out of overlaps: each one that shares its row with
+ * another item at the same time goes to the nearest free row.
  */
-export function resolveImageRows(doc: ProjectDoc, ids: string[], prefer: 'up' | 'down' = 'up'): ProjectDoc {
+export function resolveRows(doc: ProjectDoc, kind: RowKind, ids: string[], prefer: 'up' | 'down' = 'up'): ProjectDoc {
   const set = new Set(ids);
-  const list = items(doc, 'image');
+  const max = maxRows(kind);
+  const list = items(doc, kind) as RowItem[];
   const moving = imagesInDrawOrder(list.filter((c) => set.has(c.id)));
   if (!moving.length) return doc;
-  const placed = list.filter((c) => !set.has(c.id)).map((c) => ({ ...c, row: clampRow(c.row) }));
+  const placed = list.filter((c) => !set.has(c.id)).map((c) => ({ ...c, row: clampRowOf(c.row, max) }));
   const rows = new Map<string, number>();
   for (const c of moving) {
-    const r = nearestFreeRow(placed, { ...c, row: clampRow(c.row) }, prefer);
+    const r = nearestFreeRow(placed, { ...c, row: clampRowOf(c.row, max) }, prefer, max);
     rows.set(c.id, r);
     placed.push({ ...c, row: r });
   }
   if (moving.every((c) => c.row === rows.get(c.id))) return doc;
-  return withTrack(doc, 'image', (t) => ({ ...t, clips: t.clips.map((c) => (rows.has(c.id) && rows.get(c.id) !== c.row ? { ...c, row: rows.get(c.id)! } : c)) }));
+  return withTrack(doc, kind, (t) => ({ ...t, clips: (t.clips as RowItem[]).map((c) => (rows.has(c.id) && rows.get(c.id) !== c.row ? { ...c, row: rows.get(c.id)! } : c)) }) as typeof t);
 }
 
-/** Give rows to images of an older project (all on one row): overlapping ones are stacked, later ones on top. */
-export function assignImageRows(clips: ImageClip[]): ImageClip[] {
-  const placed: ImageClip[] = [];
+export function resolveImageRows(doc: ProjectDoc, ids: string[], prefer: 'up' | 'down' = 'up'): ProjectDoc {
+  return resolveRows(doc, 'image', ids, prefer);
+}
+
+/** Give rows to items of an older project (all on one row): overlapping ones are stacked, later ones on top. */
+export function assignImageRows<T extends RowItem>(clips: T[], max = MAX_IMAGE_ROWS): T[] {
+  const placed: T[] = [];
   for (const c of clips.slice().sort((a, b) => a.start - b.start)) {
     let r = 0;
-    while (r < MAX_IMAGE_ROWS - 1 && !rowFree(placed, r, c)) r++;
+    while (r < max - 1 && !rowFree(placed, r, c)) r++;
     placed.push({ ...c, row: r });
   }
   const byId = new Map(placed.map((c) => [c.id, c]));
   return clips.map((c) => byId.get(c.id)!);
 }
 
-/** Move images in time (dt, s) and across rows (dRow); collisions go to free rows. */
-export function moveImages(doc: ProjectDoc, ids: string[], dt: number, dRow: number): ProjectDoc {
-  let d = dt ? moveItems(doc, 'image', ids, dt) : doc;
+/** Move items in time (dt, s) and across rows (dRow); collisions go to free rows. */
+export function moveRowItems(doc: ProjectDoc, kind: RowKind, ids: string[], dt: number, dRow: number): ProjectDoc {
+  let d = dt ? moveItems(doc, kind, ids, dt) : doc;
   if (dRow) {
     const set = new Set(ids);
-    const sel = items(d, 'image').filter((c) => set.has(c.id));
+    const sel = (items(d, kind) as RowItem[]).filter((c) => set.has(c.id));
     if (!sel.length) return d;
     const lo = Math.min(...sel.map((c) => c.row));
     const hi = Math.max(...sel.map((c) => c.row));
-    const dr = Math.max(-lo, Math.min(MAX_IMAGE_ROWS - 1 - hi, Math.round(dRow)));
-    if (dr) d = updateItems(d, 'image', ids, (c: ImageClip) => ({ ...c, row: c.row + dr }));
+    const dr = Math.max(-lo, Math.min(maxRows(kind) - 1 - hi, Math.round(dRow)));
+    if (dr) d = updateItems(d, kind, ids, ((c: RowItem) => ({ ...c, row: c.row + dr })) as never);
   }
-  return resolveImageRows(d, ids, dRow < 0 ? 'down' : 'up');
+  return resolveRows(d, kind, ids, dRow < 0 ? 'down' : 'up');
+}
+
+export function moveImages(doc: ProjectDoc, ids: string[], dt: number, dRow: number): ProjectDoc {
+  return moveRowItems(doc, 'image', ids, dt, dRow);
 }
 
 /** "Đưa lên lớp trên" (+1) / "Đưa xuống lớp dưới" (-1). */
-export function shiftImageRows(doc: ProjectDoc, ids: string[], delta: 1 | -1): ProjectDoc {
-  return moveImages(doc, ids, 0, delta);
+export function shiftImageRows(doc: ProjectDoc, ids: string[], delta: 1 | -1, kind: RowKind = 'image'): ProjectDoc {
+  return moveRowItems(doc, kind, ids, 0, delta);
 }
 
-/** Free time range on the image's row around it (for edge trims that must not overlap a neighbour). */
-export function imageTrimBounds(doc: ProjectDoc, id: string): { min: number; max: number } {
-  const list = items(doc, 'image');
+/** Free time range on the item's row around it (for edge trims that must not overlap a neighbour). */
+export function rowTrimBounds(doc: ProjectDoc, kind: RowKind, id: string): { min: number; max: number } {
+  const list = items(doc, kind) as RowItem[];
   const c = list.find((x) => x.id === id);
   if (!c) return { min: 0, max: Infinity };
   let min = 0;
@@ -305,12 +329,29 @@ export function imageTrimBounds(doc: ProjectDoc, id: string): { min: number; max
   return { min, max };
 }
 
+export function imageTrimBounds(doc: ProjectDoc, id: string): { min: number; max: number } {
+  return rowTrimBounds(doc, 'image', id);
+}
+
+// ---------- graphics (2.4 B) ----------
+
+/** Add a graphic; if its row is busy at that time it goes to the nearest free row. */
+export function addGraphicClip(doc: ProjectDoc, clip: GraphicClip): ProjectDoc {
+  const d = withTrack(doc, 'graphic', (t) => ({ ...t, clips: sortByStart([...t.clips, clip]) }));
+  return resolveRows(d, 'graphic', [clip.id]);
+}
+
+/** Graphics shown at time t, bottom layer first. */
+export function graphicsAt(doc: ProjectDoc, t: number): GraphicClip[] {
+  return imagesInDrawOrder(items(doc, 'graphic').filter((c) => c.start <= t && t < c.start + c.duration));
+}
+
 // ---------- subtitles ----------
 
 export function setCues(doc: ProjectDoc, cues: Array<Omit<SubtitleCue, 'id'> & { id?: string }>): ProjectDoc {
   return withTrack(doc, 'subtitle', (t) => ({
     ...t,
-    clips: sortByStart(cues.map((c) => ({ id: c.id ?? uid('s'), start: c.start, end: Math.max(c.start + 0.1, c.end), text: c.text }))),
+    clips: sortByStart(cues.map((c) => ({ id: c.id ?? uid('s'), start: c.start, end: Math.max(c.start + 0.1, c.end), text: c.text, ...(c.emph?.length ? { emph: c.emph } : {}) }))),
   }));
 }
 

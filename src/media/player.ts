@@ -6,6 +6,7 @@ import { clipDuration, clipEnd, isImageClip, locate, mainClips, mainTrack, nextC
 import type { Clip, ProjectDoc } from '../core/types';
 import { assetById, cueAt, getTrack, imagesInDrawOrder, items, subtitleStyle } from '../core/tracks';
 import { drawImageClip, drawSubtitle } from '../core/overlays';
+import { isHtmlPreset } from '../graphics/model';
 import { isOverlayActive, overlayEnd, overlaySourceTime, overlaysInDrawOrder } from '../core/overlay';
 import { OverlayPainter } from '../core/overlayDraw';
 import { hasIncomingTransition, motionLayout, needsCapture } from '../core/fx';
@@ -537,7 +538,8 @@ class PreviewEngine {
         if (img && img.complete && img.naturalWidth) drawImageClip(ctx, img, img.naturalWidth, img.naturalHeight, im, W, H);
       }
     }
-    if (!getTrack(doc, 'subtitle')?.hidden) {
+    // 2.4 B: the HTML presets are drawn by the graphics layer (iframe) instead
+    if (!getTrack(doc, 'subtitle')?.hidden && !isHtmlPreset(subtitleStyle(doc))) {
       const cue = cueAt(items(doc, 'subtitle'), t);
       if (cue) drawSubtitle(ctx, cue.text, subtitleStyle(doc), W, H);
     }

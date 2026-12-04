@@ -383,6 +383,17 @@ input[type='checkbox'] {
   width: 100%;
   height: 100%;
 }
+/* 2.4 B: HTML graphics layer over the canvas (below the drag handles) */
+.graphics-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border: 0;
+  background: transparent;
+  color-scheme: normal;
+  pointer-events: none;
+  overflow: hidden;
+}
 .empty-stage {
   color: var(--muted);
   text-align: center;
@@ -965,6 +976,9 @@ details.advanced summary {
 }
 .free-item.overlay {
   background: #1f6a5a;
+}
+.free-item.graphic {
+  background: #7a2f5e;
 }
 .free-item .ov-kf {
   position: absolute;
@@ -1771,4 +1785,165 @@ pre.err-log {
   border: 0;
   border-top: 1px solid var(--border);
   margin: 14px 0 12px;
+}
+
+/* ---------------- 2.4 B: graphics library, properties, fonts ---------------- */
+.graphics-library .tpl-group {
+  margin-bottom: 14px;
+}
+.tpl-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+.tpl-card {
+  min-height: 40px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel-3);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: grab;
+}
+.tpl-card:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.tpl-card:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.rt-toolbar {
+  gap: 2px;
+  margin-bottom: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.rt-toolbar select {
+  height: 26px;
+  padding: 0 4px;
+  font-size: 12px;
+  width: auto;
+}
+.font-picker {
+  position: relative;
+}
+.font-picker-btn {
+  width: 100%;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.font-picker-btn .grow {
+  flex: 1;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.font-menu {
+  /* inline (not a popup): the properties column scrolls, a popup would be clipped by it */
+  margin-top: 4px;
+  max-height: 340px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 4px;
+}
+.font-group {
+  padding: 6px 8px 3px;
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.font-item {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+}
+.font-item.on,
+.font-item:hover {
+  background: var(--panel-3);
+}
+.font-item.on .font-name {
+  color: var(--accent);
+}
+.font-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 5px 8px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+.font-name {
+  font-size: 11px;
+  color: var(--text-2);
+}
+.font-sample {
+  font-size: 17px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.font-menu-foot {
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+  padding: 6px 4px 2px;
+}
+.word-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.word-br {
+  flex-basis: 100%;
+  height: 0;
+}
+.word-chip {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--panel-3);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.word-chip.on {
+  background: #f2e36b;
+  border-color: #f2e36b;
+  color: #1a1a1a;
+  font-weight: 600;
+}
+.sub-presets {
+  margin-bottom: 8px;
+}
+.notice.warn {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(245, 165, 36, 0.5);
+  border-radius: var(--radius);
+  background: rgba(245, 165, 36, 0.1);
+  color: var(--text);
+  line-height: 1.5;
+}
+.notice.warn b {
+  color: var(--warning);
 }

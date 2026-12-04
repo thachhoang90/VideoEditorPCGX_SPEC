@@ -31,14 +31,31 @@ export interface ExportJob {
   subtitles: { cues: SubtitleCue[]; style: SubtitleStyle } | null;
   /** Font files for the subtitle font inside the worker (subtitles, window titles of overlays). */
   fonts: Array<{ url: string; weight: string; unicodeRange?: string }>;
+  /**
+   * 2.4 B (desktop): time ranges (s) where the HTML graphics layer has
+   * something to draw. The worker asks the page for each of those frames
+   * ('gfx' message) and draws it above everything else. null = no graphics.
+   */
+  graphics?: { ranges: Array<[number, number]> } | null;
+}
+
+/** A frame of the graphics layer: the non-transparent box, BGRA premultiplied. */
+export interface GfxFrameData {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  data: Uint8Array;
 }
 
 export type ExportWorkerIn =
   | { type: 'start'; job: ExportJob }
-  | { type: 'ack'; id: number };
+  | { type: 'ack'; id: number }
+  | { type: 'gfx'; id: number; frame: GfxFrameData | null; error?: string };
 
 export type ExportWorkerOut =
   | { type: 'chunk'; id: number; position: number; data: Uint8Array }
   | { type: 'progress'; value: number; detail: string }
-  | { type: 'done'; duration: number; frames: number; audioEncoder: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number } }
+  | { type: 'gfx'; id: number; t: number }
+  | { type: 'done'; duration: number; frames: number; audioEncoder: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; graphics?: { frames: number; empty: number; waitMs: number } }
   | { type: 'error'; message: string };
