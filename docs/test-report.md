@@ -12,7 +12,7 @@ Môi trường như giai đoạn B: container Linux 4 vCPU Xeon 2,1 GHz, không 
 | Smoke Electron giai đoạn C `tests/electron-smoke-gfxc.cjs` (Linux, xvfb) | **26/26 đạt** (3 lượt, lượt 3 trên mã cuối cùng, sau E2E) |
 | Smoke Electron giai đoạn B `tests/electron-smoke-gfx.cjs` (chạy lại trên mã mới) | **12/12 đạt** |
 | Smoke Electron gốc và 2.4 A (`electron-smoke.cjs`, `electron-smoke-24.cjs`) | Đạt (smoke gốc thoát mã 0; smoke 2.4 19/19) |
-| Workflow Windows `windows.yml` | Lượt 47332770259 (commit `dfd22fd`): **14/15**. Bài thử cài báo lỗi "Chạy app đã cài": không tìm thấy nút tên "Cài đặt". Cửa sổ app trên máy CI hẹp hơn 1320 px, chữ "Cài đặt" bị ẩn, nên tên của nút thành dòng chú thích. Sửa: gắn `aria-label` cố định cho các nút có chữ ẩn / rút gọn; E2E `g12` kiểm tra tên nút ở cả 4 cỡ màn hình. Kết quả lượt chạy lại ghi ở dưới |
+| Workflow Windows `windows.yml` | Lượt 47332770259 (commit `dfd22fd`): **14/15**. Bài thử cài báo lỗi "Chạy app đã cài": không tìm thấy nút tên "Cài đặt". Cửa sổ app trên máy CI hẹp hơn 1320 px, chữ "Cài đặt" bị ẩn, nên tên của nút thành dòng chú thích. Sửa: gắn `aria-label` cố định cho các nút có chữ ẩn / rút gọn; E2E `g12` kiểm tra tên nút ở cả 4 cỡ màn hình. Lượt chạy lại 47335294826 (commit `98bd0d4`): **đạt**. Gồm typecheck, unit (229 đạt, 2 bài cần FFmpeg trong PATH được bỏ qua như các lượt trước), build bộ cài 2.4.0 + bản lite, và thử cài → chạy → cập nhật → gỡ **14/14**. Bài thử cài vẫn là bài của giai đoạn A: **chưa xuất video có đồ họa / bố cục trên Windows** |
 | Ảnh thu nhỏ `node scripts/gen-thumbs.mjs --check` | Đạt: 55/55 mục có ảnh, không thừa ảnh |
 | Trình kiểm tra mẫu | 34/34 mẫu hợp lệ, 21 kiểu có sẵn giải được tham số; `tpl-problems` không hiện |
 

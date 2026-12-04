@@ -127,7 +127,7 @@ Thiết kế theo kế hoạch mục 2 (danh mục thành phần) và 5.2 (bố 
 
 ## 5. Kết quả kiểm thử
 
-Xem `docs/test-report.md` mục 2.4-C, 2.4-B và 2.4-A. Tóm tắt giai đoạn C: typecheck đạt, unit 231/231, E2E 43/43, smoke Electron giai đoạn C 26/26 (dựng lại 2 đoạn 15 giây theo 2 bộ, so 1:1 9 khung: 8 mẫu + 4 bố cục), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 đạt. Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
+Xem `docs/test-report.md` mục 2.4-C, 2.4-B và 2.4-A. Tóm tắt giai đoạn C: typecheck đạt, unit 231/231, E2E 43/43, smoke Electron giai đoạn C 26/26 (dựng lại 2 đoạn 15 giây theo 2 bộ, so 1:1 9 khung: 8 mẫu + 4 bố cục), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 đạt; workflow Windows lượt 47335294826 đạt (thử cài 14/14). Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
 
 ```bash
 npm ci && npm run gen:fixtures && npm run build
