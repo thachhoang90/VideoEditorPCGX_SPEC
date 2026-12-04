@@ -1,7 +1,7 @@
 {
   "name": "video-editor-pcgx",
   "productName": "Video Editor PCGX - thsky",
-  "version": "2.3.8",
+  "version": "2.4.0",
   "private": true,
   "description": "Chuyển video ngang dài thành video dọc ngắn (Shorts, TikTok, Reels) ngay trong trình duyệt",
   "author": "thsky",
