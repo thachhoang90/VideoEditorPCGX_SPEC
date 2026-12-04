@@ -46,6 +46,8 @@ export interface ExportJob {
   /** 2.4 D: sound effects lane (not muted) and the decoded user sounds it plays (by SHA-256). */
   sfx?: SfxClip[];
   userSounds?: Record<string, PcmSound>;
+  /** 2.4 D: crossfade at the cuts of the original audio (ms, undefined = 16) and the source length bounding the handles. */
+  xfade?: { ms?: number; sourceDuration: number };
 }
 
 /** A frame of the graphics layer: the non-transparent box, BGRA premultiplied. */

@@ -10,6 +10,7 @@ import { cropCenter } from '../core/crop';
 import { assetById, items, itemEnd, MAX_IMAGE_ROWS, resolveImageRows, setSubtitleStyle, shiftImageRows, subtitleStyle, updateItems } from '../core/tracks';
 import type { AudioClip, Clip, ClipAdjust, ClipTransition, CropMode, ImageClip, SubtitleCue } from '../core/types';
 import { defaultTransitionDur, TRANSITION_LABEL } from '../core/fx';
+import { DEFAULT_XFADE_MS } from '../core/xfade';
 import { deleteSelected } from './editActions';
 import { PropSection, SliderField, SpeedControl, TimeField } from './fields';
 import { OverlayEditor } from './OverlayEditor';
@@ -461,6 +462,7 @@ function AudioSegEditor({ ids: idsIn }: { ids: string[] }) {
   const clips = allClips.filter((c) => idsIn.includes(c.id) && !isImageClip(c));
   const ids = clips.map((c) => c.id);
   const muted = useEditor((s) => !!s.doc.tracks.find((t) => t.kind === 'audio')?.muted);
+  const xfadeMs = useEditor((s) => s.doc.audio?.xfadeMs ?? DEFAULT_XFADE_MS);
   if (!clips.length) return <div className="hint">Không còn đoạn nào được chọn.</div>;
   const c0 = clips[0];
   const multi = clips.length > 1;
@@ -497,6 +499,19 @@ function AudioSegEditor({ ids: idsIn }: { ids: string[] }) {
         note="Âm thanh gốc gắn với hình: đổi tốc độ áp cho cả đoạn (hình + tiếng) để không lệch tiếng. Âm thanh tải lên ở làn Âm thanh thêm có tốc độ riêng."
         onCommit={(v, live) => (live ? st().liveUpdate((d) => updateClips(d, ids, { speed: clampSpeed(v) })) : st().commit(label('Đổi tốc độ'), (d) => updateClips(d, ids, { speed: clampSpeed(v) })))}
       />
+      <SliderField
+        label={`Hòa âm ở điểm cắt: ${xfadeMs ? `${xfadeMs} ms` : 'tắt'}`}
+        min={0}
+        max={40}
+        step={1}
+        value={xfadeMs}
+        onLive={(v) => st().liveUpdate((d) => ({ ...d, audio: { ...d.audio, xfadeMs: Math.round(v) } }))}
+        commitLabel="Đổi độ dài hòa âm ở điểm cắt"
+        testId="xfade-ms"
+      />
+      <p className="hint" style={{ marginTop: -4 }}>
+        Áp cho mọi điểm cắt của âm thanh gốc (cả dự án): tiếng đoạn trước kéo dài thêm vài mili giây rồi nhỏ dần, đoạn sau to dần (cân công suất), hết tiếng &quot;bụp&quot; mà không lệch khẩu hình. Nên để 10–20 ms; 0 = tắt.
+      </p>
       <div className="field" data-testid="audio-offset-box">
         <span className="field-label row">
           <Link2 size={13} /> Vị trí âm thanh so với hình

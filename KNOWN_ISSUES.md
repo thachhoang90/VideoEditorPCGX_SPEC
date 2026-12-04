@@ -187,3 +187,24 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
 - **Màu của các bộ mới** chưa thử trên nhiều loại video. Video quá sáng (tường trắng bệnh viện) làm thẻ trắng của bộ Trắng – Xanh y tế ít nổi; nên bật "Làm mờ video nền" hoặc tăng độ tối ở nhóm "Video nền khi hiện".
 - **Cửa sổ app**: trên màn hình nhỏ hơn 1440×900 (vùng làm việc), app mở ở chế độ phóng to. Chưa thử trên Windows thật.
 
+
+## 16. Giới hạn của giai đoạn D (2.4, âm thanh)
+
+- **Hạ nhạc khi có giọng**:
+  - "Giọng" là mọi âm thanh to hơn ngưỡng trong âm thanh gốc (và các đoạn đánh dấu "Đây là giọng đọc"). App không phân biệt lời nói với tiếng động, tiếng nhạc có sẵn trong video gốc; video gốc ồn hoặc có nhạc nền thì nhạc thêm vào bị hạ gần như suốt. Khi đó tăng **Ngưỡng giọng** (ví dụ −30 dBFS) hoặc tắt hạ nhạc cho đoạn đó.
+  - Mức giọng được đo một lần cho mỗi video nguồn (vài giây, chạy nền) rồi giữ trong bộ nhớ. Lần đầu bấm phát ngay sau khi thêm nhạc có thể chưa hạ cho tới khi đo xong; file xuất luôn đợi đo xong.
+  - Âm thanh gốc kéo lệch khỏi hình (Lệch giây) vẫn được tính là giọng ở đúng chỗ nó phát.
+- **Tiếng hiệu ứng**:
+  - 10 loại tiếng do app tự tạo, kiểu "tiếng điện tử" sạch. Chưa có tiếng thu thật (giấy, cửa, tiếng người). Cần tiếng khác thì nhập vào **Tiếng của bạn**.
+  - Tiếng gõ phím, click: bản web trên máy không có bộ mã hóa AAC sẵn (máy test Linux) dùng bộ mã hóa AAC dạng wasm, làm nhòe đầu các cú gõ nên trong file xuất nghe nhỏ hơn khi xem trước khoảng 2 dB. Bộ trộn đúng từng mẫu (đã kiểm bằng test); whoosh, ding, pop lệch không quá 0,1 dB. Windows dùng bộ mã hóa AAC của hệ điều hành, chưa đo.
+  - Tiếng tự gắn chỉ đặt theo hoạt ảnh vào / ra mặc định của mẫu. Đổi kiểu hiệu ứng vào thành "Không" sau khi gắn thì tiếng không tự dời; bấm **Gắn tiếng cho mọi đồ họa** không gắn lại cho đồ họa đã có tiếng — xóa tiếng cũ rồi gắn lại.
+  - Đồ họa có thời lượng 0,6 giây trở xuống không có tiếng lúc ẩn đi (quá sát tiếng lúc hiện ra).
+- **Tiếng của bạn**: tối đa 30 giây, 20 MB mỗi file; được giải mã thành một kênh (mono) khi phát và khi xuất. File nằm trong kho của app trên từng máy (như font nhập); chuyển dự án sang máy khác thì phải nhập lại đúng file (app nhận ra qua mã SHA-256, đổi tên file vẫn nhận).
+- **Hòa âm ở điểm cắt**:
+  - Hòa âm nằm **sau** điểm cắt: đoạn trước đọc tiếp vài mili giây từ file nguồn. Đoạn trước kết thúc đúng cuối file nguồn thì không có gì để đọc tiếp, app dùng fade 5 ms như trước.
+  - Ở xem trước, việc chuyển giữa hai thẻ video phụ thuộc trình duyệt (lệch vài chục mili giây so với file xuất là bình thường, như trước 2.4 D). Đường cong âm lượng giống file xuất nhưng thời điểm bắt đầu theo lúc chuyển thẻ. File xuất thì đúng từng mẫu.
+  - Hai đoạn liền nhau cả trên timeline và trong nguồn (vừa tách, khác âm lượng): âm lượng chuyển dần trong 16 ms thay vì nhảy bậc.
+- **Chuẩn hóa −14 LUFS (bản Windows)**:
+  - Khi tiếng hiệu ứng to hơn hẳn giọng nói (tiếng hiệu ứng là phần to nhất của video), không đưa được về −14 LUFS mà không bóp méo tiếng hiệu ứng. FFmpeg (loudnorm) khi đó dừng ở mức thấp hơn (thử với tiếng giả lập: −17 LUFS). Thông báo sau khi xuất ghi đúng con số đo được. Cách xử lý: giảm âm lượng tiếng hiệu ứng (mặc định 80 %) rồi xuất lại.
+  - Đỉnh được giữ ≤ −1 dBTP: loudnorm nhắm −1,5 dBTP; sau khi mã hóa AAC mà đo vẫn vượt −1 dBTP thì app mã hóa lại một lần, thấp hơn vừa đủ (độ to giảm tương ứng, thường dưới 0,5 dB). Mất thêm một lượt FFmpeg (khoảng 1–2 giây cho video 1 phút).
+  - Bản web không có hai lựa chọn này (cần FFmpeg).

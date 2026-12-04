@@ -131,7 +131,7 @@ function updateServer() {
   await app.evaluate(({ dialog }, p) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
   }, outLoud);
-  await win.evaluate(() => (window.__pcgx.actions.lastExport = null));
+  await win.evaluate(() => window.__pcgx.actions.resetLastExport());
   await win.getByTestId('open-export').click();
   await win.getByTestId('res-720').click();
   await win.getByTestId('opt-loudnorm').check();
@@ -168,7 +168,7 @@ function updateServer() {
     await app.evaluate(({ dialog }, p) => {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
     }, outHevc);
-    await win.evaluate(() => (window.__pcgx.actions.lastExport = null));
+    await win.evaluate(() => window.__pcgx.actions.resetLastExport());
     await win.evaluate(() => window.__pcgx.actions.exportVideo());
     await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 120000 });
     const ph = probe(outHevc);

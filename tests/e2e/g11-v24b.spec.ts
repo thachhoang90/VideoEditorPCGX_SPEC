@@ -160,7 +160,7 @@ test.describe('2.4 — Đồ họa', () => {
     await expect(page.getByTestId('export-graphics-web')).toContainText('thiếu 2 mục');
     await page.screenshot({ path: 'test-results/v24b-export-dialog-web.png' });
     await page.getByTestId('res-720').click();
-    await page.evaluate(() => ((window as any).__pcgx.actions.lastExport = null));
+    await page.evaluate(() => (window as any).__pcgx.actions.resetLastExport());
     await page.getByTestId('start-export').click();
     await expect(page.locator('.toast').filter({ hasText: 'Bản web chưa xuất được lớp đồ họa' })).toHaveCount(1);
     await page.waitForFunction(() => (window as any).__pcgx.actions.lastExport !== null, null, { timeout: 180_000 });

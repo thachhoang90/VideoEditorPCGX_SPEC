@@ -11,7 +11,7 @@ import { correlation, decodeMono, rmsDb, toneDb } from './audioMeasure';
 const MUSIC = resolve('tests/fixtures/music.mp3');
 
 async function exportNow(page: Page, name: string): Promise<string> {
-  await page.evaluate(() => ((window as any).__pcgx.actions.lastExport = null));
+  await page.evaluate(() => (window as any).__pcgx.actions.resetLastExport());
   await page.getByTestId('open-export').click();
   await page.getByTestId('res-720').click();
   await page.getByTestId('start-export').click();
@@ -323,5 +323,101 @@ test.describe('2.4 D — âm thanh', () => {
     await expect(page.getByTestId('my-sound')).toHaveCount(0);
     const missing = await page.evaluate(() => (window as any).__pcgx.sound.missingUserSounds((window as any).__pcgx.editor.getState().doc));
     expect(missing).toEqual(['tieng-chuong']);
+  });
+
+  test('hòa âm ở điểm cắt: cân công suất 16 ms, không lệch khẩu hình, xem trước cùng kế hoạch, chỉnh / tắt được', async ({ page }) => {
+    await page.goto('/?norestore');
+    await loadFixture(page);
+    // three cuts inside the 880 Hz beep (0.5·sin, 1,5 s on / 1,5 s off), each a quarter period
+    // apart in phase: an equal-power crossfade keeps the level, a fade out / fade in dips
+    const q = 1 / (4 * 880);
+    await page.evaluate((qq) => {
+      const ed = (window as any).__pcgx.editor;
+      ed.getState().commit('test', (d: any) => ({
+        ...d,
+        tracks: d.tracks.map((t: any) => {
+          if (t.kind !== 'video') return t;
+          const c = t.clips[0];
+          return {
+            ...t,
+            clips: [
+              { ...c, id: 'xa', sourceStart: 0.2, sourceEnd: 1.2, start: 0 },
+              { ...c, id: 'xb', sourceStart: 3.2 + qq, sourceEnd: 4.2 + qq, start: 1 },
+              { ...c, id: 'xc', sourceStart: 4.0, sourceEnd: 5.0, start: 2 },
+            ],
+          };
+        }),
+      }));
+    }, q);
+    expect(await state<number>(page, 's => s.doc.tracks.find(t => t.kind === "video").clips.length')).toBe(3);
+
+    // preview: the same plan (core/xfade.ts) on the two <video> elements
+    await page.evaluate(() => (window as any).__pcgx.engine.seek(0.6));
+    await page.waitForTimeout(400);
+    await page.evaluate(() => (window as any).__pcgx.engine.traceXfade(true));
+    await page.evaluate(() => (window as any).__pcgx.engine.play());
+    await page.waitForFunction(() => (window as any).__pcgx.playback.getState().time > 2.2, null, { timeout: 30_000 });
+    const xt: Array<{ from: string; to: string; h: number; shape: string }> = await page.evaluate(() => (window as any).__pcgx.engine.traceXfade(false));
+    await page.evaluate(() => (window as any).__pcgx.engine.pause());
+    expect(xt.map((x) => `${x.from}>${x.to}:${x.shape}`)).toEqual(['xa>xb:pow', 'xb>xc:pow']);
+    for (const x of xt) expect(x.h).toBeCloseTo(0.016, 3);
+
+    const fileOn = await exportNow(page, 'v24d-xfade-16.mp4');
+
+    // the setting: original audio segment → "Hòa âm ở điểm cắt", one undo step, 0 = off
+    await page.getByTestId('audio-seg').first().click();
+    const slider = page.getByTestId('xfade-ms');
+    await expect(page.getByTestId('audio-editor')).toContainText('Hòa âm ở điểm cắt: 16 ms');
+    const past = await state<number>(page, 's => s.history.past.length');
+    await slider.focus();
+    await page.keyboard.press('Home');
+    await expect(page.getByTestId('audio-editor')).toContainText('Hòa âm ở điểm cắt: tắt');
+    expect(await state<number>(page, 's => s.doc.audio.xfadeMs')).toBe(0);
+    expect(await state<number>(page, 's => s.history.past.length')).toBe(past + 1);
+    await page.screenshot({ path: 'test-results/v24d-xfade.png' });
+    const fileOff = await exportNow(page, 'v24d-xfade-0.mp4');
+
+    const rate = 48000;
+    const on = decodeMono(fileOn, rate);
+    const off = decodeMono(fileOff, rate);
+    // short-term level (4 periods of 880 Hz) around each cut
+    const env = (x: Float32Array, t: number) => rmsDb(x, rate, t - 2 / 880, t + 2 / 880);
+    const steady = env(on, 0.5);
+    expect(steady).toBeGreaterThan(-12);
+    for (const T of [1, 2]) {
+      let minOn = 0;
+      let minOff = 0;
+      for (let t = T - 0.02; t <= T + 0.03; t += 0.0005) {
+        minOn = Math.min(minOn, env(on, t) - steady);
+        minOff = Math.min(minOff, env(off, t) - steady);
+      }
+      console.log(`cắt ${T}s: mức thấp nhất so với ổn định — hòa âm ${minOn.toFixed(2)} dB, tắt ${minOff.toFixed(2)} dB`);
+      expect(minOn).toBeGreaterThan(-1.5); // equal power: no dip
+      expect(minOff).toBeLessThan(-6); // fade out + fade in: a hole at the cut
+    }
+    // lip sync: outside the 16 ms after each cut both files are the same, sample for sample
+    for (const [a, b] of [
+      [0.05, 0.99],
+      [1.03, 1.99],
+      [2.03, 2.9],
+    ]) {
+      const i0 = Math.round(a * rate);
+      const i1 = Math.round(b * rate);
+      let best = { lag: 0, r: -1 };
+      for (let lag = -24; lag <= 24; lag++) {
+        const r = correlation(on.subarray(i0, i1), off.subarray(i0 + lag, i1 + lag));
+        if (r > best.r) best = { lag, r };
+      }
+      expect(best.lag).toBe(0);
+      expect(best.r).toBeGreaterThan(0.995);
+    }
+    // the beep of the third segment stops where its source says (source 4,5 s → timeline 2,5 s), in both files
+    const stop = (x: Float32Array) => {
+      let t = 2.3;
+      while (t < 2.7 && env(x, t) > steady - 6) t += 0.0002;
+      return t;
+    };
+    expect(Math.abs(stop(on) - 2.5)).toBeLessThan(0.004);
+    expect(Math.abs(stop(on) - stop(off))).toBeLessThan(0.0005);
   });
 });

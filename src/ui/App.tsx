@@ -24,6 +24,7 @@ import { useSettings } from '../storage/settings';
 import { browserSupport } from '../platform/browser';
 import { installTestHooks } from '../platform/testHooks';
 import { watchDucking } from '../state/audioActions';
+import { watchMissingSounds } from '../state/soundActions';
 import { PanelResizers, useFittedLayout } from './PanelResizers';
 
 export function App() {
@@ -39,9 +40,11 @@ export function App() {
     installTestHooks();
     watchAppUpdate();
     const stopDuck = watchDucking();
+    const stopSounds = watchMissingSounds();
     const stopSave = startAutosave();
     return () => {
       stopDuck();
+      stopSounds();
       stopSave();
     };
   }, []);

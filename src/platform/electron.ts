@@ -122,7 +122,7 @@ export interface PcgxBridge {
   /** H.264 proxy of a video the app cannot decode (kept in the data folder, reused). */
   makeProxy(input: string): Promise<ToolJobResult<{ path: string; reused: boolean }>>;
   /** Exported file: loudness normalisation (−14 LUFS, 2 passes) and / or voice noise reduction, in place. */
-  audioPost(file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }): Promise<ToolJobResult<{ before?: number; after?: number }>>;
+  audioPost(file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }): Promise<ToolJobResult<{ before?: number; after?: number; truePeak?: number }>>;
   updateState(): Promise<AppUpdateState>;
   updateCheck(): Promise<AppUpdateState>;
   updateDownload(): Promise<AppUpdateState>;

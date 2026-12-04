@@ -16,6 +16,10 @@ import {
   explainFfmpeg,
   loudnormApplyFilter,
   loudnormMeasureFilter,
+  LOUDNESS_CHECK_FILTER,
+  parseTruePeak,
+  truePeakTrim,
+  TRUE_PEAK_MAX,
   measureArgs,
   parseDuration,
   parseEbur128,
@@ -127,6 +131,18 @@ describe('lệnh FFmpeg', () => {
     expect(explainFfmpeg("Stream map '0:a:0' matches no streams.")).toMatch(/không có luồng âm thanh/);
     expect(explainFfmpeg('???')).toMatch(/FFmpeg báo lỗi/);
   });
+  it('2.4 D: đọc đỉnh thật từ ebur128, tính mức hạ để đỉnh ≤ −1 dBTP', () => {
+    const log = '[Parsed_ebur128_0] Summary:\n\n  Integrated loudness:\n    I:         -14.2 LUFS\n    Threshold: -24.3 LUFS\n\n  True peak:\n    Peak:        -0.6 dBFS\n';
+    expect(parseTruePeak(log)).toBe(-0.6);
+    expect(parseEbur128(log)).toBe(-14.2);
+    expect(parseTruePeak('Summary:\n  True peak:\n    Peak:       -inf dBFS\n')).toBeNull();
+    expect(TRUE_PEAK_MAX).toBe(-1);
+    expect(truePeakTrim(-0.6)).toBe(-0.6);
+    expect(truePeakTrim(0.4)).toBe(-1.6);
+    expect(truePeakTrim(-1)).toBe(0);
+    expect(truePeakTrim(-3)).toBe(0);
+    expect(truePeakTrim(undefined)).toBe(0);
+  });
   it('yt-dlp tải hình + tiếng tốt nhất (≤ 1080p) rồi ghép bằng FFmpeg của app', () => {
     expect(YT_MERGED_FORMAT).toBe('bv*+ba/b');
     expect(ytdlpMergeArgs('C:\\app\\ffmpeg.exe')).toEqual(['-S', 'res:1080,fps,vcodec:h264,acodec:aac', '--merge-output-format', 'mp4', '--ffmpeg-location', 'C:\\app\\ffmpeg.exe']);
@@ -160,6 +176,42 @@ describe.skipIf(!hasFfmpeg)('chạy FFmpeg thật', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it('2.4 D: giọng + tiếng hiệu ứng to → −14 LUFS ± 1 và đỉnh thật ≤ −1 dBTP (có lượt hạ đỉnh khi cần)', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'pcgx-tp-'));
+    try {
+      const src = path.join(dir, 'sfx.mp4');
+      // voice-like tone (3 s on / 1 s off) + a sharp 1.8 kHz "pop" every 1,3 s near full scale
+      const expr = "0.12*sin(2*PI*220*t)*(0.6+0.4*sin(2*PI*3*t))*lt(mod(t\\,4)\\,3)+0.7*sin(2*PI*1800*t)*exp(-60*mod(t\\,1.3))*lt(mod(t\\,1.3)\\,0.08)";
+      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=10:d=12', '-f', 'lavfi', '-i', `aevalsrc=exprs='${expr}':s=48000:d=12`, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-c:a', 'aac', '-b:a', '192k', '-shortest', src]);
+      const m = parseLoudnorm(ff(measureArgs(src, loudnormMeasureFilter(false))).stderr)!;
+      const filter = loudnormApplyFilter(m, false);
+      const out = path.join(dir, 'out.mp4');
+      expect(ff(audioPostArgs(src, out, filter, 192000)).status).toBe(0);
+      let check = ff(measureArgs(out, LOUDNESS_CHECK_FILTER)).stderr;
+      const trim = truePeakTrim(parseTruePeak(check));
+      if (trim < 0) {
+        // the same steps as electron/tools.ts audioPost
+        expect(ff(audioPostArgs(src, out, `${filter},volume=${trim}dB`, 192000)).status).toBe(0);
+        check = ff(measureArgs(out, LOUDNESS_CHECK_FILTER)).stderr;
+      }
+      const I = parseEbur128(check)!;
+      const tp = parseTruePeak(check)!;
+      expect(Math.abs(I - -14)).toBeLessThan(1);
+      expect(tp).toBeLessThanOrEqual(TRUE_PEAK_MAX);
+      // the trim pass itself: a "hot" file (pops at full scale, true peak above −1 dBTP once encoded)
+      const hot = path.join(dir, 'hot.mp4');
+      const hotExpr = "0.3*sin(2*PI*220*t)+0.98*sin(2*PI*2500*t)*exp(-40*mod(t\\,1.1))*lt(mod(t\\,1.1)\\,0.1)";
+      execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=s=160x90:r=10:d=6', '-f', 'lavfi', '-i', `aevalsrc=exprs='${hotExpr}':s=48000:d=6`, '-map', '0:v', '-map', '1:a', '-c:v', 'libx264', '-c:a', 'aac', '-b:a', '192k', '-shortest', hot]);
+      const hotTp = parseTruePeak(ff(measureArgs(hot, LOUDNESS_CHECK_FILTER)).stderr)!;
+      expect(hotTp).toBeGreaterThan(TRUE_PEAK_MAX);
+      const hotOut = path.join(dir, 'hot-out.mp4');
+      expect(ff(audioPostArgs(hot, hotOut, `anull,volume=${truePeakTrim(hotTp)}dB`, 192000)).status).toBe(0);
+      expect(parseTruePeak(ff(measureArgs(hotOut, LOUDNESS_CHECK_FILTER)).stderr)!).toBeLessThanOrEqual(TRUE_PEAK_MAX);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 90_000);
 
   it('proxy của video HEVC là H.264 cùng cỡ, giữ tiếng', () => {
     const hevc = path.resolve('tests/fixtures/sample_hevc.mp4');

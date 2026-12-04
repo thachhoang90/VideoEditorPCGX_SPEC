@@ -20,6 +20,7 @@ import { LayoutPainter } from './layoutDraw';
 import { gainAt, isDucked } from '../core/duck';
 import { currentDuck } from '../state/audioActions';
 import { SfxVoices } from './sfxPlayer';
+import { mainAudioPieces, windowCurve, type XWindow } from '../core/xfade';
 
 const CONTIGUOUS = 0.04; // seconds: clips closer than this play without a swap
 const OVERLAY_PREROLL = 1.2; // s: overlay videos are loaded and cued this long before they show
@@ -56,6 +57,9 @@ class PreviewEngine {
   private tc = new TransitionCompositor();
   /** 2.4 D: sound effects lane (AudioBuffers on the AudioContext clock). */
   private sfx = new SfxVoices(() => this.audioCtx);
+  /** 2.4 D: the element of the clip just left, still sounding for the crossfade after a cut. */
+  private fading: { i: number; timer: number } | null = null;
+  private xfTrace: Array<{ from: string; to: string; h: number; shape: XWindow['shape']; when: number }> | null = null;
 
   init(): void {
     if (this.videos.length) return;
@@ -149,6 +153,7 @@ class PreviewEngine {
     const vol = clip && !audioTrack?.muted && !clip.audioOffset ? clip.volume : 0;
     const rate = clip?.speed || 1;
     this.videos.forEach((v, i) => {
+      if (this.fading?.i === i) return; // still fading out after a cut
       const isActive = i === this.active;
       v.muted = !isActive;
       if (isActive && Math.abs(v.playbackRate - rate) > 1e-6) {
@@ -157,12 +162,49 @@ class PreviewEngine {
       }
       const g = this.gains[i];
       if (g) {
-        g.gain.value = isActive ? vol : 0;
+        this.setGain(i, isActive ? vol : 0);
         v.volume = 1;
       } else {
         v.volume = Math.min(1, isActive ? vol : 0);
       }
     });
+  }
+
+  /** Gain of a main element now (drops a crossfade curve still scheduled on it). */
+  private setGain(i: number, v: number): void {
+    const g = this.gains[i];
+    if (!g) return;
+    g.gain.cancelScheduledValues(0);
+    g.gain.value = v;
+  }
+
+  /** 2.4 D: the crossfade window after main clip `cur` (same plan as the export), if its sound plays from the element. */
+  private cutWindow(cur: Clip | undefined): XWindow | null {
+    if (!cur || isImageClip(cur) || cur.audioOffset) return null;
+    const doc = useEditor.getState().doc;
+    if (doc.tracks.find((t) => t.kind === 'audio')?.muted) return null;
+    const p = mainAudioPieces(mainClips(doc), doc.source?.duration ?? 0, doc.audio?.xfadeMs).find((x) => x.ids[x.ids.length - 1] === cur.id);
+    return p?.xOut ?? null;
+  }
+
+  /** End the fade-out of the element left at a cut (pause and silence it); `cue`: then cue the next clip on it. */
+  private endFade(cue = false): void {
+    const f = this.fading;
+    if (!f) return;
+    this.fading = null;
+    clearTimeout(f.timer);
+    const v = this.videos[f.i];
+    v.pause();
+    v.muted = true;
+    this.setGain(f.i, 0);
+    if (cue && usePlayback.getState().playing) this.prepareStandby();
+  }
+
+  /** Tests: crossfades played at cuts (clip ids, length s, shape, context time). */
+  traceXfade(on: boolean): Array<{ from: string; to: string; h: number; shape: XWindow['shape']; when: number }> {
+    const out = this.xfTrace ?? [];
+    this.xfTrace = on ? [] : null;
+    return out;
   }
 
   play(): void {
@@ -185,6 +227,7 @@ class PreviewEngine {
    * element; a gap (black) or an image clip runs on the wall clock.
    */
   private startAt(t: number): void {
+    this.endFade();
     const doc = useEditor.getState().doc;
     const loc = locate(doc, t);
     if (loc && !isImageClip(loc.clip)) {
@@ -203,6 +246,7 @@ class PreviewEngine {
   }
 
   private enterClock(t: number, idx: number): void {
+    this.endFade();
     for (const v of this.videos) v.pause();
     this.clock = { t0: t, wall0: performance.now() };
     this.activeIdx = idx;
@@ -211,6 +255,7 @@ class PreviewEngine {
 
   pause(): void {
     cancelAnimationFrame(this.raf);
+    this.endFade();
     for (const v of this.videos) v.pause();
     for (const m of this.music.values()) m.el.pause();
     for (const m of this.ovVideos.values()) m.el.pause();
@@ -227,6 +272,7 @@ class PreviewEngine {
   /** Seek to a timeline time. Keeps playing if currently playing. */
   seek(t: number): void {
     this.init();
+    this.endFade();
     const doc = useEditor.getState().doc;
     const dur = timelineDuration(doc);
     const tt = Math.max(0, Math.min(t, dur));
@@ -298,6 +344,7 @@ class PreviewEngine {
 
   /** Cue the next video clip that needs a seek on the standby element. */
   private prepareStandby(): void {
+    if (this.fading) return; // the standby element is still sounding: cued when the fade ends
     const clips = mainClips(useEditor.getState().doc);
     let j = this.activeIdx + 1;
     if (this.activeIdx < 0) j = Math.max(0, nextClipIndex(useEditor.getState().doc, usePlayback.getState().time));
@@ -318,16 +365,38 @@ class PreviewEngine {
   /** Switch to video clip `next` (standby element if it is cued there). */
   private enterVideo(clips: Clip[], next: number): void {
     const nc = clips[next];
+    // 2.4 D: leaving a video clip at a cut: equal-power crossfade (core/xfade.ts)
+    const cur = this.clock ? undefined : clips[this.activeIdx];
+    const w = this.cutWindow(cur);
     this.clock = null;
+    this.endFade();
     const sbIndex = 1 - this.active;
     const sb = this.videos[sbIndex];
     const old = this.video;
     if (this.standbyIdx === next && sb.readyState >= 2 && Math.abs(sb.currentTime - nc.sourceStart) < 0.1) {
+      const oldI = this.active;
+      const ctx = this.audioCtx;
+      const gOld = this.gains[oldI];
+      const gNew = this.gains[sbIndex];
+      const xf = w && w.shape === 'pow' && ctx && ctx.state === 'running' && gOld && gNew && !old.muted ? w : null;
+      const vOld = gOld?.gain.value ?? 0;
       this.active = sbIndex;
       this.activeIdx = next;
+      if (xf) this.fading = { i: oldI, timer: 0 };
       this.applyVolume();
+      if (xf && ctx && gOld && gNew) {
+        const h = xf.b - xf.a;
+        const now = ctx.currentTime;
+        gOld.gain.cancelScheduledValues(0);
+        gOld.gain.setValueCurveAtTime(windowCurve(xf, 'out', vOld), now, h);
+        const vNew = gNew.gain.value;
+        gNew.gain.cancelScheduledValues(0);
+        gNew.gain.setValueCurveAtTime(windowCurve(xf, 'in', vNew), now, h);
+        this.fading!.timer = window.setTimeout(() => this.endFade(true), h * 1000 + 40);
+        this.xfTrace?.push({ from: cur!.id, to: nc.id, h, shape: xf.shape, when: now });
+      }
       void sb.play().catch(() => {});
-      old.pause();
+      if (!xf) old.pause();
       this.standbyIdx = -1;
     } else {
       this.activeIdx = next;
@@ -350,8 +419,20 @@ class PreviewEngine {
     }
     const nc = clips[next];
     if (cur && this.isContiguous(cur, nc)) {
+      // 2.4 D: a split with another volume: linear ramp over the crossfade length (same signal)
+      const w = this.cutWindow(cur);
+      const g = this.gains[this.active];
+      const before = g?.gain.value;
       this.activeIdx = next;
       this.applyVolume();
+      if (w && g && this.audioCtx && before !== undefined && Math.abs(before - g.gain.value) > 1e-6) {
+        const now = this.audioCtx.currentTime;
+        const target = g.gain.value;
+        g.gain.cancelScheduledValues(0);
+        g.gain.setValueAtTime(before, now);
+        g.gain.linearRampToValueAtTime(target, now + (w.b - w.a));
+        this.xfTrace?.push({ from: cur.id, to: nc.id, h: w.b - w.a, shape: 'lin', when: now });
+      }
       return;
     }
     // a gap or a picture comes next: run on the clock until the next video clip

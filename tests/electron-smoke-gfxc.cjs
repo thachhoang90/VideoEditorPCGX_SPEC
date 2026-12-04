@@ -150,7 +150,7 @@ async function exportTo(app, win, file) {
   await app.evaluate(({ dialog }, p) => {
     dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
   }, file);
-  await win.evaluate(() => (window.__pcgx.actions.lastExport = null));
+  await win.evaluate(() => window.__pcgx.actions.resetLastExport());
   const t0 = Date.now();
   await win.evaluate(() => window.__pcgx.actions.exportVideo());
   await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 900000 });

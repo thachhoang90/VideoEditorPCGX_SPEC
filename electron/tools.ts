@@ -13,6 +13,9 @@ import {
   DENOISE_FILTER,
   explainFfmpeg,
   loudnormApplyFilter,
+  LOUDNESS_CHECK_FILTER,
+  parseTruePeak,
+  truePeakTrim,
   loudnormMeasureFilter,
   measureArgs,
   parseDuration,
@@ -290,13 +293,13 @@ function tailLines(s: string, n = 12): string {
  * the measured values) and / or voice noise reduction. The picture is
  * copied; the file is replaced only when everything worked.
  */
-export async function audioPost(file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }): Promise<JobResult<{ before?: number; after?: number }>> {
+export async function audioPost(file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }): Promise<JobResult<{ before?: number; after?: number; truePeak?: number }>> {
   jobCancelled = false;
   const ff = await findTool('ffmpeg');
   if (!ff.path) return { ok: false, code: 'NO_FFMPEG', message: 'Chưa có FFmpeg để xử lý âm thanh.' };
   if (!/\.(mp4|m4v|mov)$/i.test(file) || !(await exists(file))) return { ok: false, code: 'FAILED', message: 'File xuất không hợp lệ.' };
   const tmp = `${file.replace(/\.[^.]+$/, '')}.pcgx-audio.mp4`;
-  const cancelled = async (): Promise<JobResult<{ before?: number; after?: number }>> => {
+  const cancelled = async (): Promise<JobResult<{ before?: number; after?: number; truePeak?: number }>> => {
     await fsp.rm(tmp, { force: true }).catch(() => {});
     return { ok: false, code: 'CANCELLED', message: 'Đã hủy.' };
   };
@@ -318,14 +321,30 @@ export async function audioPost(file: string, opts: { loudnorm: boolean; denoise
       return { ok: false, code: 'FAILED', message: explainFfmpeg(w.err), detail: tailLines(w.err) };
     }
     let after: number | undefined;
+    let truePeak: number | undefined;
     if (opts.loudnorm) {
-      const c = await ffPass(ff.path, measureArgs(tmp, 'ebur128=framelog=quiet'), 'audio', 0.9, 1, 'Kiểm tra kết quả', null);
+      let c = await ffPass(ff.path, measureArgs(tmp, LOUDNESS_CHECK_FILTER), 'audio', 0.9, 0.95, 'Kiểm tra kết quả', null);
       if (jobCancelled) return cancelled();
       after = parseEbur128(c.err) ?? undefined;
+      truePeak = parseTruePeak(c.err) ?? undefined;
+      const trim = truePeakTrim(truePeak);
+      if (trim < 0) {
+        // 2.4 D: the encoded sound peaks above −1 dBTP (loud sound effects): encode it again a little lower
+        const w2 = await ffPass(ff.path, audioPostArgs(file, tmp, `${filter},volume=${trim}dB`, opts.audioBitrate), 'audio', 0.95, 0.98, 'Giới hạn đỉnh −1 dBTP', null);
+        if (jobCancelled) return cancelled();
+        if (w2.code !== 0) {
+          await fsp.rm(tmp, { force: true }).catch(() => {});
+          return { ok: false, code: 'FAILED', message: explainFfmpeg(w2.err), detail: tailLines(w2.err) };
+        }
+        c = await ffPass(ff.path, measureArgs(tmp, LOUDNESS_CHECK_FILTER), 'audio', 0.98, 1, 'Kiểm tra kết quả', null);
+        if (jobCancelled) return cancelled();
+        after = parseEbur128(c.err) ?? undefined;
+        truePeak = parseTruePeak(c.err) ?? undefined;
+      }
     }
     await fsp.rename(tmp, file);
     progress('audio', 1);
-    return { ok: true, before, after };
+    return { ok: true, before, after, truePeak };
   } catch (e) {
     await fsp.rm(tmp, { force: true }).catch(() => {});
     return { ok: false, code: 'FAILED', message: (e as Error).message };

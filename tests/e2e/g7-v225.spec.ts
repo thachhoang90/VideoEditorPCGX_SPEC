@@ -202,7 +202,7 @@ test.describe('2.2.5', () => {
     expect(await imageRows(page)).toEqual({ 'logo.png': 2, 'logo2.png': 1 });
 
     // export: the red picture (top row) covers the blue one
-    await page.evaluate(() => ((window as any).__pcgx.actions.lastExport = null));
+    await page.evaluate(() => (window as any).__pcgx.actions.resetLastExport());
     await page.getByTestId('open-export').click();
     await page.getByTestId('res-1080').click();
     await page.getByTestId('start-export').click();

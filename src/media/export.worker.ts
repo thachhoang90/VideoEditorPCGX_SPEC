@@ -315,6 +315,7 @@ async function run(job: ExportJob): Promise<void> {
         duck: job.duck ?? null,
         sfx: job.sfx,
         userSounds: job.userSounds,
+        xfade: job.xfade,
       })
     : null;
   let audioTime = 0;

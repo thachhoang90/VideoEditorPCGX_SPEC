@@ -21,7 +21,7 @@ async function splitAt(page: Page, times: number[]) {
 }
 
 async function exportNow(page: Page, name: string): Promise<string> {
-  await page.evaluate(() => ((window as any).__pcgx.actions.lastExport = null));
+  await page.evaluate(() => (window as any).__pcgx.actions.resetLastExport());
   await page.getByTestId('open-export').click();
   await page.getByTestId('res-1080').click();
   await page.getByTestId('start-export').click();

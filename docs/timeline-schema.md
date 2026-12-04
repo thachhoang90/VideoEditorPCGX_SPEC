@@ -1,11 +1,11 @@
-# Schema file dự án `.timeline.json` (version 7)
+# Schema file dự án `.timeline.json` (version 8)
 
 Tài liệu này mô tả đầy đủ file dự án của Video Editor PCGX - thsky, để có thể nhờ AI (hoặc tự viết tay) tạo/sửa file rồi mở vào app sửa tiếp.
 
 Nguyên tắc chung:
 
 - File là JSON UTF-8. Mọi thời gian tính bằng **giây** (số thực). Tọa độ khung cắt **chuẩn hóa 0..1** theo khung hình gốc.
-- Trường `version` nên có; app hiện ghi `7` (từ 2.4 giai đoạn C) và đọc được `1`–`6` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4, v4 → v5, v5 → v6 và v6 → v7 chỉ thêm trường hoặc track không bắt buộc: file cũ có thêm làn Video phủ và làn Đồ họa rỗng; file v6 mở ra không có bộ phong cách và giữ giao diện của giai đoạn B). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4, bản 2.4 giai đoạn A không mở được file có làn Đồ họa, bản 2.4 giai đoạn B không mở được file v7).
+- Trường `version` nên có; app hiện ghi `8` (từ 2.4 giai đoạn D) và đọc được `1`–`7` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4, v4 → v5, v5 → v6, v6 → v7 và v7 → v8 chỉ thêm trường hoặc track không bắt buộc: file cũ có thêm làn Video phủ, làn Đồ họa và làn Tiếng hiệu ứng rỗng; file v6 mở ra không có bộ phong cách và giữ giao diện của giai đoạn B; file v7 mở ra không hạ nhạc, không có tiếng hiệu ứng, và có hòa âm 16 ms ở điểm cắt). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4, bản 2.4 giai đoạn A không mở được file có làn Đồ họa, bản 2.4 giai đoạn B không mở được file v7, bản 2.4 giai đoạn C không mở được file v8).
 - Trường không bắt buộc có thể bỏ; app tự điền mặc định khi mở. Trường lạ bị bỏ qua.
 - **Không bao giờ** chứa API key.
 - Khi mở trên bản web, app yêu cầu chọn lại video nguồn và kiểm tra khớp bằng `source.name` + `source.size` + `source.hash1mb`. Bản Electron dùng `source.path` để tự mở.
@@ -15,7 +15,7 @@ Nguyên tắc chung:
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `app` | `"video-editor-pcgx"` | không | Dấu nhận diện file |
-| `version` | số nguyên | nên có | Phiên bản schema, hiện là `7` |
+| `version` | số nguyên | nên có | Phiên bản schema, hiện là `8` |
 | `name` | chuỗi | không | Tên dự án (dùng cho tên file xuất) |
 | `savedAt` | chuỗi ISO 8601 | không | Thời điểm lưu |
 | `source` | object \| null | không | Thông tin video nguồn (xem dưới) |
@@ -32,6 +32,7 @@ Nguyên tắc chung:
 | `fonts` | mảng | không | *(v6)* Font người dùng tự nhập mà dự án dùng: `{ "family", "hash", "name" }` (xem dưới) |
 | `theme` | object | không | *(v7)* Màu, font, độ bo, bóng mà mọi đồ họa đọc theo (xem `theme` dưới). Thiếu = theme mặc định (như giai đoạn B) |
 | `styleKit` | chuỗi | không | *(v7)* Bộ phong cách đang dùng: `"den-vang"` (Đen – Vàng) hoặc `"kem-cam-serif"` (Kem – Cam Serif). Chỉ để hiện bộ đang chọn trong tab Đồ họa; thứ được vẽ là `theme` |
+| `audio` | object | không | *(v8)* Cài đặt âm thanh của dự án: hạ nhạc khi có giọng, hòa âm ở điểm cắt, tự gắn tiếng hiệu ứng (xem `audio` dưới). Thiếu = mặc định |
 
 ### `source`
 
@@ -57,11 +58,11 @@ Nguyên tắc chung:
 | Trường | Kiểu | Mô tả |
 |---|---|---|
 | `id` | chuỗi | Mã track |
-| `kind` | `"video"` \| `"audio"` \| `"music"` \| `"overlay"` \| `"image"` \| `"graphic"` \| `"subtitle"` | Loại track (mỗi loại một track; thiếu thì app tự thêm track rỗng). `overlay` = làn Video phủ *(2.4)*, `graphic` = làn Đồ họa *(v6)*. Thứ tự app ghi: video, audio, music, overlay, image, graphic, subtitle |
+| `kind` | `"video"` \| `"audio"` \| `"music"` \| `"sfx"` \| `"overlay"` \| `"image"` \| `"graphic"` \| `"subtitle"` | Loại track (mỗi loại một track; thiếu thì app tự thêm track rỗng). `overlay` = làn Video phủ *(2.4)*, `graphic` = làn Đồ họa *(v6)*, `sfx` = làn Tiếng hiệu ứng *(v8)*. Thứ tự app ghi: video, audio, music, sfx, overlay, image, graphic, subtitle |
 | `name` | chuỗi | Tên hiển thị |
 | `magnetic` | boolean | Track video chính: nút "Hút dính". `true` = các đoạn xếp liền nhau theo thứ tự mảng, `start` tự tính lại; `false` (mặc định từ 2.3.6) = mỗi đoạn ở đúng `start` của nó, cho phép khoảng trống |
 | `linkedTrackId` | chuỗi | Track âm thanh đi kèm trỏ tới track video (âm thanh lấy theo đoạn của track đó) |
-| `muted` | boolean | Tắt tiếng track (`audio`, `music`, `overlay`) |
+| `muted` | boolean | Tắt tiếng track (`audio`, `music`, `sfx`, `overlay`) |
 | `hidden` | boolean | Ẩn track (`overlay`, `image`, `graphic`, `subtitle`) |
 | `clips` | mảng | Danh sách mục: track `video` là đoạn video, `music` là đoạn âm thanh thêm, `overlay` là video phủ, `image` là ảnh, `subtitle` là dòng phụ đề; track `audio` để rỗng |
 | `style` | object | Chỉ track `subtitle`: kiểu phụ đề (xem dưới) |
@@ -108,8 +109,36 @@ Thứ tự phát = thứ tự thời gian (`start`). Có thể dùng một đo�
 | `volume` | số | 0..2 |
 | `speed` | số | 0,25..4, giữ cao độ |
 | `fadeIn`, `fadeOut` | số | Thời gian fade (giây) |
+| `duck` | boolean | *(v8)* `true` = hạ xuống khi có giọng (cài đặt ở `audio.duck`). Nhạc thêm mới vào có sẵn `true`; thiếu = không hạ |
+| `voice` | boolean | *(v8)* `true` = đoạn này là lời thuyết minh: tính là "giọng" khi hạ nhạc, và chính nó không bị hạ |
 
 Khi "thay âm thanh gốc", app đặt `muted: true` cho track `audio` và thêm một đoạn vào track `music`.
+
+### Track `sfx` — `clips[]` (Tiếng hiệu ứng, v8)
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `id` | chuỗi | Mã mục |
+| `start` | số | Vị trí trên timeline (giây) |
+| `duration` | số | Độ dài phát (giây), tối đa bằng độ dài tiếng trừ `offset` |
+| `offset` | số | Bỏ qua bấy nhiêu giây đầu của tiếng (khi cắt mép trái) |
+| `row` | số nguyên | Hàng trong làn (0 = dưới cùng); hai tiếng cùng hàng không chồng thời gian |
+| `volume` | số | 0..2 |
+| `sound` | object | Tiếng phát: **tiếng tạo bằng thuật toán** `{ "gen": "whoosh" \| "swoosh-up" \| "swoosh-down" \| "pop" \| "click" \| "tick" \| "type" \| "ding" \| "cash" \| "sparkle", "seed": 1..9999, "len": giây, "bright": 0..1 }` (cùng số → cùng từng mẫu âm thanh ở mọi máy, ở xem trước và file xuất), hoặc **tiếng của người dùng** `{ "user": "<SHA-256 hex>", "name": "tên file", "duration": giây }` (file nằm trong kho của app trên máy, dự án chỉ ghi hash và tên; máy khác không có thì tiếng im và app báo thiếu khi mở) |
+| `graphicId` | chuỗi | Tiếng gắn với một mục của làn Đồ họa: đi theo khi kéo / cắt mép, bị xóa khi xóa đồ họa |
+| `at` | `"in"` \| `"out"` | Lúc đồ họa hiện ra hay ẩn đi |
+| `groupId` | chuỗi | Nhóm (Ctrl+G) |
+
+Mẫu đồ họa gợi ý tiếng qua trường `"sfx"` trong `meta.json` của mẫu: một loại (`"pop"`, tiếng lúc hiện ra) hoặc `{ "in": "whoosh", "out": "swoosh-down" }`. Tiếng được đặt sao cho điểm "chạm" của nó (đỉnh whoosh, tiếng pop) trùng lúc hiệu ứng vào gần xong.
+
+### `audio` (cài đặt âm thanh, v8)
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `duck` | object | Hạ nhạc khi có giọng: `{ "depthDb": -12, "thresholdDb": -40, "attack": 0.15, "release": 0.5, "hold": 0.35 }`. `depthDb` âm, hạ bao nhiêu dB; `thresholdDb` mức RMS (10 ms) coi là có giọng; `attack` / `release` giây để xuống / lên lại; `hold` khoảng lặng ngắn hơn bấy nhiêu giây thì giữ nhạc ở mức thấp. "Giọng" = âm thanh gốc của các đoạn video và các đoạn `music` có `voice: true`. Thiếu trường nào thì dùng mặc định ở ví dụ |
+| `xfadeMs` | số | Hòa âm cân công suất ở mỗi điểm cắt của âm thanh gốc, 0–40 ms, mặc định 16. Đoạn trước kéo dài thêm bấy nhiêu ms (đọc tiếp từ file nguồn) và nhỏ dần theo cos, đoạn sau to dần theo sin; vị trí hai đoạn trên timeline không đổi (không lệch khẩu hình). Hai đoạn liền nhau cả trong nguồn (vừa tách) được phát liền một mạch. `0` = tắt (fade 5 ms như trước 2.4 D) |
+| `autoSfx` | boolean | "Tự gắn tiếng hiệu ứng": thêm đồ họa thì thêm tiếng mẫu gợi ý. Thiếu = tắt |
+| `sfxSet` | chuỗi | Bộ tiếng cho tiếng tự gắn: `"chuan"`, `"pop-whoosh"`, `"tin-tuc"`, `"nhe"`. Thiếu = bộ của bộ phong cách đang dùng, không có thì `"chuan"` |
 
 ### Track `image` — `clips[]` (ảnh, logo)
 

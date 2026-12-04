@@ -247,6 +247,30 @@ export function audioPostArgs(input: string, output: string, filter: string, aud
   ];
 }
 
+/** 2.4 D: highest true peak allowed in the file after the loudness step (dBTP). */
+export const TRUE_PEAK_MAX = -1;
+
+/** Check of the result: integrated loudness and true peak (ebur128 oversamples ×4 for the peak). */
+export const LOUDNESS_CHECK_FILTER = 'ebur128=peak=true:framelog=quiet';
+
+/** True peak from the summary of ebur128=peak=true ("True peak: / Peak: -1.4 dBFS"); null when absent or silent. */
+export function parseTruePeak(stderr: string): number | null {
+  const at = stderr.lastIndexOf('Summary:');
+  const m = /True peak:\s*Peak:\s*(-?\d+(?:\.\d+)?)\s*dBFS/.exec(at >= 0 ? stderr.slice(at) : stderr);
+  return m ? Number(m[1]) : null;
+}
+
+/**
+ * Gain (dB, ≤ 0) that brings a measured true peak back under TRUE_PEAK_MAX,
+ * with 0.2 dB to spare for the AAC encoder; 0 when the peak is already under.
+ * (loudnorm aims at −1.5 dBTP, but loud sound effects can still go over
+ * once encoded.)
+ */
+export function truePeakTrim(tp: number | null | undefined): number {
+  if (tp === null || tp === undefined || !Number.isFinite(tp) || tp <= TRUE_PEAK_MAX) return 0;
+  return Math.round((TRUE_PEAK_MAX - 0.2 - tp) * 100) / 100;
+}
+
 /** Integrated loudness from the summary of the ebur128 filter ("I: -14.0 LUFS"). */
 export function parseEbur128(stderr: string): number | null {
   const at = stderr.lastIndexOf('Summary:');

@@ -120,7 +120,7 @@ test.describe('2.4 — Video phủ', () => {
     await page.screenshot({ path: 'test-results/v24-overlay-mac.png' });
 
     // export 720p
-    await page.evaluate(() => ((window as any).__pcgx.actions.lastExport = null));
+    await page.evaluate(() => (window as any).__pcgx.actions.resetLastExport());
     await page.getByTestId('open-export').click();
     await page.getByTestId('res-720').click();
     await page.getByTestId('start-export').click();

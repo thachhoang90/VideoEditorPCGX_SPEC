@@ -75,7 +75,8 @@ Chưa làm: app chưa kèm một file tổng hợp văn bản giấy phép (THIR
 - **Khối mẫu (blocks) của HyperFrames**: kế hoạch cho phép chép có ghi công nếu bỏ GSAP. Giai đoạn C không chép khối nào, vì các khối dựa vào GSAP timeline, và viết lại theo tham số của app thì gọn hơn.
 - **HyperFrames engine** (Puppeteer + chrome-headless-shell): không đưa vào. App dùng cùng mô hình (HTML + CSS + Web Animations API, tua theo thời gian) nhưng tự viết runtime nhỏ (`src/graphics/runtime`, mã của dự án) và chụp bằng cửa sổ Electron offscreen có sẵn: nhanh hơn capturePage gần gấp đôi, cho cùng kết quả với cùng thời điểm, không phải tải thêm trình duyệt.
 - **Bebas Neue, Caveat**: OFL-1.1 nhưng không có bộ ký tự tiếng Việt, bị script kiểm tra loại.
+- **Thư viện tiếng hiệu ứng có sẵn (freesound, Pixabay, Zapsplat…)** *(2.4 D)*: không đưa vào. Giấy phép mỗi tiếng một khác (CC-BY cần ghi công trong từng video, một số cấm phân phối lại trong phần mềm). 10 loại tiếng hiệu ứng của app (whoosh, swoosh lên / xuống, pop, click, tick, gõ phím, ding, tiền, lấp lánh) được **tạo bằng thuật toán** trong `src/audio/sfxSynth.ts` (mã của dự án: nhiễu lọc dải, sóng sin tắt dần, bộ lọc biquad), nên không có file âm thanh nào của bên thứ ba và người dùng dùng tự do trong video. Tiếng người dùng tự nhập ("Tiếng của bạn") nằm trên máy họ, không đi kèm app.
 
 ## 5. Dữ liệu thử
 
-Video, ảnh và tiếng dùng trong test được tạo bằng ffmpeg (`scripts/gen-fixtures.sh`, nguồn `testsrc2`, `sine`, `anoisesrc`) và không nằm trong repo. Video mẫu của người dùng không được đưa vào repo.
+Video, ảnh và tiếng dùng trong test được tạo bằng ffmpeg (`scripts/gen-fixtures.sh`, nguồn `testsrc2`, `sine`, `anoisesrc`) và không nằm trong repo. Tiếng thử của 2.4 D (file WAV tiếng chuông, tiếng giọng + tiếng hiệu ứng để đo độ to) cũng được tạo ngay trong test. Video mẫu của người dùng không được đưa vào repo.

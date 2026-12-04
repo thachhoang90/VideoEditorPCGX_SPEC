@@ -9,6 +9,7 @@ import { Resampler, TimeStretcher } from '../core/timeStretch';
 import { gainAt, isDucked } from '../core/duck';
 import { openInput, type SourceRef } from './source';
 import { sfxClipSamples, type PcmSound } from '../audio/sfxRender';
+import { EDGE_FADE, mainAudioPieces, pieceGain, type XWindow } from '../core/xfade';
 
 export interface MixJob {
   main: SourceRef | null;
@@ -26,9 +27,9 @@ export interface MixJob {
   sfx?: SfxClip[];
   sfxMuted?: boolean;
   userSounds?: Record<string, PcmSound>;
+  /** 2.4 D: crossfade at the cuts of the original audio (core/xfade.ts). */
+  xfade?: { ms?: number; sourceDuration: number };
 }
-
-const EDGE_FADE = 0.005; // s, avoids clicks at cut points
 
 type Planar = Float32Array[];
 
@@ -173,6 +174,8 @@ interface Entry {
   source: SourceRef | null;
   /** 2.4 D: follows the ducking curve. */
   duck?: boolean;
+  /** 2.4 D: original audio — crossfades at its cuts instead of the edge fades. */
+  main?: { xIn?: XWindow; xOut?: XWindow };
 }
 
 /**
@@ -183,17 +186,9 @@ interface Entry {
 function mixEntries(job: MixJob): Entry[] {
   const out: Entry[] = [];
   if (job.main && !job.mainMuted) {
-    for (const c of job.clips) {
-      if (c.kind === 'image' || c.volume <= 0) continue;
-      const sp = c.speed || 1;
-      let start = c.start + (c.audioOffset ?? 0);
-      let sourceStart = c.sourceStart;
-      if (start < 0) {
-        sourceStart += -start * sp;
-        start = 0;
-      }
-      if (c.sourceEnd - sourceStart <= 0) continue;
-      out.push({ start, sourceStart, sourceEnd: c.sourceEnd, speed: sp, volume: c.volume, fadeIn: 0, fadeOut: 0, source: null });
+    // one plan with the preview: splits merged, equal-power crossfade after each cut
+    for (const p of mainAudioPieces(job.clips, job.xfade?.sourceDuration ?? 0, job.xfade?.ms)) {
+      out.push({ start: p.start, sourceStart: p.sourceStart, sourceEnd: p.sourceEnd, speed: p.speed, volume: p.volume, fadeIn: 0, fadeOut: 0, source: null, main: { xIn: p.xIn, xOut: p.xOut } });
     }
   }
   if (!job.musicMuted) for (const m of job.music) out.push({ ...m.clip, speed: m.clip.speed || 1, source: m.source, duck: isDucked(m.clip) });
@@ -208,8 +203,11 @@ async function* entryStream(job: MixJob, e: Entry, input: Input | null, outLen: 
   const full = Math.round(((e.sourceEnd - e.sourceStart) / e.speed) * job.outRate);
   const duck = e.duck && job.duck ? job.duck : null;
   const t0 = Math.round(e.start * job.outRate) / job.outRate;
+  const main = e.main;
+  const t1 = t0 + full / job.outRate;
   const gain = (i: number) => {
     let g = e.volume;
+    if (main) return g * pieceGain(main, t0, t1, t0 + i / job.outRate);
     if (duck) g *= gainAt(duck, t0 + i / job.outRate);
     const inN = Math.max(fi, fadeN);
     const outN = Math.max(fo, fadeN);

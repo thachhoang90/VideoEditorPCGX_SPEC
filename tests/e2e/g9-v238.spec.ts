@@ -122,7 +122,7 @@ test.describe('2.3.8', () => {
     expect(ps.morph + ps.dissolve).toBeGreaterThan(0);
     // export: same transitions, same length
     const dur = await timelineEnd(page);
-    await page.evaluate(() => ((window as any).__pcgx.actions.lastExport = null));
+    await page.evaluate(() => (window as any).__pcgx.actions.resetLastExport());
     await page.getByTestId('open-export').click();
     await page.getByTestId('res-720').click();
     await page.getByTestId('start-export').click();

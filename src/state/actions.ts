@@ -417,6 +417,7 @@ export async function exportVideo(): Promise<void> {
       // 2.4 C: the canvas layouts belong to the "Đồ họa" lane: desktop only, like the graphics
       layout: gfx.layouts ? docLayout(doc, useEditor.getState().transcript) : [],
       duck,
+      xfade: { ms: doc.audio?.xfadeMs, sourceDuration: src.duration },
     },
     sink,
     (p, detail) => task.update(p, detail),
@@ -516,7 +517,7 @@ async function postProcessAudio(
   hasAudio: boolean,
   doc: ProjectDoc,
   task: ReturnType<typeof startTask>,
-): Promise<{ loudness?: { before?: number; after?: number }; denoised?: boolean }> {
+): Promise<{ loudness?: { before?: number; after?: number; truePeak?: number }; denoised?: boolean }> {
   const el = electron();
   const { loudnorm, denoise } = doc.exportSettings;
   if (!el || !path || !hasAudio || (!loudnorm && !denoise)) return {};
@@ -528,8 +529,9 @@ async function postProcessAudio(
   const r = await el.audioPost(path, { loudnorm: !!loudnorm, denoise: !!denoise, audioBitrate: audioBitrate(doc.exportSettings.quality) }).catch((e) => ({ ok: false as const, code: 'FAILED' as const, message: (e as Error).message }));
   if (r.ok) {
     const lu = (v?: number) => (v === undefined ? '?' : `${v.toFixed(1).replace('.', ',')} LUFS`);
-    toast('success', loudnorm ? `Đã chuẩn hóa âm lượng: ${lu(r.before)} → ${lu(r.after)}${denoise ? ', đã lọc ồn' : ''}.` : 'Đã lọc ồn giọng nói trong file xuất.', undefined, 9000);
-    return { loudness: loudnorm ? { before: r.before, after: r.after } : undefined, denoised: !!denoise };
+    const tp = r.truePeak === undefined ? '' : `, đỉnh ${r.truePeak.toFixed(1).replace('.', ',')} dBTP`;
+    toast('success', loudnorm ? `Đã chuẩn hóa âm lượng: ${lu(r.before)} → ${lu(r.after)}${tp}${denoise ? ', đã lọc ồn' : ''}.` : 'Đã lọc ồn giọng nói trong file xuất.', undefined, 9000);
+    return { loudness: loudnorm ? { before: r.before, after: r.after, truePeak: r.truePeak } : undefined, denoised: !!denoise };
   }
   if (r.code === 'CANCELLED') toast('info', 'Đã hủy xử lý âm thanh: file xuất giữ âm thanh như lúc mã hóa.');
   else toast('warning', `Không xử lý được âm thanh (file xuất vẫn dùng được, âm thanh như lúc mã hóa): ${r.message}`, 'detail' in r ? r.detail : undefined, 15000);
@@ -620,5 +622,10 @@ async function exportExtras(doc: ProjectDoc): Promise<Pick<ExportJob, 'music' | 
 
 /** Last verified export (read by E2E tests and the export dialog). */
 export let lastExport:
-  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number }; denoised?: boolean; graphics?: { frames: number; empty: number; reused?: number; waitMs: number; captureMs: number; retries: number; scale: number }; layout?: { frames: number }; encodeMs?: number; audioEncoder?: string })
+  | (Awaited<ReturnType<typeof verifyOutput>> & { expectedDuration: number; expectedW: number; expectedH: number; name: string; transitions?: { morph: number; dissolve: number; other: number; fallback: number }; overlays?: { drawn: number; tilted: number; missing: number }; loudness?: { before?: number; after?: number; truePeak?: number }; denoised?: boolean; graphics?: { frames: number; empty: number; reused?: number; waitMs: number; captureMs: number; retries: number; scale: number }; layout?: { frames: number }; encodeMs?: number; audioEncoder?: string })
   | null = null;
+
+/** Tests: forget the last export before starting another (a module binding cannot be set from outside). */
+export function resetLastExport(): void {
+  lastExport = null;
+}
