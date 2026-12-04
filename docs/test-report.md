@@ -1,5 +1,75 @@
 # Báo cáo kiểm thử
 
+## 2.4 — giai đoạn D: Âm thanh (2026-12-04, `package.json` 2.4.0)
+
+Môi trường thử như giai đoạn C: Linux, 4 nhân, không GPU, Chromium của Playwright, ffmpeg 6.1 để đo. "Giọng" là tiếng bíp 880 Hz của video mẫu (1,5 giây có, 1,5 giây không); "nhạc" là `tests/fixtures/music.mp3` (330 + 495 Hz). Không dùng video hay giọng của người dùng.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | 298/298 đạt (30 file), gồm 2 bài chạy FFmpeg thật |
+| E2E (Playwright, Chromium) | 51/51 đạt (5,3–5,6 phút, 3 lần chạy). Lần chạy đầu sau khi thêm làn Tiếng hiệu ứng: 49/50, bài cũ "làn Ảnh nhiều lớp" kéo ảnh ở mép dưới cửa sổ 900 px (làn mới đẩy làn Ảnh xuống) — test nay cuộn làn vào khung trước khi kéo |
+| Smoke Electron âm thanh mới `tests/electron-smoke-audio.cjs` | 10/10 đạt (3 lần chạy) |
+| Smoke Electron cũ | Đạt: gốc `ok: true`, 2.4 A 19/19, đồ họa B 12/12, giai đoạn C 38/38 |
+
+### Bài mới
+
+| Test | Kết quả |
+|---|---|
+| Unit `sfxSynth.test.ts` (13): 10 loại tiếng đúng độ dài, đỉnh đúng −3 dBFS và không quá 0 dBFS, không có DC, đủ to, hai đầu về 0; cùng seed ra cùng từng mẫu, seed khác ra tiếng khác; whoosh / swoosh lên có tâm phổ quét lên, swoosh xuống quét xuống; độ sáng cao thì tâm phổ cao | Đạt |
+| Unit `sfxSets.test.ts` (12): 34 mẫu hợp lệ, trường "sfx" đúng loại; đọc dạng chuỗi và `{in, out}`; thời điểm tiếng theo hoạt ảnh vào (whoosh chạm ở 60 % hoạt ảnh); tiếng lúc ẩn đi; cắt phần đầu khi đồ họa ở 0 s; 4 bộ tiếng, bộ của bộ phong cách; gắn tiếng bỏ qua đồ họa đã có tiếng; cắt mép tiếng có fade 4 ms; tiếng người dùng đổi tần số mẫu; thiếu file thì im | Đạt |
+| Unit `sfxMix.test.ts`: bộ trộn của file xuất cộng tiếng hiệu ứng khớp từng mẫu với hàm tạo tiếng (sai số < 1e-7, khối 7000 mẫu, 2 kênh); tắt làn thì im | Đạt |
+| Unit `duck.test.ts` (17): không có giọng thì không đụng nhạc; mức hạ, nhìn trước, giữ, thời gian lên đúng giá trị đặt; khoảng nghỉ ngắn giữ nhạc thấp, khoảng nghỉ dài cho nhạc lên; giọng dưới ngưỡng hoặc tiếng lóe ngắn không hạ; −12 dB = ×0,251; kẹp giá trị sai; giọng theo vị trí, tốc độ, âm lượng của đoạn; giọng đọc đánh dấu là giọng; đọc / ghi schema v8, mở file v7 | Đạt |
+| Unit `xfade.test.ts` (10): cắt thật kéo dài đoạn trước 16 ms từ nguồn, đoạn sau không dời; gA² + gB² = 1 trong cửa sổ; tốc độ 2× tính tay cầm theo timeline; hết nguồn hoặc 0 ms thì fade 5 ms; tay cầm bị giới hạn bởi nguồn còn lại và độ dài đoạn sau; đoạn tách cùng âm lượng được gộp, khác âm lượng thì chuyển tuyến tính; khoảng trống, ảnh, clip tắt tiếng, âm thanh kéo lệch thì không hòa âm; đường cong cho GainNode khớp | Đạt |
+| Unit `toolsCore.test.ts` thêm: đọc đỉnh thật từ ebur128; mức hạ để đỉnh ≤ −1 dBTP; FFmpeg thật: giọng −23 LUFS + tiếng hiệu ứng đỉnh −2,3 dBFS → −14 ± 1 LUFS, đỉnh ≤ −1 dBTP; file "nóng" (đỉnh > −1 dBTP sau AAC) qua lượt hạ đỉnh thì ≤ −1 dBTP | Đạt |
+| E2E `g14` hạ nhạc: nhạc thêm bật sẵn; đường vàng −12 dB; kéo Mức hạ −20 là một bước hoàn tác; đo mức nhạc trên file xuất ở 24 thời điểm so với đường của xem trước | Đạt (bảng dưới) |
+| E2E `g14` thư viện tiếng hiệu ứng: nghe thử, đổi biến thể, kéo thả xuống làn, bấm + thêm ở kim phát; đổi biến thể ở cột Thuộc tính rồi hoàn tác; "Tự gắn" mặc định tắt, bật lên thì Tiêu đề lớn có 2 tiếng (vào + ra) trong một bước hoàn tác; tiếng đi theo khi kéo đồ họa, bị xóa cùng đồ họa; "Gắn tiếng cho mọi đồ họa" một bước, bấm lại không gắn thêm; bộ Đỏ tin tức gợi ý bật | Đạt |
+| E2E `g14` tiếng hiệu ứng xem trước = file xuất, tiếng của người dùng: 4 tiếng, so tiếng xem trước (OfflineAudioContext, cùng lịch phát với lúc phát thật) với file xuất; phát thật thì đủ 4 tiếng được lên lịch; nhập WAV, thêm vào timeline, dự án chỉ ghi hash; xóa khỏi thư viện thì dự án báo thiếu | Đạt (bảng dưới) |
+| E2E `g14` hòa âm: 3 đoạn cắt trong tiếng bíp, lệch pha một phần tư chu kỳ; xem trước ghi 2 lần hòa âm cân công suất 16 ms; ô "Hòa âm ở điểm cắt" về 0 là một bước hoàn tác; xuất 2 bản (16 ms và tắt) rồi đo | Đạt (bảng dưới) |
+| Smoke âm thanh: xuất thường 12 giây; thêm nhạc (hạ sẵn) + 3 tiếng hiệu ứng: đo hạ nhạc, tiếng hiệu ứng đúng chỗ, tốc độ; thêm chuẩn hóa + lọc ồn: app và ffmpeg đo −14 LUFS, đỉnh, hạ nhạc sau chuẩn hóa; không lỗi console | 10/10 đạt |
+
+### Số đo
+
+| Đo | Xem trước | File xuất | Ngưỡng đạt |
+|---|---|---|---|
+| Hạ nhạc, mức nhạc lúc có giọng (24 thời điểm) | −12,00 dB | −11,80 đến −12,00 dB (−11,8 ở sát lúc giọng dừng) | ± 0,5 dB |
+| Tiếng hiệu ứng: độ lệch thời gian, tương quan dạng sóng | — | 0 ms, r = 0,981 | ≤ 2 ms, r > 0,97 |
+| Mức whoosh / ding / pop | −18,54 / −24,24 / −20,91 dBFS | −18,63 / −24,24 / −20,91 dBFS | ± 0,5 dB |
+| Mức tiếng gõ phím | −28,51 dBFS | −30,56 dBFS | ± 3 dB khi dùng AAC wasm (xem KNOWN_ISSUES mục 16) |
+| Hòa âm: mức thấp nhất quanh điểm cắt so với mức ổn định | 2 lần hòa âm, 16 ms, cân công suất (ghi lại khi phát) | −0,31 dB (hòa âm) / −11,7 dB (tắt) | > −1,5 dB / < −6 dB |
+| Hòa âm: khớp môi | — | Ngoài 16 ms sau điểm cắt, hai bản trùng từng mẫu (lệch 0, r > 0,995); tiếng bíp dừng đúng 2,5 s (± 4 ms) | lệch 0 |
+| Smoke: hạ nhạc trên file xuất (330 Hz) | — | −11,98 dB; sau chuẩn hóa −12,02 dB | −12 ± 1,5 dB |
+| Smoke: chuẩn hóa + lọc ồn | — | app báo −11,1 → −14,0 LUFS, đỉnh −5,9 dBTP; ffmpeg đo −14,0 LUFS, −5,9 dBTP | −14 ± 1 LUFS, ≤ −1 dBTP |
+
+### Tốc độ xuất
+
+| Cảnh | Giai đoạn C | Giai đoạn D |
+|---|---|---|
+| Smoke âm thanh, 12 giây 720p: chỉ tiếng gốc | — | 3,9–4,3 giây (83,7–93,1 khung/giây), 3 lần chạy |
+| Cùng cảnh + nhạc hạ theo giọng + 3 tiếng hiệu ứng | — | 4,1–4,7 giây: chậm hơn 6 %, 14 %, 7 % ở 3 lần chạy (thêm 0,3–0,6 giây) |
+| Cùng cảnh + chuẩn hóa + lọc ồn (FFmpeg sau khi ghi) | — | thêm 1,9 giây |
+| Smoke giai đoạn C, 3 cảnh 15 giây 1080×1920 có đồ họa | 21,6 / 22,3 / 24,2 khung/giây | 23,7 / 23,3 / 26,0; 24,8 / 25,6 / 26,4; 27,0 / 26,4 / 28,3 khung/giây (3 lần chạy) |
+
+Các cảnh của smoke giai đoạn C không có tiếng hiệu ứng (tự gắn mặc định tắt), nên số khung/giây chỉ cho thấy phần âm thanh mới không làm chậm đường xuất cũ. Chênh lệch nằm trong mức dao động giữa các lần chạy.
+
+### Phát hiện khi đo
+
+- **Bộ mã hóa AAC dạng wasm** (máy không có AAC sẵn, như máy test) làm nhòe đầu các cú gõ phím. Tiếng "Gõ phím" trong file xuất nhỏ hơn xem trước khoảng 2 dB. Bộ trộn đúng từng mẫu (unit `sfxMix`); FFmpeg AAC giữ được đầu cú gõ. Windows dùng AAC của hệ điều hành, chưa đo.
+- **Tiếng hiệu ứng to hơn hẳn giọng**: thử với tiếng giả lập (giọng −29 LUFS, tiếng pop gần 0 dBFS), loudnorm không đạt −14 LUFS mà dừng ở −17 LUFS, vì phải giữ đỉnh −1,5 dBTP. Với tỉ lệ thường gặp (giọng −23 LUFS, tiếng hiệu ứng đỉnh −2,3 dBFS) thì đạt −14,4 LUFS, đỉnh −1,1 dBTP. Lượt hạ đỉnh mới bảo đảm đỉnh ≤ −1 dBTP sau AAC.
+- **Hạ tầng test**: `__pcgx.actions.lastExport = null` không có tác dụng (module namespace không gán được), nên khi một trang xuất hai lần, test không đợi lần thứ hai. Phát hiện khi bài hòa âm đọc ra hai file giống hệt nhau. Đã thêm `resetLastExport()`. Smoke giai đoạn C (xuất nhiều lần trong một trang) vẫn đạt 38/38 khi đợi đúng.
+
+### Ảnh chụp
+
+Ảnh trong `test-results/` (không vào repo): `v24d-duck.png` (bảng Hạ nhạc khi có giọng, đường vàng), `v24d-sfx.png` và `v24d-sfx-lib.png` (thư viện, làn Tiếng hiệu ứng, cột Thuộc tính), `v24d-sfx-zoom.png` (dạng sóng trên làn), `v24d-xfade.png` (ô Hòa âm ở điểm cắt), `v24d-electron-audio.png`. Đã xem: chữ không bị cắt, dấu tiếng Việt đủ. Làn Tiếng hiệu ứng ở mức phóng 3 phút chỉ là vạch mảnh; phóng to thì thấy dạng sóng và tên tiếng.
+
+Hướng dẫn sử dụng (chụp riêng ở 1440×900 và 1280×640, không vào repo): trang mới "Hạ nhạc khi có giọng, tiếng hiệu ứng" bị thanh cuộn che dòng cuối trong khi bên dưới còn trống. Nguyên nhân: nội dung giới hạn 60 % chiều cao màn hình, còn danh sách 18 trang bên trái cao hơn. Đã sửa: nội dung dùng đúng chiều cao của danh sách và chỉ cuộn khi dài hơn. Đo lại cả 18 trang: chỉ trang 9 (Bộ phong cách) dài hơn khung và cuộn. Ở cửa sổ thấp 640 px, cả hộp thoại cuộn như trước.
+
+### Chưa kiểm thử được
+
+- Nghe thật bằng tai và trên loa / tai nghe: test chỉ đo số.
+- Bản Windows: bộ mã hóa AAC của Windows với tiếng gõ phím; chuẩn hóa + lọc ồn + hạ nhạc trên video thật có lời nói.
+- Hạ nhạc với video gốc có tiếng ồn hoặc nhạc nền sẵn.
+
 ## 2.4-C bổ sung sau thử nghiệm (2026-12-04, `package.json` 2.4.0)
 
 Làm theo 2 video người dùng xuất bằng app (60 giây 720p 59,94 khung/giây, và 30 giây 1080p 25 khung/giây) và một ảnh chụp app. Khung hình của 2 video chỉ được xem trong thư mục tạm của phiên, không đưa vào repo. Môi trường thử như giai đoạn C.

@@ -44,7 +44,7 @@ export const HELP_PAGES: Page[] = [
     title: 'Timeline: cắt, kéo, khoảng trống',
     body: (
       <>
-        <p>Các làn từ trên xuống: Video, Khung (keyframe), Âm thanh gốc, Âm thanh thêm, Video phủ (nhiều lớp), Ảnh (nhiều lớp), Phụ đề.</p>
+        <p>Các làn từ trên xuống: Video, Khung (keyframe), Âm thanh gốc, Âm thanh thêm, Tiếng hiệu ứng (nhiều hàng), Video phủ (nhiều lớp), Ảnh (nhiều lớp), Đồ họa, Phụ đề.</p>
         <ul>
           <li>
             <b>Tách</b> (<K>S</K>) tại kim phát; <b>Xóa</b> (<K>Delete</K>); <b>Nhân bản</b> (<K>Ctrl</K>+<K>D</K>); kéo mép đoạn để cắt.
@@ -101,7 +101,37 @@ export const HELP_PAGES: Page[] = [
           </li>
           <li>Âm lượng, tốc độ (giữ cao độ), fade in/out: chọn đoạn rồi chỉnh ở tab Âm thanh bên phải.</li>
           <li>Biểu tượng loa ở đầu làn: tắt/bật tiếng cả làn.</li>
+          <li>
+            <b>Hòa âm ở điểm cắt</b> (chọn một đoạn âm thanh gốc, tab Âm thanh bên phải): ở mỗi chỗ cắt, tiếng đoạn trước kéo dài thêm vài mili giây rồi nhỏ dần, đoạn sau to dần. Hết tiếng &quot;bụp&quot; ở chỗ cắt mà không
+            lệch khẩu hình. Mặc định 16 ms, nên để 10–20 ms; 0 = tắt. Áp cho cả dự án, ở xem trước và file xuất.
+          </li>
         </ul>
+      </>
+    ),
+  },
+  {
+    title: 'Hạ nhạc khi có giọng, tiếng hiệu ứng',
+    body: (
+      <>
+        <p>
+          <b>Hạ nhạc khi có giọng</b>: nhạc thả vào làn Âm thanh thêm tự nhỏ đi khi trong video có người nói, hết nói thì to lại. Đường màu vàng trên đoạn nhạc cho thấy nhạc đang ở mức nào. Chọn đoạn nhạc, tab Âm thanh bên
+          phải: bật / tắt cho từng đoạn, chỉnh <b>Mức hạ</b> (mặc định −12 dB), <b>Ngưỡng giọng</b>, <b>Thời gian xuống</b> / <b>lên</b> và <b>Giữ hạ qua khoảng nghỉ ngắn hơn</b> (khoảng nghỉ ngắn hơn mức này thì nhạc không to lên). Lời thuyết minh tải
+          lên làn Âm thanh thêm: đánh dấu <b>Đây là giọng đọc</b> để nhạc cũng nhỏ đi khi nó phát.
+        </p>
+        <p>
+          <b>Tiếng hiệu ứng</b> (tab Âm thanh, cột trái): 10 loại tiếng (whoosh, swoosh lên / xuống, pop, click, tick, gõ phím, ding, tiền, lấp lánh) do app tự tạo, dùng tự do không lo bản quyền. Bấm ▶ để nghe, mũi tên
+          để đổi biến thể, kéo xuống làn <b>Tiếng hiệu ứng</b> hoặc bấm + để thêm ở kim phát. Trên timeline: kéo để dời, kéo mép để cắt, <K>Ctrl</K>+<K>G</K> để nhóm. Chọn một tiếng để đổi loại, biến thể, độ dài, độ sáng
+          (trầm / cao), âm lượng. Cùng thông số luôn ra cùng một tiếng, nên xem trước và file xuất nghe như nhau.
+        </p>
+        <p>
+          <b>Tự gắn tiếng hiệu ứng</b> (mặc định tắt): bật lên thì mỗi đồ họa thêm vào có sẵn tiếng lúc hiện ra (và lúc ẩn đi với một số mẫu), khớp với hoạt ảnh của mẫu. <b>Gắn tiếng cho mọi đồ họa</b> gắn cho các đồ họa
+          đang có, một lần Hoàn tác bỏ hết. Tiếng gắn với đồ họa đi theo khi kéo, cắt đồ họa và bị xóa cùng đồ họa; muốn giữ riêng thì bấm <b>Tách khỏi đồ họa</b>. <b>Bộ tiếng</b> đổi kiểu tiếng (Chuẩn, Pop + whoosh, Tin
+          tức mạnh, Nhẹ nhàng); bộ phong cách Đen – Vàng, Đỏ tin tức, Trắng – Xanh y tế có bộ tiếng riêng và gợi ý bật khi áp dụng.
+        </p>
+        <p>
+          <b>Tiếng của bạn</b>: nhập file .wav / .mp3 / .m4a (tối đa 30 giây, 20 MB). File được giữ trong app trên máy này; dự án chỉ ghi tên và mã nhận dạng. Mở dự án ở máy khác thiếu file thì app báo, tiếng đó im khi
+          xem và khi xuất cho tới khi nhập lại đúng file.
+        </p>
       </>
     ),
   },
@@ -412,7 +442,7 @@ export const HELP_PAGES: Page[] = [
         </p>
         <p>
           Bản Windows có thêm hai lựa chọn âm thanh (cần FFmpeg, chạy sau khi ghi xong hình): <b>Chuẩn hóa âm lượng −14 LUFS</b> (độ to chuẩn của YouTube, TikTok) và <b>Lọc ồn giọng nói</b> (giảm tiếng quạt, điều hòa, xì
-          đều). Xuất xong, thông báo ghi độ to trước / sau.
+          đều). Khi chuẩn hóa, đỉnh tiếng được giữ không quá −1 dBTP (không vỡ tiếng khi nền tảng nén lại). Xuất xong, thông báo ghi độ to trước / sau và đỉnh.
         </p>
         <table className="help-keys">
           <tbody>

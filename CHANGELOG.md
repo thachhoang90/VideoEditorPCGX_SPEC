@@ -421,3 +421,42 @@ Sửa theo 2 video và ảnh chụp người dùng gửi sau khi thử các mụ
 - E2E mới `tests/e2e/g13-v24c2.spec.ts` (4 bài: Chữ đuổi, Tránh mặt, lựa chọn khung/giây, 5 bộ mới). Tổng 47/47 đạt.
 - Smoke Electron giai đoạn C thêm cảnh thứ 3 "Trắng – Xanh y tế" (phụ đề Chữ đuổi, 4 đồ họa, chuyển cảnh hòa tan), so 1:1 xem trước với file xuất ở 4 khung: sai số trung bình 0,46–1,47 trên 255, không lệch. Kiểm nhận diện mặt trong app đóng gói. Tổng 38/38 đạt. Smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 A 19/19 đạt.
 - Ảnh chụp mới `docs/screenshots/27-phu-de-chu-duoi.png`, `28-bo-phong-cach-y-te.png`.
+
+## 2.4 — giai đoạn D: Âm thanh — hạ nhạc khi có giọng, tiếng hiệu ứng, hòa âm ở điểm cắt (package.json vẫn 2.4.0)
+
+**Hạ nhạc khi có giọng (ducking)**
+- Nhạc ở làn Âm thanh thêm tự nhỏ đi khi trong video có người nói, hết nói thì to lại. Nhạc thêm mới bật sẵn; bật / tắt theo từng đoạn.
+- Tham số (tab Âm thanh khi chọn đoạn nhạc): mức hạ (mặc định −12 dB), ngưỡng giọng (−40 dBFS), thời gian xuống / lên (0,15 / 0,5 giây), giữ hạ qua khoảng nghỉ ngắn hơn 0,35 giây. Nhạc bắt đầu xuống trước khi có giọng để lời đầu câu không bị lấp.
+- Lời thuyết minh tải lên: đánh dấu **Đây là giọng đọc** để nhạc cũng nhỏ đi khi nó phát.
+- Một hàm thuần (`src/core/duck.ts`) tính đường âm lượng; xem trước dùng GainNode theo đường đó, file xuất dùng đúng đường đó. Đường vàng trên đoạn nhạc ở timeline cho thấy mức nhạc.
+
+**Tiếng hiệu ứng tạo bằng thuật toán**
+- 10 loại: whoosh, swoosh lên, swoosh xuống, pop, click, tick, gõ phím, ding, tiền, lấp lánh. Mỗi loại có biến thể (seed 1–9999), độ dài và độ sáng (trầm / cao).
+- Tạo bằng mã TypeScript (`src/audio/sfxSynth.ts`: nhiễu lọc quét, sóng sin tắt dần, bộ lọc biquad), tất định: cùng thông số ra cùng từng mẫu âm thanh. Một hàm (`sfxClipSamples`) cho nghe thử, xem trước và file xuất. Không dùng file tiếng của ai.
+- Thư viện **Tiếng hiệu ứng** ở tab Âm thanh cột trái: nghe thử, đổi biến thể, kéo thả lên timeline hoặc bấm + để thêm ở kim phát.
+- Làn **Tiếng hiệu ứng** riêng, nhiều hàng: dời, cắt mép, nhóm, tắt tiếng cả làn; dạng sóng vẽ trên từng tiếng. Cột Thuộc tính đổi loại, biến thể, độ dài, độ sáng, âm lượng.
+- 34 mẫu đồ họa có trường `"sfx"` trong `meta.json` (tiếng lúc hiện ra, và lúc ẩn đi với 7 mẫu). Tiếng được đặt sao cho điểm "chạm" (đỉnh whoosh, tiếng pop) trùng lúc hoạt ảnh vào gần xong.
+- **Tự gắn tiếng hiệu ứng** (mặc định tắt) và **Gắn tiếng cho mọi đồ họa** (một bước hoàn tác). Tiếng tự gắn đi theo đồ họa khi kéo, cắt, tách và bị xóa cùng đồ họa; **Tách khỏi đồ họa** để giữ riêng.
+- 4 bộ tiếng: Chuẩn, Pop + whoosh, Tin tức mạnh, Nhẹ nhàng. Bộ phong cách Đen – Vàng (Pop + whoosh), Đỏ tin tức (Tin tức mạnh), Trắng – Xanh y tế (Nhẹ nhàng) có bộ tiếng riêng và gợi ý bật khi áp dụng.
+- **Tiếng của bạn**: nhập .wav / .mp3 / .m4a (tối đa 30 giây, 20 MB), giữ trong app trên máy (IndexedDB, khóa SHA-256). Dự án chỉ ghi mã và tên; mở dự án mà máy thiếu file thì app báo.
+
+**Hòa âm ở điểm cắt**
+- Hòa âm cân công suất 16 ms (chỉnh 0–40 ms) ở mỗi điểm cắt của âm thanh gốc thay cho fade 5 ms, ở cả xem trước và file xuất. Đoạn trước đọc tiếp từ file nguồn sau điểm cắt và nhỏ dần, đoạn sau to dần; không đoạn nào bị dời nên không lệch khẩu hình.
+- Đoạn vừa tách (liền nhau trong nguồn) phát liền một mạch, không còn chỗ hụt 10 ms ở chỗ tách.
+
+**Xuất bản Windows**
+- Chuẩn hóa −14 LUFS: sau khi mã hóa, đo lại đỉnh thật; vượt −1 dBTP thì mã hóa lại thấp hơn vừa đủ. Thông báo sau khi xuất ghi độ to trước / sau và đỉnh.
+- Đã kiểm lại chuẩn hóa và lọc ồn khi file có nhạc hạ theo giọng và tiếng hiệu ứng: −14,0 LUFS, nhạc dưới giọng vẫn thấp hơn 12 dB.
+
+**Dự án**
+- Schema dự án v8: làn `sfx`, trường `audio` (hạ nhạc, hòa âm, tự gắn tiếng), `duck` / `voice` trên đoạn nhạc. Đọc được v1–v7.
+
+**Hướng dẫn sử dụng (nút i)**
+- Trang mới "Hạ nhạc khi có giọng, tiếng hiệu ứng"; trang Âm thanh thêm "Hòa âm ở điểm cắt"; trang Xuất video ghi giới hạn đỉnh −1 dBTP; danh sách làn ở trang Timeline có làn Tiếng hiệu ứng và Đồ họa.
+- Nội dung trang dùng hết chiều cao hộp thoại. Trước đây nội dung bị giới hạn 60 % chiều cao màn hình nên có thanh cuộn dù bên dưới còn trống. Nay chỉ trang dài hơn khung mới cuộn.
+
+**Kiểm thử**
+- Unit test mới: `sfxSynth.test.ts` (13 bài: độ dài, đỉnh, DC, tất định theo seed, tâm phổ whoosh quét đúng chiều, độ sáng), `sfxSets.test.ts` (34 mẫu có "sfx" hợp lệ, thời điểm tiếng theo hoạt ảnh, bộ tiếng, gắn tiếng), `sfxMix.test.ts` (bộ trộn khớp từng mẫu với hàm tạo tiếng), `duck.test.ts` (17 bài: mức hạ, thời gian xuống / lên, giữ qua khoảng nghỉ, không hạ khi không có giọng, đọc / ghi schema v8 và file v7), `xfade.test.ts` (10 bài: cân công suất, tay cầm, tốc độ, gộp đoạn tách, khoảng trống), `toolsCore.test.ts` thêm đỉnh thật với FFmpeg thật. Tổng 298/298 đạt.
+- E2E mới `tests/e2e/g14-v24d.spec.ts` (4 bài, đo file xuất bằng ffmpeg): hạ nhạc (xem trước = file xuất), thư viện tiếng hiệu ứng và tự gắn theo đồ họa, tiếng hiệu ứng xem trước = file xuất (dạng sóng, mức) và tiếng của người dùng, hòa âm ở điểm cắt. Tổng 51/51 đạt.
+- Smoke Electron mới `tests/electron-smoke-audio.cjs` (10/10): xuất có nhạc hạ theo giọng + tiếng hiệu ứng + chuẩn hóa + lọc ồn, đo bằng ffmpeg.
+- Sửa hạ tầng test: phép gán `__pcgx.actions.lastExport = null` không có tác dụng (module namespace), nên khi một trang xuất hai lần, lần sau không được đợi. Thêm `resetLastExport()`; mọi E2E và smoke dùng hàm này.

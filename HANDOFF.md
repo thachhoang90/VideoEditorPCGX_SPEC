@@ -4,7 +4,7 @@
 
 Phiên đang làm ghi vào đây ở mỗi điểm lưu (commit + push): mục đã xong (kèm commit), mục đang dở và dở chỗ nào, bước kế tiếp, giả định đã chọn, kết quả test gần nhất. Phiên mới đọc mục này trước tiên.
 
-**Giai đoạn D (Âm thanh) — đang làm** trên nhánh `claude/dazzling-brown-3ywxr6`. Prompt: `docs/prompts/2.4-giai-doan-D.md` (phiên bị ngắt thì dùng "Prompt nối tiếp" ở cuối file đó).
+**Giai đoạn D (Âm thanh) — đã xong** trên nhánh `claude/dazzling-brown-3ywxr6` (đủ 4 việc của prompt; tài liệu cuối giai đoạn ở commit cuối). Giai đoạn tiếp: E, prompt dán sẵn `docs/prompts/2.4-giai-doan-E.md` (cần đính kèm lại 2 video mẫu).
 
 - **Điểm lưu 1+2 (commit ngay sau mục này): hạ nhạc + tiếng hiệu ứng + tiếng của người dùng.** Hai điểm lưu gộp một commit vì phần tiếng hiệu ứng sửa chung file với phần hạ nhạc (types, audioMix, actions, Timeline). Phần hạ nhạc đã qua đủ E2E 48/48 và 4 smoke Electron trước khi làm tiếp.
   - Hạ nhạc khi có giọng: `core/duck.ts` (thuần), `state/audioActions.ts`, xem trước bằng GainNode (`media/player.ts`), xuất trong `media/audioMix.ts`, đường cong vẽ trên đoạn nhạc, bảng "Hạ nhạc khi có giọng" (`ui/DuckControls.tsx`).
@@ -17,12 +17,14 @@ Phiên đang làm ghi vào đây ở mỗi điểm lưu (commit + push): mục �
   - Bản desktop: sau loudnorm đo lại đỉnh thật (ebur128 peak=true); vượt −1 dBTP thì mã hóa lại thấp hơn vừa đủ (`truePeakTrim` trong `electron/toolsCore.ts`). Thông báo ghi thêm đỉnh.
   - Smoke mới `tests/electron-smoke-audio.cjs` (10 mục): hạ nhạc −12 ± 1,5 dB, tiếng hiệu ứng đúng chỗ, −14 LUFS, đỉnh ≤ −1 dBTP, tốc độ.
   - Sửa hạ tầng test: `__pcgx.actions.lastExport = null` không có tác dụng (module namespace), nên lần xuất thứ hai trong cùng trang không được đợi. Thêm `resetLastExport()` và đổi mọi test / smoke sang hàm này.
-- **Kế tiếp:** tài liệu cuối giai đoạn (CHANGELOG, test-report, README, HANDOFF mục 1+, hướng dẫn sử dụng — `ui/HelpDialog.tsx` đã viết nhưng chưa commit, đợi lượt chạy cuối), `docs/prompts/2.4-giai-doan-E.md`, chạy lại toàn bộ rồi push.
+- **Điểm lưu 3:** commit `7ff24b4`.
+- **Điểm lưu cuối (commit ngay sau mục này): tài liệu cuối giai đoạn** — CHANGELOG, KNOWN_ISSUES mục 16, test-report mục 2.4-D, README, HANDOFF mục 1/4c/5/6/10, hướng dẫn sử dụng (trang "Hạ nhạc khi có giọng, tiếng hiệu ứng", mục "Hòa âm ở điểm cắt"; nội dung trang dùng hết chiều cao hộp thoại thay cho giới hạn 60vh, `.help-body` trong `styles/theme.css`), `docs/prompts/2.4-giai-doan-E.md`.
+- **Kế tiếp:** người dùng thử giai đoạn D trên Windows, rồi mở phiên giai đoạn E bằng `docs/prompts/2.4-giai-doan-E.md` (đính kèm lại 2 video mẫu).
 - **Giả định đã chọn:** nhạc thêm mới bật hạ nhạc sẵn; mặc định −12 dB, ngưỡng −40 dBFS, xuống 0,15 s, lên 0,5 s, giữ 0,35 s; hạ nhạc nhìn trước (nhạc xuống trước khi giọng bắt đầu); "Tự gắn tiếng hiệu ứng" mặc định tắt; Đen – Vàng = bộ "Pop + whoosh", Đỏ tin tức = "Tin tức mạnh", Trắng – Xanh y tế = "Nhẹ nhàng"; tiếng nhập tối đa 30 giây, 20 MB; hòa âm 16 ms nằm sau điểm cắt (không dời đoạn sau); dự án cũ cũng có hòa âm 16 ms.
 - **Phát hiện khi đo:**
   - Bộ mã hóa AAC dạng wasm (máy không có AAC gốc, như máy test Linux) làm nhòe đầu các cú gõ phím: tiếng "Gõ phím" trong file xuất thấp hơn ~2 dB so với xem trước. Bộ trộn đúng từng mẫu (unit `sfxMix.test.ts`); whoosh / ding / pop lệch ≤ 0,1 dB.
   - Tiếng hiệu ứng to hơn hẳn giọng: loudnorm không đạt −14 LUFS (−17 với tiếng giả lập) vì phải giữ đỉnh; ghi ở KNOWN_ISSUES mục 16.
-- **Test gần nhất (điểm lưu 3):** typecheck sạch; unit 298/298 (30 file, gồm FFmpeg thật: giọng + tiếng hiệu ứng to → −14 ± 1 LUFS và đỉnh ≤ −1 dBTP, lượt hạ đỉnh trên file "nóng"); E2E 51/51 (5,6 phút); smoke Electron dưới xvfb: `smoke-audio` 10/10, `electron-smoke` đạt, `smoke-24` 19/19, `smoke-gfx` 12/12, `smoke-gfxc` 38/38 (xuất có đồ họa 23,3–26,0 khung/giây, ngang giai đoạn C).
+- **Test gần nhất (lượt chạy cuối, sau khi sửa khung hướng dẫn, trước commit tài liệu):** typecheck sạch; unit 298/298 (30 file, gồm FFmpeg thật: giọng + tiếng hiệu ứng to → −14 ± 1 LUFS và đỉnh ≤ −1 dBTP, lượt hạ đỉnh trên file "nóng"); E2E 51/51 (5,3 phút); build Electron Linux đạt; smoke Electron dưới xvfb: `smoke-audio` 10/10 (hạ nhạc −11,98 dB, sau chuẩn hóa −12,02 dB, −14,0 LUFS, đỉnh −5,9 dBTP; thêm nhạc + tiếng hiệu ứng chậm hơn 6–14 % qua 3 lần chạy), `electron-smoke` đạt, `smoke-24` 19/19, `smoke-gfx` 12/12, `smoke-gfxc` 38/38 (xuất có đồ họa 23,3–28,3 khung/giây qua 3 lần chạy, giai đoạn C 21,6–24,2).
 
 ## 1. Mục tiêu và mốc hiện tại
 
@@ -34,9 +36,10 @@ Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản W
 - **Giai đoạn B đã xong**: làn Đồ họa HTML (xem trước + xuất desktop), thư viện 25 font tiếng Việt, mẫu "Chữ", phụ đề kiểu mới. Người dùng thử trên Windows: đạt phần đồ họa, xuất và phụ đề. Chưa tìm thấy nút nhập font (nằm cuối danh sách font), nên phần nhập font chưa được thử. Cảnh báo bản web chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-B.
 - **Giai đoạn C đã xong**: thư viện 34 mẫu / 55 mục có ảnh thu nhỏ và tìm kiếm, 4 bố cục vẽ trên khung video, 2 bộ phong cách, xuất nhanh hơn. Ngoài ra sửa các việc còn lại của B: nút nhập font ở đầu danh sách, mục "Font của tôi", giao diện ở 125–150 %. Người dùng thử trên Windows: bước 1–6 đạt, bước 7 (nhập font) chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-C.
 - **Bổ sung sau thử nghiệm C đã xong**, người dùng thử trên Windows báo **cơ bản đạt**, không có lỗi cần sửa ngay: làm theo 2 video và ảnh chụp người dùng gửi. Gồm: tránh mặt khi thêm đồ họa, sửa khoảng trống của số đếm, phụ đề tự thu chữ + chia dòng đều, bóng chữ trên video, cửa sổ vừa màn hình, xuất mặc định tối đa 30 khung/giây, phụ đề **Chữ đuổi**, thêm 5 bộ phong cách (tổng 7). Chi tiết ở mục 4b và `docs/test-report.md` mục "2.4-C bổ sung".
-- **Giai đoạn D (Âm thanh) chưa làm.** Prompt dán sẵn cho phiên mới: `docs/prompts/2.4-giai-doan-D.md`.
+- **Giai đoạn D (Âm thanh) đã xong**, chưa được người dùng thử trên Windows: hạ nhạc khi có giọng, 10 loại tiếng hiệu ứng tạo bằng thuật toán (thư viện, làn riêng, tự gắn theo đồ họa, bộ tiếng theo bộ phong cách), tiếng của người dùng, hòa âm 16 ms ở điểm cắt, giới hạn đỉnh −1 dBTP khi chuẩn hóa. Schema v8. Chi tiết ở mục 4c và `docs/test-report.md` mục 2.4-D.
+- **Giai đoạn E chưa làm** (AI đạo diễn đồ họa, AI học phong cách v3). Prompt dán sẵn: `docs/prompts/2.4-giai-doan-E.md`.
 - `package.json` là **2.4.0** (người dùng tự đổi ở commit 048023d). Người dùng tự chọn số phiên bản, phải hỏi trước khi đổi.
-- Schema dự án **version 7**; công thức `.style.json` version 2.
+- Schema dự án **version 8** (từ giai đoạn D, đọc được v1–v7); công thức `.style.json` version 2.
 - Phát hành trước: tag `v1.2.3`, `v2.3.6`, `v2.3.8` có Release. **2.4 chưa có tag.**
 
 ## 2. Đã làm trong giai đoạn A
@@ -138,7 +141,7 @@ Thiết kế theo kế hoạch mục 2 (danh mục thành phần) và 5.2 (bố 
 
 | Phần | File |
 |---|---|
-| Mẫu | `src/graphics/templates/<id>/` (34 thư mục). `meta.json` có `group`, `tags` (từ khóa tìm kiếm, không dấu), `presets`, `layout` (`blur` / `split` / `fullscreen` / `punch`), `thumbAt` (thời điểm chụp ảnh thu nhỏ), `thumbFrame` (ảnh thu nhỏ đặt mẫu lên người nói giả), `sfx` (tiếng gợi ý, để dành cho giai đoạn D). Nhóm tham số dùng chung (`"use": [...]` trong `schema.json`) ở `src/graphics/common.ts`: Vị trí, Vào / nhấn / ra, Màu & font (theo bộ phong cách), Video nền khi hiện |
+| Mẫu | `src/graphics/templates/<id>/` (34 thư mục). `meta.json` có `group`, `tags` (từ khóa tìm kiếm, không dấu), `presets`, `layout` (`blur` / `split` / `fullscreen` / `punch`), `thumbAt` (thời điểm chụp ảnh thu nhỏ), `thumbFrame` (ảnh thu nhỏ đặt mẫu lên người nói giả), `sfx` (tiếng gợi ý, dùng từ giai đoạn D). Nhóm tham số dùng chung (`"use": [...]` trong `schema.json`) ở `src/graphics/common.ts`: Vị trí, Vào / nhấn / ra, Màu & font (theo bộ phong cách), Video nền khi hiện |
 | Runtime (mở rộng) | `src/graphics/runtime/main.ts`. Lệnh mới: `data-list` (lặp theo tham số danh sách), `data-icon` (biểu tượng từ `src/graphics/icons.generated.ts`, sinh bởi `scripts/gen-icons.mjs`), `data-count`, `data-clock`, `data-particles` (theo seed), `data-color`, `data-num`. Biến `--p-<khóa>` cho từng tham số và `--th-*` cho theme. Trình kiểm tra trong `model.ts` biết các lệnh này |
 | Theme và bộ phong cách | `src/graphics/theme.ts` (`DEFAULT_THEME`, `STYLE_KITS`, `normalizeTheme`, `onBackgroundVars`); `src/graphics/kitApply.ts` (`applyKit` thuần: theme, xóa màu / font riêng gắn theme, kiểu phụ đề, chuyển cảnh `auto: 'kit'`); `src/state/kitActions.ts` (một bước hoàn tác, thông báo). Tham số gắn theme có mặc định `''`, `resolveParams` điền từ theme; `paramVars(def, params, raw)` chỉ đặt `--th-*` riêng khi người dùng tự chọn. `applyBackgroundContrast` đổi màu chữ của đồ họa nằm trên nền toàn màn hình màu sáng |
 | Bố cục | `src/graphics/layout.ts` (đoạn bố cục lấy từ làn Đồ họa, `docLayout`), `src/graphics/layoutState.ts` (trạng thái tại t, thuần, dùng cả trong worker), `src/media/layoutDraw.ts` (vẽ lên canvas: làm mờ trên bản thu nhỏ, chia đôi, nền, phóng to). Gọi từ `media/player.ts` (xem trước) và `media/export.worker.ts` (xuất) |
@@ -166,9 +169,23 @@ Thiết kế theo kế hoạch mục 2 (danh mục thành phần) và 5.2 (bố 
 
 Test mới: `tests/unit/c8.test.ts`, `tests/e2e/g13-v24c2.spec.ts`, cảnh thứ 3 "Trắng – Xanh y tế" (Chữ đuổi) và kiểm tra mô hình nhận diện mặt trong `tests/electron-smoke-gfxc.cjs`.
 
+## 4c. Đã làm trong giai đoạn D (Âm thanh)
+
+| Phần | File |
+|---|---|
+| Hạ nhạc khi có giọng | `src/core/duck.ts` (thuần: đường giọng từ năng lượng 100 Hz của âm thanh gốc + đoạn nhạc đánh dấu `voice`, đường âm lượng nhạc có nhìn trước / giữ / thả). `src/state/audioActions.ts` (đo mức giọng nền, `currentDuck`, `duckForExport`, `watchDucking`). Xem trước: GainNode trong `src/media/player.ts` (`syncMusic`, lên lịch trước 50 ms). Xuất: `entryStream` trong `src/media/audioMix.ts`. Đường vàng: `DuckLine` trong `src/ui/timeline/ClipMedia.tsx`. Bảng: `src/ui/DuckControls.tsx` |
+| Tiếng hiệu ứng | `src/audio/sfxSynth.ts` (10 loại, tất định theo seed, đỉnh −3 dBFS), `src/audio/sfxRender.ts` (`sfxClipSamples`: một hàm cho nghe thử, xem trước, xuất; fade 4 ms khi cắt mép), `src/core/sfx.ts` (loại, mặc định, `followGraphics` trong commit của store), `src/media/sfxPlayer.ts` (AudioBuffer trên đồng hồ AudioContext, lên lịch trước 0,3 s; `renderSfxPreview` cho test). Làn `x1` kind `sfx` (nhiều hàng như làn Ảnh) trong `src/ui/timeline/Timeline.tsx`. Thư viện `src/ui/SfxLibrary.tsx`, thuộc tính `src/ui/SfxEditor.tsx` |
+| Gắn tiếng theo mẫu | `meta.json` "sfx" (chuỗi hoặc `{in, out}`), `src/audio/sfxSets.ts` (4 bộ tiếng, `soundsForGraphic`: điểm chạm ở 60 % hoạt ảnh vào, `attachSounds`), `src/state/soundActions.ts` (`withAutoSounds` khi thêm đồ họa, `attachAllSounds` một bước hoàn tác). `StyleKit.sfxSet` trong `src/graphics/theme.ts`. Tách đồ họa: tiếng "ra" chuyển sang nửa sau (`exitSoundsToSecondHalf` trong `src/ui/editActions.ts`) |
+| Tiếng của người dùng | `src/state/soundActions.ts` (IndexedDB store `sounds`, DB version 4, khóa SHA-256, giải mã mono qua OfflineAudioContext; `watchMissingSounds` báo thiếu khi mở dự án). Xuất: `userSoundsFor` trong `exportExtras` (`src/state/actions.ts`) |
+| Hòa âm ở điểm cắt | `src/core/xfade.ts` (`mainAudioPieces`: kế hoạch chung; `pieceGain`; `windowCurve` cho GainNode). Xuất: `mixEntries` trong `audioMix.ts`. Xem trước: `enterVideo` / `advance` trong `player.ts` (thẻ video cũ phát thêm `xfadeMs`, `fading`, `traceXfade` cho test). Ô chỉnh trong `AudioSegEditor` (`src/ui/RightPanel.tsx`) |
+| Đỉnh −1 dBTP (desktop) | `TRUE_PEAK_MAX`, `parseTruePeak`, `truePeakTrim` trong `electron/toolsCore.ts`; lượt hạ đỉnh trong `audioPost` (`electron/tools.ts`) |
+| Schema v8 | `src/core/project.ts` (`parseAudioSettings`, làn `sfx`, `duck` / `voice`), `docs/timeline-schema.md` |
+
+Test mới: unit `sfxSynth`, `sfxSets`, `sfxMix`, `duck`, `xfade`, phần đỉnh thật của `toolsCore`; E2E `tests/e2e/g14-v24d.spec.ts` (4 bài, đo bằng ffmpeg qua `tests/e2e/audioMeasure.ts`); smoke `tests/electron-smoke-audio.cjs`. Test xuất hai lần trong một trang phải gọi `__pcgx.actions.resetLastExport()` (gán `lastExport = null` không có tác dụng).
+
 ## 5. Kết quả kiểm thử
 
-Xem `docs/test-report.md` mục 2.4-C bổ sung, 2.4-C, 2.4-B và 2.4-A. Tóm tắt phần bổ sung sau thử nghiệm C: typecheck đạt, unit 243/243, E2E 47/47, smoke Electron giai đoạn C 38/38 (thêm cảnh "Trắng – Xanh y tế" với phụ đề Chữ đuổi, so 1:1 4 khung; nhận diện mặt chạy trong app đóng gói với WebGL phần mềm, máy không WebGL thì báo rõ), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 A (19/19) đạt; workflow Windows lượt 47369726992 (commit `105da4d`) đạt. Tóm tắt giai đoạn C: typecheck đạt, unit 231/231, E2E 43/43, smoke Electron giai đoạn C 26/26 (dựng lại 2 đoạn 15 giây theo 2 bộ, so 1:1 9 khung: 8 mẫu + 4 bố cục), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 đạt; workflow Windows lượt 47335294826 đạt (thử cài 14/14). Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
+Xem `docs/test-report.md` mục 2.4-D, 2.4-C bổ sung, 2.4-C, 2.4-B và 2.4-A. Tóm tắt giai đoạn D: typecheck đạt, unit 298/298, E2E 51/51, smoke âm thanh 10/10 (hạ nhạc −11,98 dB trên file xuất, −14,0 LUFS sau chuẩn hóa, đỉnh ≤ −1 dBTP, thêm nhạc + tiếng hiệu ứng chậm hơn 6–14 %), smoke gốc, 2.4 A 19/19, đồ họa B 12/12, giai đoạn C 38/38. Tóm tắt phần bổ sung sau thử nghiệm C: typecheck đạt, unit 243/243, E2E 47/47, smoke Electron giai đoạn C 38/38 (thêm cảnh "Trắng – Xanh y tế" với phụ đề Chữ đuổi, so 1:1 4 khung; nhận diện mặt chạy trong app đóng gói với WebGL phần mềm, máy không WebGL thì báo rõ), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 A (19/19) đạt; workflow Windows lượt 47369726992 (commit `105da4d`) đạt. Tóm tắt giai đoạn C: typecheck đạt, unit 231/231, E2E 43/43, smoke Electron giai đoạn C 26/26 (dựng lại 2 đoạn 15 giây theo 2 bộ, so 1:1 9 khung: 8 mẫu + 4 bố cục), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 đạt; workflow Windows lượt 47335294826 đạt (thử cài 14/14). Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
 
 ```bash
 npm ci && npm run gen:fixtures && npm run build
@@ -194,6 +211,12 @@ Smoke đồ họa (giai đoạn B). Cần màn ảo đủ lớn để khung xem 
 xvfb-run -a -s "-screen 0 2000x2600x24" node tests/electron-smoke-gfx.cjs
 ```
 
+Smoke âm thanh (giai đoạn D, chạy sau E2E):
+
+```bash
+xvfb-run -a node tests/electron-smoke-audio.cjs
+```
+
 Smoke giai đoạn C (cùng điều kiện, ghi `test-results/v24c-*.png` và `v24c-gfx.json`):
 
 ```bash
@@ -206,7 +229,9 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 ## 6. Chưa kiểm thử được
 
-`KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–15.
+`KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–16.
+
+- Giai đoạn D chưa thử trên Windows và chưa nghe bằng tai: test chỉ đo số. Cần thử: hạ nhạc trên video thật có lời nói (và video gốc có ồn / nhạc nền), tiếng hiệu ứng nghe có hợp không, bộ mã hóa AAC của Windows với tiếng gõ phím, chuẩn hóa + lọc ồn trên video thật.
 
 - Giai đoạn C: người dùng đã thử bước 1–6 trên Windows (đạt). Chưa thử nút nhập font mới.
 - Bổ sung sau thử nghiệm C: người dùng báo cơ bản đạt trên Windows, chưa có số liệu chi tiết. Các điểm chưa được kiểm riêng: tránh mặt với mặt người thật (test chỉ có mặt giả lập; mô hình thật mới được kiểm là tải và chạy được), chữ đuổi với bản chép lời ElevenLabs thật, cửa sổ app trên laptop 125–150 %, xuất video 59,94 khung/giây ở 29,97.
@@ -280,10 +305,12 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 ## 10. Bước tiếp theo (ưu tiên giảm dần)
 
-1. **Giai đoạn D — Âm thanh**: dán `docs/prompts/2.4-giai-doan-D.md` vào phiên mới. Gồm tiếng hiệu ứng tạo bằng thuật toán, mẫu đồ họa gợi ý tiếng khi vào / ra, ducking nhạc, hòa âm ở điểm cắt.
-2. Người dùng còn thử bước 7 của C (nhập font .ttf) khi tiện.
-3. Người dùng chọn thời điểm push tag `v2.4.0`.
-4. Có thể làm thêm cho đồ họa:
+1. **Người dùng thử giai đoạn D trên Windows** (danh sách ở cuối `docs/test-report.md` mục 2.4-D và trong câu trả lời cuối của phiên D), ghi kết quả vào dòng "Kết quả tôi đã thử" của prompt E.
+2. **Giai đoạn E — AI đạo diễn đồ họa, AI học phong cách v3**: dán `docs/prompts/2.4-giai-doan-E.md` vào phiên mới, đính kèm lại 2 video mẫu.
+3. Người dùng còn thử bước 7 của C (nhập font .ttf) khi tiện.
+4. Có thể làm thêm cho âm thanh: tiếng thu thật (giấy, cửa…) có giấy phép rõ; tự dời tiếng gắn khi đổi kiểu hiệu ứng vào; hạ nhạc phân biệt lời nói với tiếng ồn (VAD); chuẩn hóa độ to trên bản web.
+5. Người dùng chọn thời điểm push tag `v2.4.0`.
+6. Có thể làm thêm cho đồ họa:
    - tham số ảnh trong mẫu (Lưới ô trôi, Thẻ nghiêng 3D đang dùng ô màu);
    - bộ phong cách của người dùng (lưu / sửa theme);
    - ảnh thu nhỏ theo bộ đang chọn;
@@ -292,6 +319,6 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
    - che phụ đề có sẵn trong video gốc (video mẫu thứ hai có chữ vàng cháy sẵn trong hình);
    - kiểm tra dấu tiếng Việt khi nhập font;
    - gộp file Bold / Italic cùng họ.
-5. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
-6. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
-7. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).
+7. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
+8. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
+9. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).

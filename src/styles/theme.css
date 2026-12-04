@@ -1552,7 +1552,9 @@ textarea {
 .help-body {
   font-size: 13px;
   line-height: 1.55;
-  max-height: 60vh;
+  /* the page list sets the row height; the body fills it and scrolls only
+     when a page is longer (a 60vh cap left a scrollbar beside empty space) */
+  contain: size;
   overflow-y: auto;
 }
 .help-body kbd {
