@@ -8,10 +8,11 @@ Môi trường như giai đoạn B: container Linux 4 vCPU Xeon 2,1 GHz, không 
 |---|---|
 | Typecheck (web + Electron) | Đạt |
 | Unit test | **231/231 đạt** (24 file; 23 bài mới trong `graphicsC.test.ts`) |
-| E2E (Playwright, Chromium) | **43/43 đạt** (5,1 phút; 4 bài mới trong `g12-v24c.spec.ts`). Lượt đầu 42/43: bài G1 "lưu dự án" còn kỳ vọng schema 6. Đã sửa bài test thành 7 rồi chạy lại toàn bộ |
-| Smoke Electron giai đoạn C `tests/electron-smoke-gfxc.cjs` (Linux, xvfb) | **26/26 đạt** (2 lượt, lượt cuối trên mã cuối cùng, sau E2E) |
+| E2E (Playwright, Chromium) | **43/43 đạt** (4,9 phút, trên mã cuối cùng; 4 bài mới trong `g12-v24c.spec.ts`). Lượt đầu 42/43: bài G1 "lưu dự án" còn kỳ vọng schema 6. Đã sửa bài test thành 7 rồi chạy lại toàn bộ |
+| Smoke Electron giai đoạn C `tests/electron-smoke-gfxc.cjs` (Linux, xvfb) | **26/26 đạt** (3 lượt, lượt 3 trên mã cuối cùng, sau E2E) |
 | Smoke Electron giai đoạn B `tests/electron-smoke-gfx.cjs` (chạy lại trên mã mới) | **12/12 đạt** |
 | Smoke Electron gốc và 2.4 A (`electron-smoke.cjs`, `electron-smoke-24.cjs`) | Đạt (smoke gốc thoát mã 0; smoke 2.4 19/19) |
+| Workflow Windows `windows.yml` | Lượt 47332770259 (commit `dfd22fd`): **14/15**. Bài thử cài báo lỗi "Chạy app đã cài": không tìm thấy nút tên "Cài đặt". Cửa sổ app trên máy CI hẹp hơn 1320 px, chữ "Cài đặt" bị ẩn, nên tên của nút thành dòng chú thích. Sửa: gắn `aria-label` cố định cho các nút có chữ ẩn / rút gọn; E2E `g12` kiểm tra tên nút ở cả 4 cỡ màn hình. Kết quả lượt chạy lại ghi ở dưới |
 | Ảnh thu nhỏ `node scripts/gen-thumbs.mjs --check` | Đạt: 55/55 mục có ảnh, không thừa ảnh |
 | Trình kiểm tra mẫu | 34/34 mẫu hợp lệ, 21 kiểu có sẵn giải được tham số; `tpl-problems` không hiện |
 
@@ -54,7 +55,7 @@ Cách so giống giai đoạn B:
 - Khung xem trước đặt đúng 1080×1920.
 - Vùng so là chỗ khác nhau giữa bản xuất có đồ họa và bản đối chứng (ẩn làn Đồ họa, tắt phụ đề). Bố cục cũng tắt ở bản đối chứng, nên vùng bị làm mờ, chia đôi hay phóng to cũng được so.
 - Ngưỡng đạt: sai khác trung bình < 8 trên 255, điểm lệch quá 40 < 3 %, lệch vị trí (0, 0).
-- Số liệu của lượt cuối. Lượt trước cho cùng kết quả (sai khác lệch nhau ≤ 0,03).
+- Số liệu của lượt 2. Lượt 1 và lượt 3 (mã cuối cùng) cho cùng kết quả: sai khác lệch nhau ≤ 0,03.
 
 | Bộ | Khung | Nội dung | Số điểm so | Sai khác TB | Điểm lệch > 40 | Lệch vị trí |
 |---|---|---|---|---|---|---|
@@ -74,7 +75,11 @@ Kết quả gồm **8 mẫu**: Tiêu đề lớn, Thẻ tính năng, Chip, Giá 
 
 ### Tốc độ xuất
 
-Cùng máy, 1080×1920, 30 khung/giây. Số khung/giây tính trên toàn bộ lượt xuất (giải mã, vẽ, mã hóa). Bảng ghi hai lượt dạng "lượt trước / lượt cuối". Lượt cuối chạy trên mã cuối cùng; lượt trước chạy trên mã chỉ khác ở trang hướng dẫn.
+Cùng máy, 1080×1920, 30 khung/giây. Số khung/giây tính trên toàn bộ lượt xuất (giải mã, vẽ, mã hóa). Bảng ghi hai lượt dạng "lượt 1 / lượt 2". Mã của hai lượt chỉ khác mã cuối cùng ở trang hướng dẫn và `aria-label` của thanh trên. Lượt 3 chạy trên mã cuối cùng, kết quả nằm trong cùng khoảng:
+
+- Đen – Vàng: 23,7 khung/giây; Kem – Cam Serif: 22,6; không đồ họa: 49,4–49,7.
+- Tắt dùng lại khung: 21,2, tức dùng lại khung lợi 10,8 %.
+- Dự án của giai đoạn B: 37,9 khung/giây, so với 49,2 khi không có đồ họa.
 
 | Dự án | Có đồ họa | Không đồ họa (đối chứng) | Ghi chú |
 |---|---|---|---|
@@ -89,8 +94,8 @@ Cùng máy, 1080×1920, 30 khung/giây. Số khung/giây tính trên toàn bộ 
 Nhận xét:
 
 - **Làm mờ trên bản thu nhỏ** là thay đổi có tác dụng lớn nhất. Trước đó, làm mờ khung 1080×1920 mất khoảng 63 ms mỗi khung; sau khi tính trên bản thu nhỏ rồi phóng lại, tốc độ tăng từ 14,9 lên 22,1–23,9 khung/giây.
-- **Dùng lại khung trước** lợi 6,4 % và 7,8 % ở hai lượt trên. Một lượt đo giữa phiên lợi 16,7 %. Con số dao động vì máy ảo dùng chung CPU, và các đoạn có hoạt ảnh liên tục (số đếm, hạt, lưới chạy) vẫn phải chụp mọi khung.
-- Dự án của giai đoạn B nhanh hơn 17–47 % trên mã mới, nhờ dùng lại khung khi chữ đã đứng yên.
+- **Dùng lại khung trước** lợi 6,4 %, 7,8 % và 10,8 % ở ba lượt trên. Một lượt đo giữa phiên lợi 16,7 %. Con số dao động vì máy ảo dùng chung CPU, và các đoạn có hoạt ảnh liên tục (số đếm, hạt, lưới chạy) vẫn phải chụp mọi khung.
+- Dự án của giai đoạn B nhanh hơn 17–48 % trên mã mới, nhờ dùng lại khung khi chữ đã đứng yên.
 - Ước tính video 60 giây (1800 khung) có đồ họa và bố cục suốt cả video mất khoảng 75–85 giây để xuất trên máy này, thay vì 34–40 giây khi không có đồ họa. Máy Windows có GPU chưa đo.
 
 ### Thư viện, bộ phong cách, giao diện ở màn hình Windows 125–150 %
@@ -108,6 +113,7 @@ Các lỗi bài kiểm tra này tìm ra và đã sửa:
 - **Thanh trên cùng tràn** ở 1280 px và 1093 px, làm nút Xuất video bị đẩy ra ngoài. Sửa: ẩn chữ của "Dự án mới" và "Cài đặt", rút gọn hai nút AI.
 - **Ô chọn font trên thanh định dạng** cắt tên font ("Playfair Displ…"). Sửa: ô tự giãn, không còn giới hạn 110 px.
 - **Ô đánh dấu nằm lệch** dưới nhãn của nó trong cột Thuộc tính. Sửa: ô và nhãn nằm cùng dòng.
+- **Nút mất tên khi chữ bị ẩn** (workflow Windows phát hiện, xem bảng đầu mục): thêm `aria-label`, và E2E kiểm tra nút "Cài đặt", "Dự án mới", "AI học phong cách", "Xuất video" tìm được theo tên ở mọi cỡ.
 
 Ảnh 26 (bảng 55 ảnh thu nhỏ) đã xem bằng mắt: dấu tiếng Việt đủ ở mọi mục, không có ô vuông, không chữ bị cắt.
 
@@ -119,7 +125,7 @@ Các lỗi bài kiểm tra này tìm ra và đã sửa:
 | E2E `g12` thư viện: 55 thẻ, ảnh 320×200; nhóm; tìm "biểu đồ" / "bieu do" / "BIEU DO" cho cùng kết quả; không có kết quả thì báo; bấm thêm tại kim phát; kéo thả xuống làn Đồ họa | Đạt |
 | E2E `g12` bộ phong cách:<ul><li>bật Đen – Vàng rồi Kem – Cam Serif; biến `--th-accent`, `--th-card`, `--th-title-style` trong khung xem trước đổi theo;</li><li>Ctrl+Z một lần trả về đúng dự án lúc dùng Đen – Vàng (so JSON), lần nữa về ban đầu;</li><li>ảnh 21, 22</li></ul> | Đạt |
 | E2E `g12` bố cục trên khung xem trước: làm mờ giảm độ sắc cạnh và độ sáng, hoàn tác trả lại; chia đôi có thẻ bo góc; nền toàn màn hình che video | Đạt |
-| E2E `g12` 4 cỡ màn hình: không chữ nào bị cắt (xem trên) | Đạt |
+| E2E `g12` 4 cỡ màn hình: không chữ nào bị cắt; các nút trên thanh trên tìm được theo tên (xem trên) | Đạt |
 | E2E cũ cập nhật: `g11` kỳ vọng 55 thẻ, có mẫu Chữ và đủ 8 kiểu | Đạt |
 | Smoke giai đoạn C:<ul><li>không mẫu lỗi;</li><li>khung 1080×1920;</li><li>2 dự án: bộ, số đồ họa, phụ đề, chuyển cảnh do bộ đặt;</li><li>xem trước có vẽ bố cục;</li><li>file H.264 + AAC 15 s;</li><li>số khung đồ họa và bố cục khi xuất; bản đối chứng không vẽ;</li><li>đo tốc độ; 9 khung so 1:1;</li><li>đủ 6 mẫu + 3 bố cục;</li><li>dùng lại khung: có khi bật, không có khi tắt;</li><li>không lỗi console</li></ul> | 26/26 đạt |
 

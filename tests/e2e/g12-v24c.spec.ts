@@ -284,6 +284,8 @@ test.describe('2.4 C — mẫu đồ họa, bộ phong cách, bố cục', () =>
     const problems: string[] = [];
     for (const [w, h, name] of sizes) {
       await page.setViewportSize({ width: w, height: h });
+      // the top bar hides some labels on narrow windows; the buttons keep their names (install test on Windows)
+      for (const label of ['Cài đặt', 'Dự án mới', 'AI học phong cách', 'Xuất video']) await expect(page.getByRole('button', { name: label, exact: true })).toBeVisible();
       for (const id of ids) {
         await page.evaluate((x) => (window as any).__pcgx.editor.setState({ selection: { kind: 'graphic', ids: [x] } }), id);
         await page.waitForTimeout(150);

@@ -59,7 +59,7 @@ export function TopBar() {
       <button className="btn ghost" onClick={() => void saveProject()} title="Lưu dự án (Ctrl+S)">
         <Save size={16} /> Lưu
       </button>
-      <button className="btn ghost" onClick={() => void createNewProject()} title="Đóng dự án hiện tại và bắt đầu phiên làm việc mới (hỏi lưu nếu có thay đổi)" data-testid="new-project">
+      <button className="btn ghost" onClick={() => void createNewProject()} title="Đóng dự án hiện tại và bắt đầu phiên làm việc mới (hỏi lưu nếu có thay đổi)" aria-label="Dự án mới" data-testid="new-project">
         <FilePlus2 size={16} /> <span className="tb-label3">Dự án mới</span>
       </button>
       <div className="sep" />
@@ -81,13 +81,14 @@ export function TopBar() {
       </button>
       <div className="spacer" />
       <SubtitleButton />
-      <button className="btn ghost accent-text" onClick={openStyleLearn} title="Học công thức dựng (nhịp cắt, hook, phụ đề, zoom, B-roll, nhạc) từ một video YouTube hoặc file mẫu" data-testid="style-learn">
+      <button className="btn ghost accent-text" onClick={openStyleLearn} title="Học công thức dựng (nhịp cắt, hook, phụ đề, zoom, B-roll, nhạc) từ một video YouTube hoặc file mẫu" aria-label="AI học phong cách" data-testid="style-learn">
         <GraduationCap size={16} /> <span className="tb-long">AI học phong cách</span>
         <span className="tb-short">Học phong cách</span>
       </button>
       <HelpButton />
       <UpdateBadge />
-      <button className="btn ghost" onClick={() => setDialog('settings', true)} title="Cài đặt API, công cụ, cập nhật ứng dụng">
+      {/* 2.4 C: fixed accessible names — the labels hide on narrow windows (below 1320 / 1200 px) */}
+      <button className="btn ghost" onClick={() => setDialog('settings', true)} title="Cài đặt API, công cụ, cập nhật ứng dụng" aria-label="Cài đặt">
         <Settings size={16} /> <span className="tb-label3">Cài đặt</span>
       </button>
       <button className="btn primary" disabled={!canExport} onClick={() => setDialog('export', true)} data-testid="open-export">
@@ -117,7 +118,7 @@ function SubtitleButton() {
   const hint = !avail.ok ? avail.reason! : !ready ? 'Nạp video trước.' : 'Gửi âm thanh của phần đã dựng tới ElevenLabs để tạo phụ đề có mốc thời gian, đặt vào làn Phụ đề.';
   return (
     <span onMouseMove={(e) => showTip(e, hint)} onMouseLeave={hideTip} onClick={() => !avail.ok && setDialog('settings', true)}>
-      <button className="btn ghost accent-text" disabled={!ready || !avail.ok || busy} onClick={() => void autoSubtitles()} data-testid="auto-subtitles" style={!ready || !avail.ok ? { pointerEvents: 'none' } : undefined}>
+      <button className="btn ghost accent-text" disabled={!ready || !avail.ok || busy} onClick={() => void autoSubtitles()} data-testid="auto-subtitles" style={!ready || !avail.ok ? { pointerEvents: 'none' } : undefined} aria-label="Tạo phụ đề tự động AI">
         <Captions size={16} /> <span className="tb-long">Tạo phụ đề tự động AI</span>
         <span className="tb-short">Phụ đề AI</span>
       </button>

@@ -291,7 +291,8 @@
 - Tab trái Đồ họa có mục **Font của tôi**: xem, nhập, xóa font đã nhập.
 - Thanh trên cùng gọn lại khi cửa sổ hẹp, để nút **Xuất video** luôn hiện. Áp dụng cho màn 1920×1080 ở 125 % và 150 %, và 1366×768 ở 100 % và 125 %. Cụ thể:
   - ẩn chữ của "Dự án mới" và "Cài đặt" (vẫn có biểu tượng và chú thích khi rê chuột);
-  - rút gọn "Tạo phụ đề tự động AI" thành "Phụ đề AI" và "AI học phong cách" thành "Học phong cách".
+  - rút gọn "Tạo phụ đề tự động AI" thành "Phụ đề AI" và "AI học phong cách" thành "Học phong cách";
+  - các nút này giữ tên đầy đủ cho trình đọc màn hình (`aria-label`) dù chữ bị ẩn hay rút gọn.
 - Ô chọn font trong thanh định dạng chữ không còn bị cắt tên font ("Playfair Displ…").
 - Ô đánh dấu (bật/tắt) trong cột Thuộc tính đồ họa nằm cùng dòng với nhãn, thay vì lệch giữa.
 
@@ -346,7 +347,7 @@
 **Xuất nhanh hơn**
 - **Dùng lại khung trước**: khi lớp đồ họa không đổi giữa hai khung (cùng tiến độ hoạt ảnh, số đếm, đồng hồ, font, cỡ), cửa sổ chụp trả lời "giống khung trước" mà không chờ vẽ lại, worker dùng lại ảnh cũ.
 - Bố cục **làm mờ** được tính trên bản thu nhỏ rồi phóng lại. Cách này nhanh gấp khoảng 4 lần, và vì đã mờ nên mắt khó thấy khác.
-- Cùng dự án 8 giây của giai đoạn B: **37,0–37,6 khung/giây** có đồ họa (giai đoạn B: 25,6–31,7). Mỗi khung có đồ họa tốn thêm 8,3–9,6 ms (trước 12,1–21,3 ms); 120/219 khung được dùng lại.
+- Cùng dự án 8 giây của giai đoạn B: **37,0–37,9 khung/giây** có đồ họa (giai đoạn B: 25,6–31,7). Mỗi khung có đồ họa tốn thêm 8,3–9,6 ms (trước 12,1–21,3 ms); 120/219 khung được dùng lại.
 - Hai đoạn 15 giây có đồ họa gần như suốt và nhiều bố cục: 21,2–23,9 khung/giây; không có đồ họa thì 44,8–52,8. Video 60 giây như vậy xuất mất khoảng 75–85 giây trên máy thử (4 vCPU, không GPU).
 
 **Khác**
