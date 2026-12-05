@@ -99,4 +99,82 @@ test.describe('2.4 E — kế hoạch đồ họa, AI đạo diễn đồ họa'
     await expect(page.getByTestId('toast-error').filter({ hasText: 'file phong cách' })).toBeVisible();
     expect(await graphics(page)).toHaveLength(3);
   });
+
+  test('AI đạo diễn đồ họa (giả lập): bản nháp dày theo bộ Kem – Cam Serif dưới 2 phút, một lần Hoàn tác bỏ đồ họa + tiếng, chạy lại thay bản nháp cũ', async ({ page }) => {
+    await mockSavePicker(page);
+    await page.goto('/?mockAI=1');
+    await loadFixture(page);
+    // a graphic added by hand: the AI draft keeps clear of it and never replaces it
+    await page.evaluate(() => (window as any).__pcgx.graphics.addGraphicAt('chip', undefined, 100));
+    await page.getByTestId('tab-edit').click();
+    await expect(page.getByTestId('director')).toBeVisible();
+    await page.getByTestId('dir-density-high').click();
+    await page.getByTestId('dir-kit').selectOption('kem-cam-serif');
+    const t0 = Date.now();
+    await page.getByTestId('dir-run').click();
+    // no words yet: the app offers to make the subtitles first
+    await expect(page.getByTestId('director-need-words')).toBeVisible();
+    await page.getByTestId('choice-subs').click();
+    for (let i = 0; i < 2; i++) {
+      const c = page.getByTestId('consent-accept');
+      await c.waitFor({ timeout: 20_000 });
+      await c.click();
+    }
+    await expect(page.getByTestId('dir-report')).toBeVisible({ timeout: 120_000 });
+    const elapsed = (Date.now() - t0) / 1000;
+    expect(elapsed).toBeLessThan(120);
+    const doc = () => page.evaluate(() => (window as any).__pcgx.editor.getState().doc);
+    const d1 = await doc();
+    expect(d1.styleKit).toBe('kem-cam-serif');
+    const g1 = d1.tracks.find((t: any) => t.kind === 'graphic').clips as G[];
+    const ai = g1.filter((g) => g.auto === 'ai');
+    const cards = ai.filter((g) => g.templateId !== 'phong-to').sort((a, b) => a.start - b.start);
+    // dense: 3 minutes at "Dày" (10 per minute)
+    expect(cards.length).toBeGreaterThanOrEqual(15);
+    expect(cards[0].templateId).toBe('tieu-de-lon');
+    expect(cards[0].start).toBeLessThan(3);
+    for (let i = 1; i < cards.length; i++) expect(cards[i].start - cards[i - 1].start).toBeGreaterThanOrEqual(1.5 - 1e-6);
+    for (const c of cards) expect(cards.filter((o) => Math.abs(o.start - c.start) < 30).length).toBeLessThanOrEqual(10);
+    expect(ai.some((g) => g.templateId === 'phong-to')).toBe(true);
+    const mine = g1.find((g) => g.templateId === 'chip' && !g.auto)!;
+    expect(mine.start).toBe(100);
+    for (const c of cards) expect(Math.abs(c.start - mine.start)).toBeGreaterThanOrEqual(1.5 - 1e-6);
+    const aiIds = new Set(ai.map((g: any) => g.id));
+    const sfx1 = d1.tracks.find((t: any) => t.kind === 'sfx').clips.filter((s: any) => aiIds.has(s.graphicId));
+    expect(sfx1.length).toBeGreaterThan(5);
+    const subs = d1.tracks.find((t: any) => t.kind === 'subtitle').clips;
+    expect(subs.length).toBeGreaterThan(10);
+    expect(subs.filter((c: any) => c.emph?.length).length).toBeGreaterThan(3);
+    // the report lists what the checker dropped (the mock makes deliberate mistakes)
+    await expect(page.getByTestId('dir-report')).toContainText('bỏ');
+    // the draft shows on the preview
+    await page.evaluate((t) => (window as any).__pcgx.engine.seek(t), cards[1].start + 1.2);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: 'test-results/v24e-director.png' });
+
+    // one undo: graphics, their sounds and the kit change go; the hand-made graphic and the subtitles stay
+    await page.evaluate(() => (window as any).__pcgx.editor.getState().undo());
+    const d2 = await doc();
+    expect(d2.styleKit).toBeUndefined();
+    const g2 = d2.tracks.find((t: any) => t.kind === 'graphic').clips as G[];
+    expect(g2.filter((g) => g.auto === 'ai')).toHaveLength(0);
+    expect(g2.some((g) => g.templateId === 'chip')).toBe(true);
+    expect(d2.tracks.find((t: any) => t.kind === 'sfx').clips.filter((s: any) => aiIds.has(s.graphicId))).toHaveLength(0);
+    expect(d2.tracks.find((t: any) => t.kind === 'subtitle').clips.length).toBe(subs.length);
+    await page.evaluate(() => (window as any).__pcgx.editor.getState().redo());
+
+    // run again (kit kept): the previous AI draft is replaced, not doubled
+    await page.getByTestId('dir-kit').selectOption('keep');
+    await page.getByTestId('dir-run').click();
+    await expect(page.getByTestId('toast-warning').filter({ hasText: /thay \d+ đồ họa AI cũ/ }).first()).toBeVisible({ timeout: 60_000 });
+    const g3 = ((await doc()).tracks.find((t: any) => t.kind === 'graphic').clips as G[]).filter((g) => g.auto === 'ai');
+    expect(g3.length).toBe(ai.length);
+    // "Bỏ bản nháp AI"
+    await page.getByTestId('dir-clear').click();
+    const g4 = (await doc()).tracks.find((t: any) => t.kind === 'graphic').clips as G[];
+    expect(g4.filter((g) => g.auto === 'ai')).toHaveLength(0);
+    expect(g4).toHaveLength(1);
+    await page.getByTestId('tab-edit').scrollIntoViewIfNeeded();
+    await page.locator('[data-testid=director]').screenshot({ path: 'test-results/v24e-director-panel.png' });
+  });
 });

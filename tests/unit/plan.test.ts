@@ -133,6 +133,10 @@ describe('kiểm tra và kẹp', () => {
     expect(v.graphics.some((g) => g.clip.params.text === 'T1')).toBe(true);
     const st = v.graphics.map((g) => g.clip.start).sort((a, b) => a - b);
     for (let i = 1; i < st.length; i++) expect(st[i] - st[i - 1]).toBeGreaterThanOrEqual(6);
+    // any minute holds at most perMin graphics (a window around every graphic, not only the new one)
+    const many = Array.from({ length: 40 }, (_, i) => ({ template: 'chu', start: i * 1.6, duration: 1, params: { text: `M${i}` }, priority: 1 + (i % 3) }));
+    const h = validatePlan(plan(many), ctx({ density: 'high', duration: 65 })).graphics.map((g) => g.clip.start);
+    for (const t of h) expect(h.filter((x) => Math.abs(x - t) < 30).length).toBeLessThanOrEqual(DENSITY_RULES.high.perMin);
     // "Dày" keeps more of the same plan
     expect(validatePlan(plan(its), ctx({ density: 'high' })).graphics.length).toBeGreaterThan(v.graphics.length);
   });

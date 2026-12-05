@@ -280,6 +280,8 @@ export interface ValidatedPlan {
 }
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
+/** Seconds with one decimal, Vietnamese comma (messages). */
+const f1 = (v: number) => v.toFixed(1).replace('.', ',');
 
 /** Cut a text to `max` characters on a word boundary ("…" added). */
 export function shortText(s: string, max: number): string {
@@ -416,7 +418,7 @@ export function validatePlan(plan: GraphicsPlan, ctx: PlanContext): ValidatedPla
     if (problems.length < 40) problems.push(msg);
   };
   if (plan.timeline && Math.abs(plan.timeline.duration - D) > 1) {
-    problems.push(`Kế hoạch được làm cho timeline dài ${plan.timeline.duration.toFixed(1)} s, timeline hiện tại ${D.toFixed(1)} s: đồ họa quá thời lượng bị cắt hoặc bỏ.`);
+    problems.push(`Kế hoạch được làm cho timeline dài ${f1(plan.timeline.duration)} s, timeline hiện tại ${f1(D)} s: đồ họa quá thời lượng bị cắt hoặc bỏ.`);
   }
 
   // 1. each item on its own
@@ -450,10 +452,10 @@ export function validatePlan(plan: GraphicsPlan, ctx: PlanContext): ValidatedPla
     let dur = end !== undefined ? end - start : (it.duration ?? preset?.duration ?? def.meta.defaultDuration);
     if (!(dur >= PLAN_MIN_DUR) || dur > maxDur) {
       const d2 = Math.min(maxDur, Math.max(PLAN_MIN_DUR, Number.isFinite(dur) ? dur : def.meta.defaultDuration));
-      note(`${label}: thời lượng ${Number.isFinite(dur) ? dur.toFixed(1) : '?'} s → ${d2.toFixed(1)} s.`);
+      note(`${label}: thời lượng ${Number.isFinite(dur) ? f1(dur) : '?'} s → ${f1(d2)} s.`);
       dur = d2;
     }
-    if (start > D - PLAN_MIN_DUR) return drop(`${label}: bắt đầu ở ${start.toFixed(1)} s, quá cuối timeline (${D.toFixed(1)} s) — bỏ.`);
+    if (start > D - PLAN_MIN_DUR) return drop(`${label}: bắt đầu ở ${f1(start)} s, quá cuối timeline (${f1(D)} s) — bỏ.`);
     if (start + dur > D) {
       note(`${label}: cắt cho vừa cuối timeline.`);
       dur = D - start;
@@ -552,7 +554,7 @@ export function validatePlan(plan: GraphicsPlan, ctx: PlanContext): ValidatedPla
   let zooms = 0;
   for (const { g } of order) {
     const def = byId(g.clip.templateId)!;
-    const name = `"${def.meta.name}" ở ${g.clip.start.toFixed(1)} s`;
+    const name = `"${def.meta.name}" ở ${f1(g.clip.start)} s`;
     if (!rule) {
       accepted.push(g);
       continue;
@@ -576,9 +578,10 @@ export function validatePlan(plan: GraphicsPlan, ctx: PlanContext): ValidatedPla
       continue;
     }
     const others = [...accepted.map((a) => ({ c: a.clip, def: byId(a.clip.templateId) })), ...keep].filter((o) => o.def && !isZoom(o.def));
-    // a minute window around the entrance holds at most perMin graphics
-    const inWindow = others.filter((o) => Math.abs(o.c.start - g.clip.start) < 30).length;
-    if (inWindow >= rule.perMin) {
+    // no minute (60 s around any graphic's entrance) may hold more than perMin graphics
+    const pool = [...others.map((o) => o.c.start), g.clip.start];
+    const near = (t: number) => pool.filter((x) => Math.abs(x - t) < 30).length;
+    if (pool.some((t) => Math.abs(t - g.clip.start) < 30 && near(t) > rule.perMin)) {
       drop(`${name}: quá dày trong một phút — bỏ.`);
       continue;
     }
@@ -612,7 +615,7 @@ export function validatePlan(plan: GraphicsPlan, ctx: PlanContext): ValidatedPla
       const ny = faceSafeY(yNow, roughHeight(def), ys, ctx.subBand);
       if (ny !== null && ny !== yNow) {
         g.clip = { ...g.clip, params: { ...g.clip.params, y: ny } };
-        note(`"${def.meta.name}" ở ${g.clip.start.toFixed(1)} s: dời lên/xuống để không che mặt.`);
+        note(`"${def.meta.name}" ở ${f1(g.clip.start)} s: dời lên/xuống để không che mặt.`);
       }
     }
   }
@@ -642,7 +645,10 @@ export interface PlanApplyOptions {
 }
 
 export interface PlanApplyReport {
+  /** Graphics added (punch-in zooms included). */
   added: number;
+  /** Of which punch-in zooms ("Phóng to theo từ nhấn"). */
+  zooms: number;
   removed: number;
   sounds: number;
   emphasized: number;
@@ -659,7 +665,7 @@ function withSound(def: TemplateDef | undefined, sfx: SfxKind | 'auto' | 'none')
 export function applyPlan(doc: ProjectDoc, v: ValidatedPlan, o: PlanApplyOptions): { doc: ProjectDoc; report: PlanApplyReport } {
   const defs = o.templates ?? TEMPLATES;
   const replace = o.replace ?? 'ai';
-  const report: PlanApplyReport = { added: 0, removed: 0, sounds: 0, emphasized: 0 };
+  const report: PlanApplyReport = { added: 0, zooms: 0, removed: 0, sounds: 0, emphasized: 0 };
   let d = doc;
   // the graphics that go, and the sounds attached to them
   const gone = new Set(items(d, 'graphic').filter((c) => replace === 'all' || (replace === 'ai' && c.auto === 'ai')).map((c) => c.id));
@@ -679,6 +685,7 @@ export function applyPlan(doc: ProjectDoc, v: ValidatedPlan, o: PlanApplyOptions
     added.push({ ...g.clip, row });
   }
   report.added = added.length;
+  report.zooms = added.filter((c) => c.templateId === 'phong-to').length;
   d = withTrack(d, 'graphic', (t) => ({ ...t, clips: [...t.clips.filter((c) => !gone.has(c.id)), ...added].sort((a, b) => a.start - b.start) }));
   if (getTrack(d, 'sfx')) d = withTrack(d, 'sfx', (t) => ({ ...t, clips: t.clips.filter((s) => !s.graphicId || !gone.has(s.graphicId)) }));
   // sounds
@@ -716,7 +723,8 @@ export function applyPlan(doc: ProjectDoc, v: ValidatedPlan, o: PlanApplyOptions
 
 /** One line for the toast after a plan was applied. */
 export function planReportText(r: PlanApplyReport, v: Pick<ValidatedPlan, 'dropped' | 'clamped'>): string {
-  const parts = [`Đã thêm ${r.added} đồ họa`];
+  const cards = r.added - (r.zooms ?? 0);
+  const parts = [`Đã thêm ${cards} đồ họa${r.zooms ? `, ${r.zooms} lần phóng to` : ''}`];
   if (r.sounds) parts.push(`${r.sounds} tiếng hiệu ứng`);
   if (r.emphasized) parts.push(`nhấn ${r.emphasized} từ trong phụ đề`);
   let s = parts.join(', ');

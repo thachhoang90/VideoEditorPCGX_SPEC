@@ -121,16 +121,16 @@ export function applyGraphicsPlan(
     subBand: subtitleBandNow(),
     keep,
   });
-  if (!checked.graphics.length && !checked.emphasis.length) return { report: { added: 0, removed: 0, sounds: 0, emphasized: 0 }, checked };
-  let report: PlanApplyReport = { added: 0, removed: 0, sounds: 0, emphasized: 0 };
+  if (!checked.graphics.length && !checked.emphasis.length) return { report: { added: 0, zooms: 0, removed: 0, sounds: 0, emphasized: 0 }, checked };
+  let report: PlanApplyReport = { added: 0, zooms: 0, removed: 0, sounds: 0, emphasized: 0 };
   st.commit(o.label, (d0) => {
     const d = o.pre ? o.pre(d0) : d0;
     const r = applyPlan(d, checked, { replace: o.replace, sfxSet: currentSfxSet(d), words });
     report = r.report;
     return syncFontRefs(r.doc);
   });
-  const added = items(useEditor.getState().doc, 'graphic').filter((c) => checked.graphics.some((g) => g.clip.id === c.id));
-  if (added.length) select('graphic', added.map((c) => c.id));
+  // nothing selected afterwards: a draft can hold dozens of graphics (Delete would take them all)
+  select('graphic', []);
   return { report, checked };
 }
 

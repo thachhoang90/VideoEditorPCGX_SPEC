@@ -16,6 +16,7 @@ import { engine } from '../media/player';
 import { hideTip, showTip } from './tooltip';
 import { InfoButton } from './InfoButton';
 import { LearnedStyleSection } from './LearnedStyle';
+import { GraphicsDirector } from './GraphicsDirector';
 import type { ShortSettings, SmoothKind } from '../core/types';
 
 export function CleanupPanel() {
@@ -77,6 +78,7 @@ export function CleanupPanel() {
         </p>
       </details>
       <LearnedStyleSection where="edit" />
+      <GraphicsDirector />
 
       <div className="field smooth-box">
         <span className="field-label row">

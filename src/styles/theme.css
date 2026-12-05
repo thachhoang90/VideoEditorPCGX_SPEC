@@ -2419,3 +2419,5 @@ details.learned-style .style-tag {
 }
 .director-box .btn.primary { justify-content: center; white-space: normal; }
 .director-box .plan-files { margin-bottom: 0; }
+.director-kit { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
+.director-kit select { width: 100%; }

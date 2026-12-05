@@ -23,6 +23,7 @@ import * as sfx from '../core/sfx';
 import { renderSfxPreview } from '../media/sfxPlayer';
 import { serializeProject } from '../core/project';
 import * as plan from '../state/planActions';
+import * as director from '../state/directorActions';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -49,6 +50,7 @@ export function installTestHooks(): void {
     sfx,
     sfxPreview: renderSfxPreview,
     plan,
+    director,
     serialize: () => serializeProject(useEditor.getState().doc),
   };
 }
