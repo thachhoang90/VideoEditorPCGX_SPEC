@@ -362,11 +362,12 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 1. **Người dùng thử giai đoạn E trên Windows** (danh sách trong câu trả lời cuối của phiên E và dòng "Kết quả tôi đã thử" của `docs/prompts/2.4-giai-doan-F.md`): việc 0, xuất / nhập kế hoạch đồ họa, AI đạo diễn đồ họa với key Gemini thật, AI học phong cách v3 trên video mẫu thật.
 2. Lỗi tìm thấy khi thử thì sửa trước (việc 0 của phiên sau). Nếu bộ học được từ video mẫu thật lệch nhiều: chỉnh ngưỡng gom cụm màu (`SNAP_DISTANCE`, khoảng cách hạt giống / gộp trong `clusterColors`), hệ số 2,8 giây của `densityFrom`, ngưỡng `sfxStats`.
-3. **Giai đoạn F (tùy chọn)**: dán `docs/prompts/2.4-giai-doan-F.md` vào phiên mới, xóa phần không chọn; đính kèm 2 video mẫu nếu muốn kiểm lại học phong cách trên video thật.
-4. Người dùng còn thử bước 7 của C (nhập font .ttf) khi tiện.
-5. Có thể làm thêm cho âm thanh: tiếng thu thật (giấy, cửa…) có giấy phép rõ; tự dời tiếng gắn khi đổi kiểu hiệu ứng vào; hạ nhạc phân biệt lời nói với tiếng ồn (VAD); chuẩn hóa độ to trên bản web.
-6. Người dùng chọn thời điểm push tag `v2.4.0`.
-7. Có thể làm thêm cho đồ họa:
+3. **AI edit Video: duyệt kịch bản trước khi cắt** (người dùng đề nghị sau giai đoạn E; từ đệm sót phải sửa tay sau khi cắt): dán `docs/prompts/2.4-ai-edit-duyet-kich-ban.md` vào phiên mới, đính kèm `tomtat1.txt` và file `.srt` mẫu. Hiện trạng: cắt theo danh sách đoạn cắt `CleanupCut` (giờ video gốc, `src/core/speechCleanup.ts`), phụ đề và `.srt` xuất ra theo giờ video đã dựng (`buildCleanup`, `exportSrtFile`); SRT không phải nguồn cắt.
+4. **Giai đoạn F (tùy chọn)**: dán `docs/prompts/2.4-giai-doan-F.md` vào phiên mới, xóa phần không chọn; đính kèm 2 video mẫu nếu muốn kiểm lại học phong cách trên video thật.
+5. Người dùng còn thử bước 7 của C (nhập font .ttf) khi tiện.
+6. Có thể làm thêm cho âm thanh: tiếng thu thật (giấy, cửa…) có giấy phép rõ; tự dời tiếng gắn khi đổi kiểu hiệu ứng vào; hạ nhạc phân biệt lời nói với tiếng ồn (VAD); chuẩn hóa độ to trên bản web.
+7. Người dùng chọn thời điểm push tag `v2.4.0`.
+8. Có thể làm thêm cho đồ họa:
    - tham số ảnh trong mẫu (Lưới ô trôi, Thẻ nghiêng 3D đang dùng ô màu);
    - sửa tay bộ phong cách (đổi từng màu, font của bộ "Học: …" hay bộ tự tạo) rồi lưu lại;
    - thêm Claude API làm nhà cung cấp thứ hai cho AI đạo diễn đồ họa (cùng giao diện `GraphicsDirectorProvider` trong `src/ai/director.ts`);
@@ -376,6 +377,6 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
    - che phụ đề có sẵn trong video gốc (video mẫu thứ hai có chữ vàng cháy sẵn trong hình);
    - kiểm tra dấu tiếng Việt khi nhập font;
    - gộp file Bold / Italic cùng họ.
-8. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
-9. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
-10. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).
+9. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
+10. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
+11. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).
