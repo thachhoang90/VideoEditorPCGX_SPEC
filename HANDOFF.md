@@ -347,6 +347,7 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 - Lệnh: `npm run dev` · `npm run typecheck` · `npm run test:unit` · `npm run build` · `npm run test:e2e` (cần build + fixtures) · `npm run build:electron` · `npm run fetch:tools` · `npm run dist:win` (bộ cài + lite, trên Windows) · `npm run dist:win:setup` · `npm run dist:win:lite`.
 - Playwright ghim `@playwright/test` 1.63.0. E2E dài nên ghi log ra file. Không build lại `dist/` khi E2E đang chạy; `build:electron` cũng ghi đè `dist/`. Playwright xóa `test-results/` mỗi lần chạy: chạy smoke Electron sau E2E.
+- Ảnh `docs/screenshots/29–30` chép tay từ `test-results/v24e-director.png` và `v24e-style-kit.png` của E2E `g16-v24e` (chế độ giả lập, video thử tổng hợp).
 - E2E `g12-v24c` ghi ảnh vào `docs/screenshots/21–22`; ảnh 23–26 lấy từ smoke giai đoạn C (dải khung, so sánh chia đôi) và `scripts/gfx-sheet.mjs` (bảng 55 ảnh thu nhỏ), chép tay.
 - E2E `g11-v24b` ghi ảnh vào `docs/screenshots/15–17`; smoke đồ họa ghi `test-results/v24b-compare-*.png` (trái: xem trước, phải: file xuất). Ảnh 18–20 trong `docs/screenshots` là bản thu nhỏ 50% của ba ảnh so sánh đó.
 - Cloud:
