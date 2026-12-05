@@ -8,7 +8,7 @@ import { followGraphics } from '../core/sfx';
 import { getTrack } from '../core/tracks';
 import { expandGroups, groupMembers, itemGroup, LANE_KINDS, type SelMap } from '../core/groups';
 import { lockedKinds } from '../core/locks';
-import type { AnalysisCache, ProjectDoc, Transcript } from '../core/types';
+import type { AnalysisCache, ProjectDoc, ReviewDraft, Transcript } from '../core/types';
 import type { SourceRef } from '../media/source';
 
 export interface TaskInfo {
@@ -56,6 +56,8 @@ export interface EditorState {
 
   analysis?: AnalysisCache;
   transcript?: Transcript;
+  /** 2.4.x: "Kịch bản duyệt" of AI edit Video (Bước 1); saved with the project, outside the undo history. */
+  review?: ReviewDraft;
 
   selection: Selection | null;
   viewMode: 'output' | 'source';
@@ -72,7 +74,7 @@ export interface EditorState {
   cancelGesture: () => void;
   undo: () => void;
   redo: () => void;
-  loadDoc: (doc: ProjectDoc, extras?: { analysis?: AnalysisCache; transcript?: Transcript }) => void;
+  loadDoc: (doc: ProjectDoc, extras?: { analysis?: AnalysisCache; transcript?: Transcript; review?: ReviewDraft }) => void;
   markSaved: () => void;
 }
 
@@ -157,6 +159,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       revision: get().revision + 1,
       analysis: extras?.analysis,
       transcript: extras?.transcript,
+      review: extras?.review,
       selection: null,
     });
   },

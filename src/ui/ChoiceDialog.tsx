@@ -8,7 +8,7 @@ export function ChoiceDialog() {
     <Modal
       title={p.title}
       onClose={() => p.resolve(p.cancelId)}
-      width={460}
+      width={p.width ?? 460}
       testId={p.testId ?? 'choice-dialog'}
       footer={
         <>
@@ -21,7 +21,11 @@ export function ChoiceDialog() {
       }
     >
       <p style={{ marginTop: 0 }}>{p.message}</p>
-      {p.detail && <p className="hint" style={{ marginBottom: 0 }}>{p.detail}</p>}
+      {p.detail && (
+        <p className="hint" style={{ marginBottom: 0, whiteSpace: 'pre-line' }}>
+          {p.detail}
+        </p>
+      )}
     </Modal>
   );
 }

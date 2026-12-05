@@ -664,6 +664,10 @@ export interface ShortSettings {
     smoothDur: number;
     /** 2.3.8: rebuild the subtitles from the words that remain. */
     regenSubs: boolean;
+    /** 2.4: review the proposed cuts before cutting (Bước 1 / Bước 2); false = "Cắt luôn, không duyệt". */
+    review: boolean;
+    /** 2.4: shortest speech without words listed by "Rà từ đệm còn sót" (s). */
+    voiceMin: number;
   }>;
 }
 
@@ -741,6 +745,33 @@ export interface ProjectFile extends ProjectDoc {
   savedAt: string;
   analysis?: AnalysisCache;
   transcript?: Transcript;
+  /** 2.4: the review of "AI edit Video" (Bước 1), kept with the transcript (not part of the undo history). */
+  review?: ReviewDraft;
+}
+
+/**
+ * 2.4 "AI edit Video" có duyệt: what Bước 1 proposed and the review text the
+ * user is editing. Source time. Bước 2 reads `text` with the transcript words.
+ */
+export interface ReviewDraft {
+  createdAt: string;
+  /** Where the transcript and the proposal came from. */
+  source: string;
+  topic?: string;
+  sections?: Array<{ start: number; title: string }>;
+  /** Proposed cuts (merged, before moving the edges to the quietest point). */
+  cuts: CleanupLog['cuts'];
+  /** Speech between two words without any word (source time). */
+  voice: Array<{ start: number; end: number }>;
+  /** Shortest speech without words looked for (s). */
+  voiceMin: number;
+  /** The script as proposed, and as edited. */
+  original: string;
+  text: string;
+  /** Main track when Bước 1 ran (to see whether the timeline changed since). */
+  baseSig: string;
+  /** Set by Bước 2. */
+  appliedAt?: string;
 }
 
 // ---------------- 2.4 E (việc 0): learnt style chosen for the AI tabs ----------------

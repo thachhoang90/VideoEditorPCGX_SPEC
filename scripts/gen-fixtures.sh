@@ -12,6 +12,7 @@
 #   tests/fixtures/screen_rec.mp4   2.4: 1280x800 "screen recording" for the "Video phủ" lane
 #   tests/fixtures/yt_audio_only.m4a 2.4: separate sound stream (fake YouTube merged download)
 #   tests/fixtures/kit_ref.mp4      2.4 E.3: reference with cream / orange graphics + pops (style kit)
+#   tests/fixtures/speech_review.mp4 2.4.x: tones on the words of the mock review transcript + one "ừm" without a word
 #   tests/fixtures/long_60min.mp4   (with --long) the 3-min file looped to 60 min
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -116,6 +117,22 @@ scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
     -c:v libx264 -preset veryfast -crf 18 -g 30 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
     -c:a aac -b:a 128k -ac 2 -movflags +faststart "$OUT/kit_ref.mp4"
   echo "Đã tạo $OUT/kit_ref.mp4"
+fi
+
+# 2.4.x "AI edit Video có duyệt": a talking-head stand-in for the review tests
+# (?mockAI=1&mockEnergy=1&mockSpeech=review). 360x640, 20 s. A 200 Hz tone
+# (0,3) sits on each word of the mock transcript REVIEW_SPEC (src/ai/mock.ts,
+# 0,26 s each); a quieter 150 Hz tone (0,09) at 15,95–16,22 s is an "ừm" the
+# transcript left out (speech without words); a faint noise floor elsewhere.
+if [ ! -f "$OUT/speech_review.mp4" ]; then
+  W="1.0 1.3 1.6 1.9 3.6 4.3 4.6 4.9 5.2 5.5 5.8 6.1 8.0 8.3 8.6 8.9 10.5 10.8 11.1 11.4 11.7 12.0 12.3 12.6 12.9 13.2 15.3 15.6 16.3 16.6 16.9 17.2"
+  ON="0"
+  for s in $W; do ON="${ON}+between(t\,${s}\,${s}+0.26)"; done
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0x2E3A46:s=360x640:r=30:d=20" \
+    -f lavfi -i "aevalsrc=exprs='0.3*sin(2*PI*200*t)*(${ON})+0.09*sin(2*PI*150*t)*between(t\,15.95\,16.22)+0.0015*(2*random(0)-1)':s=48000:d=20" \
+    -vf "drawbox=x=110:y=220:w=140:h=320:color=0x9A7A64:t=fill,drawtext=text='%{pts\:hms}':x=20:y=20:fontsize=28:fontcolor=white@0.8" \
+    -c:v libx264 -preset veryfast -crf 24 -g 30 -pix_fmt yuv420p -c:a aac -b:a 128k -ac 1 -shortest -movflags +faststart "$OUT/speech_review.mp4"
+  echo "Đã tạo $OUT/speech_review.mp4"
 fi
 
 if [ "${1:-}" = "--long" ] && [ ! -f "$OUT/long_60min.mp4" ]; then

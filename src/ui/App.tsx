@@ -13,6 +13,7 @@ import { ConsentDialog } from './ConsentDialog';
 import { ChoiceDialog } from './ChoiceDialog';
 import { StyleLearnDialog } from './StyleLearnDialog';
 import { CutTextDialog } from './CutTextDialog';
+import { ReviewDialog } from './ReviewDialog';
 import { mockMode } from '../ai/mock';
 import { useShortcuts } from './useShortcuts';
 import { useEditor } from '../state/store';
@@ -114,6 +115,7 @@ export function App() {
       <ConsentDialog />
       <StyleLearnDialog />
       <CutTextDialog />
+      <ReviewDialog />
       <ChoiceDialog />
       {dragOver && <div className="drag-overlay">Thả video, âm thanh hoặc ảnh vào đây</div>}
     </>

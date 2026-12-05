@@ -25,6 +25,7 @@ import type {
   SubtitleStyle,
   Track,
   Transcript,
+  ReviewDraft,
   UserFontRef,
   SourceAudioFx,
 } from './types';
@@ -82,7 +83,7 @@ export function withShortAspect(doc: ProjectDoc): ProjectDoc {
   return { ...doc, aspect: { preset: '9:16', w: 9, h: 16 } };
 }
 
-export function serializeProject(doc: ProjectDoc, analysis?: AnalysisCache, transcript?: Transcript): string {
+export function serializeProject(doc: ProjectDoc, analysis?: AnalysisCache, transcript?: Transcript, review?: ReviewDraft): string {
   const file: ProjectFile = {
     app: 'video-editor-pcgx',
     ...doc,
@@ -90,6 +91,7 @@ export function serializeProject(doc: ProjectDoc, analysis?: AnalysisCache, tran
     savedAt: new Date().toISOString(),
     analysis,
     transcript,
+    review,
   };
   // Guard: API keys must never end up in a project file.
   const json = JSON.stringify(file, null, 1);
@@ -347,6 +349,8 @@ export function parseProject(text: string): ProjectFile {
     analysis: migrated.analysis && typeof migrated.analysis === 'object' ? migrated.analysis : undefined,
     transcript: migrated.transcript && Array.isArray(migrated.transcript.words) ? migrated.transcript : undefined,
   };
+  const review = parseReviewDraft(migrated.review);
+  if (review) file.review = review;
   const fonts = parseFonts(migrated.fonts);
   if (fonts.length) file.fonts = fonts;
   if (migrated.theme && typeof migrated.theme === 'object') file.theme = normalizeTheme(migrated.theme);
@@ -567,6 +571,27 @@ function parseCleanupLog(v: any): CleanupLog | undefined {
   return log;
 }
 
+/** 2.4.x: the review script of "AI edit Video" (Bước 1), kept with the project; not part of the undo history. */
+export function parseReviewDraft(v: any): ReviewDraft | undefined {
+  if (!v || typeof v !== 'object' || typeof v.text !== 'string' || typeof v.original !== 'string') return undefined;
+  const log = parseCleanupLog({ cuts: Array.isArray(v.cuts) ? v.cuts : [], topic: v.topic, sections: v.sections });
+  const span = (x: any) => x && typeof x === 'object' && Number.isFinite(x.start) && Number.isFinite(x.end) && x.end > x.start;
+  const draft: ReviewDraft = {
+    createdAt: str(v.createdAt),
+    source: str(v.source),
+    cuts: log?.cuts ?? [],
+    voice: (Array.isArray(v.voice) ? v.voice : []).filter(span).map((x: any) => ({ start: x.start, end: x.end })),
+    voiceMin: Math.min(1, Math.max(0.05, num(v.voiceMin, 'voiceMin', 0.15))),
+    original: v.original,
+    text: v.text,
+    baseSig: str(v.baseSig),
+  };
+  if (log?.topic) draft.topic = log.topic;
+  if (log?.sections?.length) draft.sections = log.sections;
+  if (typeof v.appliedAt === 'string' && v.appliedAt) draft.appliedAt = v.appliedAt;
+  return draft;
+}
+
 const EASES = ['linear', 'ease', 'in', 'out'];
 
 function parseOverlayClip(v: any): OverlayClip | null {
@@ -637,6 +662,6 @@ function parseAsset(v: any): MediaAsset | null {
 
 /** Strip caches and file metadata → plain ProjectDoc. */
 export function docFromFile(f: ProjectFile): ProjectDoc {
-  const { app: _a, savedAt: _s, analysis: _an, transcript: _t, ...doc } = f;
+  const { app: _a, savedAt: _s, analysis: _an, transcript: _t, review: _r, ...doc } = f;
   return doc;
 }

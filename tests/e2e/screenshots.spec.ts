@@ -98,6 +98,7 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
 
   // 2.3.6 / 2.3.8: tab "AI edit Video" with "Tối ưu video có thoại", smoothing and its log
   await page.getByTestId('tab-edit').click();
+  await page.getByTestId('cleanup-mode-direct').check();
   await page.getByTestId('cleanup-run').click();
   await page.getByTestId('choice-ok').click();
   await page.getByTestId('cleanup-log').waitFor();

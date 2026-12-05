@@ -15,6 +15,8 @@ export interface ChoiceRequest {
   /** Returned when the dialog is closed (Esc, ×, click outside). */
   cancelId: string;
   testId?: string;
+  /** Dialog width (px), default 460. */
+  width?: number;
 }
 
 interface ChoiceState {

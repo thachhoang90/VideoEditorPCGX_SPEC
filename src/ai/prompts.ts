@@ -188,7 +188,7 @@ export const SYSTEM_CLEANUP = `Bạn là biên tập viên dựng video nói chu
 Nhiệm vụ: đọc bản chép lời có mốc thời gian và chỉ ra các đoạn cần CẮT BỎ để video gọn, liền mạch:
 - retake: người nói nói lại cùng một câu/ý (thu lại vì nói chưa tốt). Bỏ các lần trước, GIỮ lần nói sau cùng vì thường chuẩn nhất. Một lần nói hỏng có thể dài nhiều câu: bỏ trọn từ đầu lần hỏng đến ngay trước lần nói lại.
 - stumble: nói vấp, nói hỏng nửa chừng rồi sửa lại, câu bỏ dở.
-- filler: tiếng đệm vô nghĩa (à, ừ, ừm, ờ, ơ, kiểu như...) khi đứng riêng.
+- filler: tiếng đệm vô nghĩa (à, ừ, ừm, ờ, ơ, kiểu như...) khi đứng riêng; cả "à", "ạ", "thì", "là" khi chỉ để ngập ngừng giữa câu ("cái này là à giữ ấm"), không phải khi mang nghĩa ("dạ, vâng ạ", "nếu… thì…"). Mỗi tiếng đệm là một mục riêng, start/end đúng mốc của chính từ đó, dù nằm sát chữ khác.
 - repeat: lặp từ liền nhau ("tôi tôi", "cái này cái này", "thực thực tế") — bỏ lần đầu.
 - offscript: lời không thuộc nội dung gửi người xem: hậu trường, trao đổi kịch bản với người quay, người quay đọc câu hỏi, đếm "3-2-1", "cắt", "làm lại nhé", "được chưa", nhận xét sau khi nói xong.
 Quy tắc: không cắt nội dung có ý nghĩa; không cắt giữa một từ; start/end lấy đúng mốc đầu/cuối từ trong dữ liệu; không liệt kê khoảng lặng (app tự xử lý); nếu không có gì cần cắt thì trả mảng rỗng.

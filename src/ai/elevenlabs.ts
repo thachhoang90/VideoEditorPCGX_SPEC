@@ -44,6 +44,9 @@ export async function transcribeElevenLabs(
     { name: 'timestamps_granularity', value: 'word' },
     { name: 'diarize', value: 'true' },
     { name: 'tag_audio_events', value: 'false' },
+    // 2.4.x: keep every filler (ừm, ờ, à…), false start and stutter in the text: the review shows them,
+    // the cut rules find them (true would drop them from the words but leave them in the sound)
+    { name: 'no_verbatim', value: 'false' },
     { name: 'file', file: { name: opts.fileName, type: audio.type || 'audio/aac', blob: audio } },
   ];
   if (opts.language && opts.language !== 'auto') parts.push({ name: 'language_code', value: opts.language });

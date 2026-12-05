@@ -1784,6 +1784,91 @@ textarea.cut-text.editing {
   background: var(--panel);
 }
 
+/* ---------- 2.4.x: AI edit Video có duyệt ---------- */
+.cleanup-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 2px 0 8px;
+}
+.cleanup-mode label {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.cleanup-mode input {
+  margin-top: 2px;
+}
+.review-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.review-steps .btn.big {
+  white-space: normal;
+  line-height: 1.2;
+  justify-content: flex-start;
+  text-align: left;
+}
+.review-steps .step-no {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.18);
+  font-size: 11px;
+  font-weight: 700;
+}
+.review-draft {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: -2px;
+}
+textarea.cut-text.review-text {
+  height: min(58vh, 620px);
+}
+.scan-rows {
+  max-height: min(50vh, 420px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.scan-row {
+  display: grid;
+  grid-template-columns: auto 112px 128px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-left: 3px solid #f5a524;
+  border-radius: 3px;
+  background: var(--panel-2);
+  font-size: 12px;
+}
+.scan-row.s-soft.k-word {
+  border-left-color: #64748b;
+}
+.scan-row.k-voice {
+  border-left-color: #22d3ee;
+}
+.scan-row .t {
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+.scan-row .tag {
+  font-weight: 600;
+  color: var(--text-2);
+}
+.scan-row .ctx {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
 pre.err-log {
   max-height: 180px;
   overflow: auto;

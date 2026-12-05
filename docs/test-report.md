@@ -1,5 +1,45 @@
 # Báo cáo kiểm thử
 
+## 2.4 — AI edit Video có duyệt: Bước 1 đề xuất → Kịch bản duyệt → Bước 2 cắt (2026-12-05, `package.json` 2.4.0)
+
+Môi trường thử như giai đoạn E: Linux, 4 nhân, không GPU, Chromium của Playwright, ffmpeg 6.1. **Không có key ElevenLabs / Gemini**: chép lời và đề xuất chạy bằng provider giả lập (`?mockAI=1&mockEnergy=1&mockSpeech=review`) trên video tổng hợp `speech_review.mp4` (mỗi từ là một âm 200 Hz dài 0,26 s, một "ừm" không có trong bản chép lời là âm 150 Hz nhỏ hơn ở 15,95–16,22 s). Yêu cầu gửi ElevenLabs chỉ được kiểm tra qua `fetch` giả. Video C0493 người dùng gửi chỉ nằm trong thư mục tạm của phiên, không đưa vào repo và không chép lời được khi không có key.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | 376/376 đạt (36 file) |
+| E2E (Playwright, Chromium) | Lượt 1: 62/63 (6,4 phút); bài lỗi `g6` (nhập `.srt` trên timeline đã cắt và 2× nay hỏi giờ video gốc hay đã dựng, bài test chưa trả lời) đã sửa bài test, chạy lại `g6` + `g17` 6/6. Lượt cuối: đang chạy (điểm lưu) |
+| Smoke Electron (chạy sau E2E) | Chạy sau lượt E2E cuối (điểm lưu) |
+
+### Bài mới
+
+| Test | Kết quả |
+|---|---|
+| Unit `reviewScript.test.ts` (19): dựng Kịch bản duyệt đúng định dạng mẫu (tiêu đề, `[ĐOẠN … | Nguồn: …]`, câu, `[-ừm-]` và `[-…0,8s-]` trong câu, `{ừm? 0,3s}`, khối `[CẮT BỎ – lý do | Nguồn: … | n s]`); đọc lại bản đã sửa và căn theo mốc từng từ (xóa = cắt, bỏ `[- -]` = giữ, xóa `{ừm?}` = cắt, `[GIỮ …]` lấy lại khối, đổi chữ = sửa chính tả, chữ gõ thêm vào từ bên cạnh, dòng ngoài phần lời bị bỏ qua); đếm chỗ giữ lại theo cụm; tiếng nói không có chữ (ngưỡng theo năng lượng của từ, ≥ 0,15 s, không lấy khoảng lặng); rà từ đệm (chắc chắn / có thể, sát chữ); đánh dấu vào bản duyệt; đổi giờ SRT gốc ↔ đã dựng (dòng trong đoạn đã cắt bị bỏ, mốc ở ranh giới đoạn cắt); lưu / mở dự án giữ bản duyệt, bản duyệt hỏng bị bỏ | Đạt |
+| Unit `elevenlabsRequest.test.ts` (1): yêu cầu gửi có `no_verbatim=false`, `scribe_v2`, mốc theo từ, tiếng Việt; "ừm" trả về là một từ riêng | Đạt |
+| E2E `g17` Bước 1 → sửa → Bước 2 → Hoàn tác: chế độ mặc định có duyệt, Bước 2 mờ khi chưa có bản duyệt; Bước 1 không đổi timeline và lịch sử (so JSON); bản duyệt đúng dạng mẫu (tiêu đề, `[ĐOẠN 1 – Mở đầu | Nguồn: …]`, `[CẮT BỎ – Nói lại (giữ lần sau) | …]`, "ừm" của bản chép lời đánh dấu `[-ừm-]`); "à" sát chữ để nguyên, "ừm" không có chữ hiện thành `{ừm? 0,2s}`; sửa chính tả "Xin chào, các bạn."; Rà từ đệm: 1 tiếng không có chữ (tích sẵn), "à" là "có thể là từ đệm" (không tích sẵn) → tích → đánh dấu vào bản duyệt; Tải `.txt` đúng nội dung; Bước 2: hộp xác nhận báo sửa chữ 1 từ, cắt 1 chỗ không có chữ, một lần Hoàn tác; sau Bước 2 "à", "ừm", tiếng không có chữ không còn trong video (≤ 0,03 s còn lại) lẫn phụ đề, chữ sửa có trong phụ đề và bản chép lời, các từ giữ lại vẫn phát; xuất 2 loại SRT đúng tên file, LF, đúng mốc; nhập lại SRT giờ gốc → giờ đã dựng; chạy lại Bước 2 thay bước trước; một Hoàn tác về đúng video trước Bước 2 (so JSON) | Đạt |
+| E2E `g17` đóng / mở lại cửa sổ giữ bản đang sửa, Khôi phục bản AI đề xuất, mở `.txt` có BOM + CRLF, file sai loại bị từ chối, hộp xác nhận báo "Giữ lại 1 chỗ AI đề xuất cắt" | Đạt |
+| E2E `g17` chế độ "Cắt luôn, không duyệt" rồi Rà từ đệm sau cắt: tìm lại với ngưỡng 0,5 s / 0,15 s, cắt chỗ đã tích (một bước Hoàn tác), Hoàn tác trả lại | Đạt |
+| E2E cũ `g6`, `g8`, `g9`, `g15`, `screenshots`: chọn "Cắt luôn" trước khi chạy dọn video; xuất SRT chọn "SRT sau cắt", file LF, tên `_SRT-sau-cat_gio-video-da-dung.srt` | Đạt |
+
+### Số đo
+
+| Đo | Kết quả | Ngưỡng đạt |
+|---|---|---|
+| SRT sau cắt so với mốc từ trên timeline (E2E `g17`) | lệch lớn nhất 0,001 s (4 dòng) | ≤ 0,1 s |
+| SRT bản duyệt so với mốc từ của bản chép lời (giờ video gốc) | lệch lớn nhất 0 s (4 dòng) | ≤ 0,1 s |
+| Tiếng nói không có chữ trong `speech_review.mp4` | 1 chỗ, 15,95–16,22 s (âm thật ở 15,95–16,22 s); không báo nhầm khoảng lặng hay tiếng ồn nền −61,8 dB | đúng chỗ, ≥ 0,15 s |
+| Bước 1 (giả lập, video 20 s) | dưới 1 giây, timeline không đổi | không đổi timeline |
+
+Ảnh chụp: `docs/screenshots/31-kich-ban-duyet.png`, `32-ra-tu-dem-truoc-cat.png`, `33-ai-edit-hai-buoc-sau-cat.png`, `34-xuat-hai-loai-srt.png`, `35-ra-tu-dem-sau-cat.png`.
+
+### Chưa thử được
+
+- ElevenLabs thật với `no_verbatim=false` trên tiếng Việt: số "ừm / ờ / à" trả về, mốc của từ đệm ngắn.
+- Gemini thật: đề xuất cắt trên lời nói thật, chủ đề và tên đoạn.
+- Ngưỡng tiếng nói không có chữ trên giọng thật có nhạc nền / tiếng ồn; video C0493.
+- Tải file `.srt` xuất ra lên YouTube / Facebook; mở Kịch bản duyệt trong Notepad của Windows rồi mở lại.
+
 ## 2.4 — giai đoạn E: AI đạo diễn đồ họa, kế hoạch đồ họa, AI học phong cách v3 (2026-12-05, `package.json` 2.4.0)
 
 Môi trường thử như giai đoạn D: Linux, 4 nhân, không GPU, Chromium của Playwright, ffmpeg 6.1. **Không có key Gemini**: AI đạo diễn đồ họa và AI học phong cách chạy bằng provider giả lập (`?mockAI=1`); yêu cầu gửi Gemini chỉ được kiểm tra qua `fetch` giả. **Hai video mẫu không được đính kèm** trong phiên này, nên phần học phong cách được thử trên video tổng hợp `tests/fixtures/kit_ref.mp4` (720×1280, 20 giây, khối màu kem / trắng / cam / bạc hà xen kẽ, 5 tiếng pop), bắt chước kiểu màu của bộ Kem – Cam Serif.

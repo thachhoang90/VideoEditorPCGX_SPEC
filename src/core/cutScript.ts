@@ -274,7 +274,7 @@ function tokens(s: string): string[] {
 }
 
 /** LCS alignment of normalised tokens: pairs (i in a, j in b) that match. */
-function align(a: string[], b: string[]): Array<[number, number]> {
+export function align(a: string[], b: string[]): Array<[number, number]> {
   const n = a.length;
   const m = b.length;
   const dp = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));

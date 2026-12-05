@@ -394,17 +394,50 @@ export const HELP_PAGES: Page[] = [
     ),
   },
   {
-    title: 'AI edit Video (tối ưu video có thoại)',
+    title: 'AI edit Video (duyệt rồi cắt video có thoại)',
     body: (
       <>
         <p>
           Tab <b>AI edit Video</b> ở cột trái:
         </p>
+        <p>
+          <b>Cách làm</b>: mặc định <b>Có duyệt (2 bước)</b>; chọn <b>Cắt luôn, không duyệt</b> nếu muốn AI cắt ngay như bản cũ.
+        </p>
         <ul>
           <li>
-            <b>Tối ưu video có thoại bằng AI</b>: chép lời (ElevenLabs), Gemini đọc bản chép lời, rồi tự cắt khoảng lặng dài, tiếng đệm à/ừ/ừm, lặp từ, nói vấp, câu nói lại (giữ lần nói sau cùng) và lời hậu trường
-            (trao đổi kịch bản, "cắt", đếm "3-2-1"). Điểm cắt được dời vào chỗ âm thanh lặng nhất gần đó; khoảng lặng quá ngắn không cắt; mảnh lặng nhỏ kẹp giữa hai chỗ cắt được bỏ luôn. Phụ đề được tạo lại theo lời
-            còn lại. Bảng <b>Nhật ký tối ưu</b> liệt kê từng chỗ đã cắt; bấm một dòng để nhảy tới.
+            <b>Bước 1: Chép lời + AI đề xuất</b>: chép lời (ElevenLabs, giữ nguyên từ đệm), Gemini đọc bản chép lời và luật tự động đề xuất chỗ cắt: khoảng lặng dài, tiếng đệm à/ừ/ừm, lặp từ, nói vấp, câu nói lại
+            (giữ lần nói sau cùng), lời hậu trường. App tìm thêm <b>tiếng nói không có chữ</b> (thường là ừm, ờ mà bản chép lời bỏ sót) theo mức âm thanh. Kết quả là <b>Kịch bản duyệt</b>; timeline chưa bị cắt.
+          </li>
+          <li>
+            <b>Kịch bản duyệt</b>: lời giữ lại theo từng câu, chia theo đoạn <code>[ĐOẠN … | Nguồn: phút:giây - phút:giây]</code>. Chỗ AI đề xuất cắt nhỏ nằm ngay trong câu dạng <code>[-ừm-]</code>,{' '}
+            <code>[-…0,8s-]</code> (khoảng lặng); khối lớn (nói lại, hậu trường) là <code>[CẮT BỎ …]</code>; <code>{'{ừm? 0,3s}'}</code> là tiếng nói không có chữ. Sửa trực tiếp:
+            <ul>
+              <li>bỏ dấu <code>[-</code> <code>-]</code> (giữ chữ bên trong) để giữ chỗ AI định cắt;</li>
+              <li>xóa chữ để cắt thêm (kể cả "à", "thì" sát chữ khác); xóa <code>{'{ừm? …}'}</code> để cắt tiếng đó;</li>
+              <li>sửa chữ (không xóa) chỉ sửa phụ đề;</li>
+              <li>
+                đổi <code>[CẮT BỎ</code> thành <code>[GIỮ</code> để lấy lại cả khối; sửa mốc <b>Nguồn</b> để nới / thu một đoạn.
+              </li>
+            </ul>
+            <b>Tải .txt</b> để sửa ở chỗ khác rồi <b>Mở .txt…</b> lại; bản đang sửa lưu cùng dự án. <b>Khôi phục bản AI đề xuất</b> bỏ mọi chỗ đã sửa.
+          </li>
+          <li>
+            <b>Rà từ đệm còn sót</b>: liệt kê từ đệm (ừm, ờ…; "à, ạ, thì" ghi là "có thể là từ đệm", không tích sẵn) và tiếng nói không có chữ còn trong lời giữ lại. Bấm <b>Nghe</b> để nghe thử, tích chỗ
+            muốn cắt. Trước khi cắt (nút trong Kịch bản duyệt): app đánh dấu <code>[-…-]</code> trong bản duyệt. Sau khi cắt (nút dưới tab): app cắt ngay trên timeline. Độ dài tối thiểu của tiếng nói không có chữ
+            mặc định 0,15 giây, đổi trong ô "dài từ … giây" rồi bấm <b>Tìm lại</b> (hoặc ở Tùy chọn tối ưu).
+          </li>
+          <li>
+            <b>Bước 2: Duyệt và cắt</b>: app đọc kịch bản đã duyệt, căn theo mốc thời gian của từng từ, dời điểm cắt vào chỗ lặng nhất, cắt, làm mượt điểm cắt, tạo lại phụ đề theo lời giữ lại và áp phong cách đã
+            học (nếu có). Hộp xác nhận cho biết số chỗ cắt, số giây bớt, chỗ giữ lại / cắt thêm / sửa chữ. <b>Một lần Hoàn tác (Ctrl+Z)</b> đưa video về đúng trước Bước 2. Sửa tiếp rồi bấm Bước 2 lần nữa thì lần cắt
+            mới thay lần trước.
+          </li>
+          <li>
+            <b>Phụ đề SRT</b> chỉ là đầu ra, không dùng để cắt. Nút <b>Xuất .srt</b> (cột phải, tab Phụ đề) hỏi một trong hai loại, ghi rõ trong tên file: <b>SRT sau cắt (giờ video đã dựng, để đăng)</b> khớp video
+            xuất ra; <b>SRT bản duyệt (giờ video gốc)</b> tính theo giờ của video quay chưa cắt (Kịch bản duyệt cũng có nút xuất loại này trước khi cắt). <b>Nhập .srt</b> trên timeline đã cắt hỏi file tính giờ
+            theo video gốc hay video đã dựng; giờ gốc thì từng dòng được dời tới chỗ câu đó nằm trên timeline.
+          </li>
+          <li>
+            <b>Cắt luôn, không duyệt</b>: chạy một lần, cắt ngay như trên mà không qua Kịch bản duyệt. Bảng <b>Nhật ký tối ưu</b> liệt kê từng chỗ đã cắt; bấm một dòng để nhảy tới.
           </li>
           <li>
             <b>Làm mượt điểm cắt</b>: <b>Morph cut</b> đo chuyển động giữa hai khung hai bên điểm cắt rồi uốn và hòa trộn trong ~0,24 giây để người nói trượt mượt về vị trí mới (không giật); <b>Hòa trộn nhanh</b>;{' '}

@@ -30,6 +30,7 @@ import { isImageClip, mainClips, withMainClips } from '../core/timeline';
 import { items, setCues, subtitleStyle } from '../core/tracks';
 import { formatSentences, wordsToSentences } from '../core/transcript';
 import type { CleanupLog, Clip, ProjectDoc, SmoothKind, Transcript, TranscriptWord } from '../core/types';
+import type { SourceRef } from '../media/source';
 import { extractAudio } from '../media/aiMediaClient';
 import { computeEnergy, energyFromAnalysis } from '../media/energyClient';
 import { engine } from '../media/player';
@@ -43,6 +44,11 @@ import { announceLearnedStyle, withLearnedStyle } from './learnedStyleActions';
 export const CLEANUP_TASK = 'Tối ưu video có thoại';
 
 let running = false;
+
+/** An "AI edit Video" job (step 1, step 2, cut at once, filler scan) is running. */
+export function isCleanupRunning(): boolean {
+  return running;
+}
 
 export function cleanupOptions(doc: ProjectDoc): CleanupOptions {
   return { ...DEFAULT_CLEANUP, ...(doc.short.cleanup ?? {}) };
@@ -75,35 +81,222 @@ export function buildCleanup(d: ProjectDoc, base: Clip[], cuts: CleanupCut[], wo
   return { doc: nd, removed: r.removed, madeSubs };
 }
 
-export async function runSpeechCleanup(): Promise<void> {
-  if (running) return;
+/** What "AI edit Video" needs before anything (video, sound, keys). */
+export interface CleanupStart {
+  src: NonNullable<ProjectDoc['source']>;
+  ref: SourceRef;
+  mock: boolean;
+  keys: ReturnType<typeof useSettings.getState>['keys'];
+  settings: ReturnType<typeof useSettings.getState>['settings'];
+}
+
+export function cleanupPrecheck(): CleanupStart | null {
   const st = useEditor.getState();
   const src = st.doc.source;
   const ref = st.sourceRef;
   if (!src || !ref || st.sourceStatus !== 'ready') {
     toast('error', 'Nạp video trước khi tối ưu.');
-    return;
+    return null;
   }
   if (!src.hasAudio) {
     toast('error', 'Video không có âm thanh: không có lời thoại để tối ưu.');
-    return;
+    return null;
   }
   if (!mainClips(st.doc).some((c) => !isImageClip(c))) {
     toast('error', 'Timeline không có đoạn video nào.');
-    return;
+    return null;
   }
-  const mock = mockMode();
+  const mock = !!mockMode();
   const { keys, settings } = useSettings.getState();
   if (!mock && !keys.elevenlabs && !keys.gemini) {
     toast('error', 'Cần API key ElevenLabs (chép lời) và Gemini (đọc bản chép lời) trong Cài đặt.');
     setDialog('settings', true);
-    return;
+    return null;
   }
+  return { src, ref, mock, keys, settings };
+}
+
+/** Ask to send the sound / the transcript (what is not already in the project). */
+export async function cleanupConsent(c: CleanupStart): Promise<boolean> {
+  const existing = useEditor.getState().transcript;
+  const reuse = !!existing && !existing.approximate && existing.words.length > 0;
+  const useEl = c.mock || !!c.keys.elevenlabs;
+  const useGemini = c.mock || !!c.keys.gemini;
+  const duration = c.src.duration;
+  const consent: ConsentItem[] = [];
+  if (!reuse) consent.push({ provider: useEl ? 'elevenlabs' : 'google', what: 'Âm thanh của video (AAC mono ~64 kbps) để chép lời', bytes: Math.round((duration * 64_000) / 8) });
+  if (useGemini) consent.push({ provider: 'google', what: 'Bản chép lời dạng văn bản (mốc thời gian) để tìm đoạn nói lại, nói vấp, hậu trường', bytes: Math.round(duration * 18) });
+  return requestConsent(consent);
+}
+
+/** A running job: progress, cancel. */
+export interface JobCtl {
+  step: (label: string, p: number | null) => void;
+  signal: AbortSignal;
+  setCancel: (fn: (() => void) | null) => void;
+}
+
+// the level curve of the source (100 values a second), kept for step 2 / the filler scan
+let envCache: { ref: SourceRef; env: EnergyEnvelope } | null = null;
+
+/**
+ * Audio level of the source (cut edges go to the quietest point; speech
+ * without words). The fake transcript of the test mode does not match the
+ * real audio: skipped there unless `&mockEnergy`.
+ */
+export async function sourceEnvelope(ref: SourceRef, duration: number, job: JobCtl, at = 0.5): Promise<{ env: EnergyEnvelope | null; note: string }> {
+  if (mockMode() && !new URLSearchParams(window.location.search).has('mockEnergy')) return { env: null, note: '' };
+  if (envCache?.ref === ref) return { env: envCache.env, note: '' };
+  try {
+    job.step('Đang đo mức âm thanh để đặt điểm cắt…', at);
+    const j = computeEnergy(ref, duration, (p) => job.step('Đang đo mức âm thanh để đặt điểm cắt…', at + p * 0.1));
+    job.setCancel(j.cancel);
+    const env = await j.promise;
+    job.setCancel(null);
+    envCache = { ref, env };
+    return { env, note: '' };
+  } catch (e) {
+    job.setCancel(null);
+    if ((e as DOMException)?.name === 'AbortError') throw e;
+    const env = energyFromAnalysis(useEditor.getState().analysis?.audio);
+    return { env, note: env ? '' : ' (không đo được mức âm thanh: điểm cắt theo mốc chép lời)' };
+  }
+}
+
+export interface SpeechAnalysis {
+  words: TranscriptWord[];
+  /** "ElevenLabs Scribe v2 + Gemini (…)" */
+  source: string;
+  env: EnergyEnvelope | null;
+  opts: CleanupOptions;
+  /** Local rules and Gemini, source time, not merged. */
+  local: CleanupCut[];
+  gem: CleanupCut[];
+  topic?: string;
+  sections?: Array<{ start: number; title: string }>;
+}
+
+/**
+ * Transcript (reused when the project has one), level curve, local rules and
+ * Gemini's reading. Nothing on the timeline changes. null: no speech.
+ */
+export async function analyzeSpeech(c: CleanupStart, job: JobCtl): Promise<SpeechAnalysis | null> {
+  const { mock, keys, settings, ref, src } = c;
+  const step = job.step;
+  const existing = useEditor.getState().transcript;
+  const reuse = !!existing && !existing.approximate && existing.words.length > 0;
+  const useEl = mock || !!keys.elevenlabs;
+  const useGemini = mock || !!keys.gemini;
+  const duration = src.duration;
+  // 1. transcript (source time)
+  let transcript: Transcript;
+  let source: string;
+  if (reuse) {
+    transcript = existing!;
+    source = 'bản chép lời đã có trong dự án';
+  } else if (mock) {
+    transcript = mockSpeechTranscript();
+    source = 'provider giả lập';
+    // kept like a real one: the cut script and "Phụ đề sau cắt" read the words from the project
+    useEditor.setState((s) => ({ transcript, revision: s.revision + 1 }));
+  } else {
+    step('Đang tách âm thanh…', 0);
+    const j = extractAudio(ref, (p) => step('Đang tách âm thanh…', p * 0.25));
+    job.setCancel(j.cancel);
+    const audio = await j.promise;
+    job.setCancel(null);
+    if (useEl) {
+      step(`Đang chép lời bằng ElevenLabs (${formatBytes(audio.size)})…`, 0.3);
+      transcript = await transcribeElevenLabs(audio, {
+        key: keys.elevenlabs,
+        language: settings.transcribeLanguage,
+        fileName: 'audio.aac',
+        signal: job.signal,
+        onRetry: (n) => step(`ElevenLabs bận (HTTP ${n.status}): thử lại sau ${Math.round(n.delayMs / 1000)} giây…`, 0.3),
+      });
+      source = 'ElevenLabs Scribe v2';
+    } else {
+      step('Đang chép lời bằng Gemini…', 0.3);
+      transcript = await transcribeWithGemini(audio, keys.gemini, settings.geminiModel, settings.transcribeLanguage, job.signal, (s) => step(s, 0.35));
+      source = 'Gemini (mốc thời gian gần đúng)';
+      toast('warning', 'Không có key ElevenLabs: chép lời bằng Gemini, điểm cắt kém chính xác hơn.');
+    }
+    useEditor.setState((s) => ({ transcript, revision: s.revision + 1 }));
+  }
+  const words = transcript.words;
+  if (!words.length) {
+    toast('warning', 'Không nhận ra lời nói nào trong video.');
+    return null;
+  }
+
+  // 2. audio level
+  const { env, note: envNote } = await sourceEnvelope(ref, duration, job);
+
+  // 3. local rules
+  const opts = cleanupOptions(useEditor.getState().doc);
+  step('Đang tìm khoảng lặng, tiếng đệm, lặp từ…', 0.62);
+  const local = detectCuts(words, duration, opts);
+
+  // 4. Gemini reads the transcript (retakes, stumbles, off-script talk…)
+  let gem: CleanupCut[] = [];
+  let topic: string | undefined;
+  let sections: Array<{ start: number; title: string }> | undefined;
+  if (useGemini && !mock) {
+    try {
+      const lines = formatSentences(wordsToSentences(words, { maxWords: 18, pause: 0.45 }));
+      const { text } = await geminiJson({
+        system: SYSTEM_CLEANUP,
+        parts: [{ text: cleanupPrompt(lines) }],
+        schema: CLEANUP_SCHEMA,
+        temperature: 0,
+        signal: job.signal,
+        step: (l) => step(l, 0.75),
+        label: 'Gemini đang đọc bản chép lời',
+      });
+      const g = parseGeminiCleanup(text, duration, opts);
+      gem = snapToWords(g.cuts, words);
+      topic = g.topic;
+      sections = g.sections;
+    } catch (e) {
+      if ((e as DOMException)?.name === 'AbortError') throw e;
+      toast('warning', `Gemini không trả lời được (${maskSecrets((e as Error).message)}). Chỉ dùng quy tắc tự động.`);
+    }
+  } else if (mock) {
+    topic = 'Bài học giữ ấm cho trẻ (giả lập)';
+    sections = words.length ? [{ start: words[0].start, title: 'Mở đầu' }, ...(words.length > 12 ? [{ start: words[12].start, title: 'Bài học đầu tiên' }] : [])] : [];
+  }
+  return { words, source: `${source}${gem.length ? ' + Gemini' : ''}${envNote}`, env, opts, local, gem, topic, sections };
+}
+
+/** Start a job in the task bar (one "AI edit Video" job at a time). */
+export function startCleanupJob(): { job: JobCtl; done: () => void } | null {
+  if (running) return null;
+  running = true;
+  const ac = new AbortController();
+  let cancelJob: (() => void) | null = null;
+  const task = startTask(CLEANUP_TASK, () => {
+    ac.abort();
+    cancelJob?.();
+  });
+  return {
+    job: { step: (label, p) => task.update(p, label), signal: ac.signal, setCancel: (fn) => (cancelJob = fn) },
+    done: () => {
+      running = false;
+      task.done();
+    },
+  };
+}
+
+/** "Cắt luôn, không duyệt": analyse and cut in one go (one undo step). */
+export async function runSpeechCleanup(): Promise<void> {
+  if (running) return;
+  const c = cleanupPrecheck();
+  if (!c) return;
   const choice = await askChoice({
-    title: 'Tối ưu video có thoại bằng AI',
+    title: 'Tối ưu video có thoại bằng AI (cắt luôn)',
     message:
       'App sẽ chép lời bằng ElevenLabs, nhờ Gemini đọc bản chép lời, rồi tự cắt: khoảng lặng dài, tiếng đệm (à, ừ, ừm, ờ), lặp từ, nói vấp, câu nói lại (giữ lần nói sau cùng) và lời hậu trường. Điểm cắt được đặt vào chỗ lặng nhất của âm thanh, các điểm cắt được làm mượt theo tùy chọn.',
-    detail: 'Danh sách các đoạn đã cắt hiện trong bảng nhật ký ngay dưới nút. Có thể Hoàn tác (Ctrl+Z).',
+    detail: 'Chế độ này cắt ngay, không qua Kịch bản duyệt. Danh sách các đoạn đã cắt hiện trong bảng nhật ký ngay dưới nút. Có thể Hoàn tác (Ctrl+Z).',
     options: [
       { id: 'cancel', label: 'Hủy, quay lại' },
       { id: 'ok', label: 'Xác nhận tối ưu video', kind: 'primary' },
@@ -112,120 +305,17 @@ export async function runSpeechCleanup(): Promise<void> {
     testId: 'cleanup-dialog',
   });
   if (choice !== 'ok') return;
-
-  const existing = useEditor.getState().transcript;
-  const reuse = !!existing && !existing.approximate && existing.words.length > 0;
-  const useEl = mock || !!keys.elevenlabs;
-  const useGemini = mock || !!keys.gemini;
-  const duration = src.duration;
-  const consent: ConsentItem[] = [];
-  if (!reuse) consent.push({ provider: useEl ? 'elevenlabs' : 'google', what: 'Âm thanh của video (AAC mono ~64 kbps) để chép lời', bytes: Math.round((duration * 64_000) / 8) });
-  if (useGemini) consent.push({ provider: 'google', what: 'Bản chép lời dạng văn bản (mốc thời gian) để tìm đoạn nói lại, nói vấp, hậu trường', bytes: Math.round(duration * 18) });
-  if (!(await requestConsent(consent))) return;
-
-  running = true;
-  const ac = new AbortController();
-  let cancelJob: (() => void) | null = null;
-  const task = startTask(CLEANUP_TASK, () => {
-    ac.abort();
-    cancelJob?.();
-  });
-  const step = (label: string, p: number | null) => task.update(p, label);
+  if (!(await cleanupConsent(c))) return;
+  const j = startCleanupJob();
+  if (!j) return;
+  const { job } = j;
   try {
-    // 1. transcript (source time)
-    let transcript: Transcript;
-    let source: string;
-    if (reuse) {
-      transcript = existing!;
-      source = 'bản chép lời đã có trong dự án';
-    } else if (mock) {
-      transcript = mockSpeechTranscript();
-      source = 'provider giả lập';
-      // kept like a real one: the cut script and "Phụ đề sau cắt" read the words from the project
-      useEditor.setState((s) => ({ transcript, revision: s.revision + 1 }));
-    } else {
-      step('Đang tách âm thanh…', 0);
-      const job = extractAudio(ref, (p) => step('Đang tách âm thanh…', p * 0.25));
-      cancelJob = job.cancel;
-      const audio = await job.promise;
-      cancelJob = null;
-      if (useEl) {
-        step(`Đang chép lời bằng ElevenLabs (${formatBytes(audio.size)})…`, 0.3);
-        transcript = await transcribeElevenLabs(audio, {
-          key: keys.elevenlabs,
-          language: settings.transcribeLanguage,
-          fileName: 'audio.aac',
-          signal: ac.signal,
-          onRetry: (n) => step(`ElevenLabs bận (HTTP ${n.status}): thử lại sau ${Math.round(n.delayMs / 1000)} giây…`, 0.3),
-        });
-        source = 'ElevenLabs Scribe v2';
-      } else {
-        step('Đang chép lời bằng Gemini…', 0.3);
-        transcript = await transcribeWithGemini(audio, keys.gemini, settings.geminiModel, settings.transcribeLanguage, ac.signal, (s) => step(s, 0.35));
-        source = 'Gemini (mốc thời gian gần đúng)';
-        toast('warning', 'Không có key ElevenLabs: chép lời bằng Gemini, điểm cắt kém chính xác hơn.');
-      }
-      useEditor.setState((s) => ({ transcript, revision: s.revision + 1 }));
-    }
-    const words = transcript.words;
-    if (!words.length) {
-      toast('warning', 'Không nhận ra lời nói nào trong video.');
-      return;
-    }
-
-    // 2. audio level (cut edges go to the quietest point). The fake transcript
-    //    of the test mode does not match the real audio: skip it there.
-    let env: EnergyEnvelope | null = null;
-    let envNote = '';
-    if (!mock || new URLSearchParams(window.location.search).has('mockEnergy')) {
-      try {
-        step('Đang đo mức âm thanh để đặt điểm cắt…', 0.5);
-        const job = computeEnergy(ref, duration, (p) => step('Đang đo mức âm thanh để đặt điểm cắt…', 0.5 + p * 0.1));
-        cancelJob = job.cancel;
-        env = await job.promise;
-        cancelJob = null;
-      } catch (e) {
-        if ((e as DOMException)?.name === 'AbortError') throw e;
-        env = energyFromAnalysis(useEditor.getState().analysis?.audio);
-        envNote = env ? '' : ' (không đo được mức âm thanh: điểm cắt theo mốc chép lời)';
-      }
-    }
-
-    // 3. local rules
-    const opts = cleanupOptions(useEditor.getState().doc);
-    step('Đang tìm khoảng lặng, tiếng đệm, lặp từ…', 0.62);
-    const local = detectCuts(words, duration, opts);
-
-    // 4. Gemini reads the transcript (retakes, stumbles, off-script talk…)
-    let gem: CleanupCut[] = [];
-    let topic: string | undefined;
-    let sections: Array<{ start: number; title: string }> | undefined;
-    if (useGemini && !mock) {
-      try {
-        const lines = formatSentences(wordsToSentences(words, { maxWords: 18, pause: 0.45 }));
-        const { text } = await geminiJson({
-          system: SYSTEM_CLEANUP,
-          parts: [{ text: cleanupPrompt(lines) }],
-          schema: CLEANUP_SCHEMA,
-          temperature: 0,
-          signal: ac.signal,
-          step: (l) => step(l, 0.75),
-          label: 'Gemini đang đọc bản chép lời',
-        });
-        const g = parseGeminiCleanup(text, duration, opts);
-        gem = snapToWords(g.cuts, words);
-        topic = g.topic;
-        sections = g.sections;
-      } catch (e) {
-        if ((e as DOMException)?.name === 'AbortError') throw e;
-        toast('warning', `Gemini không trả lời được (${maskSecrets((e as Error).message)}). Chỉ dùng quy tắc tự động.`);
-      }
-    } else if (mock) {
-      topic = 'Bài học giữ ấm cho trẻ (giả lập)';
-      sections = words.length ? [{ start: words[0].start, title: 'Mở đầu' }, ...(words.length > 12 ? [{ start: words[12].start, title: 'Bài học đầu tiên' }] : [])] : [];
-    }
-    step('Đang đặt điểm cắt vào chỗ lặng…', 0.85);
-    const cuts = refineCuts(mergeCuts([...local, ...gem], duration), words, duration, opts, env);
+    const a = await analyzeSpeech(c, job);
+    if (!a) return;
+    const { words, opts, env } = a;
+    const duration = c.src.duration;
+    job.step('Đang đặt điểm cắt vào chỗ lặng…', 0.85);
+    const cuts = refineCuts(mergeCuts([...a.local, ...a.gem], duration), words, duration, opts, env);
     if (!cuts.length) {
       toast('info', 'Không tìm thấy khoảng lặng, tiếng đệm hay câu nói lại nào cần cắt.');
       return;
@@ -240,7 +330,7 @@ export async function runSpeechCleanup(): Promise<void> {
         smooth: opts.smooth,
         smoothDur: opts.smoothDur,
         regenSubs: opts.regenSubs,
-        log: { at: new Date().toISOString(), source: `${source}${gem.length ? ' + Gemini' : ''}${envNote}`, topic, sections },
+        log: { at: new Date().toISOString(), source: a.source, topic: a.topic, sections: a.sections },
       });
       removed = r.removed;
       madeSubs = r.madeSubs;
@@ -263,8 +353,7 @@ export async function runSpeechCleanup(): Promise<void> {
     if ((e as DOMException)?.name === 'AbortError') toast('info', 'Đã hủy tối ưu video.');
     else toast('error', `Tối ưu video thất bại: ${maskSecrets((e as Error).message ?? String(e))}`);
   } finally {
-    running = false;
-    task.done();
+    j.done();
   }
 }
 

@@ -153,6 +153,9 @@ test.describe('1.2.3', () => {
     writeFileSync(srtPath, '1\n00:00:00,500 --> 00:00:03,500\nXin chào các bạn\n\n2\n00:00:03,500 --> 00:00:04,000\nHẹn gặp lại\n');
     await page.getByTestId('prop-tab-subtitle').click(); // 2.3.6: subtitle tools live in the Phụ đề tab
     await page.setInputFiles('[data-testid=srt-input] >> nth=0', srtPath);
+    // 2.4.x: the timeline is cut and at 2×, so the app asks which clock the file uses
+    await expect(page.getByTestId('srt-import-dialog')).toBeVisible();
+    await page.getByTestId('choice-timeline').click();
     await expect(page.getByTestId('subtitle-item')).toHaveCount(2);
     const out = await exportNow(page, 'v123_speed_music_logo_subs.mp4');
     const p = ffprobe(out);
@@ -191,12 +194,17 @@ test.describe('1.2.3', () => {
     await page.getByTestId('subtitle-item').first().click();
     await page.getByTestId('cue-text').fill('Dòng đã sửa');
     await page.getByTestId('cue-text').blur();
+    // 2.4.x: two kinds of SRT; the edited video's one ("để đăng"), UTF-8 + LF like the user's sample file
     await page.getByTestId('export-srt').click();
+    await expect(page.getByTestId('srt-export-dialog')).toContainText('SRT sau cắt (giờ video đã dựng, để đăng)');
+    await page.getByTestId('choice-final').click();
     await expect(page.getByTestId('toast-success').last()).toContainText('Đã xuất');
     const srt: string = await page.evaluate(async () => (await ((window as any).__lastSaveHandle as FileSystemFileHandle).getFile()).text());
-    expect(srt.startsWith('1\r\n00:00:')).toBe(true);
+    expect(await page.evaluate(() => ((window as any).__lastSaveHandle as FileSystemFileHandle).name)).toMatch(/_SRT-sau-cat_gio-video-da-dung\.srt$/);
+    expect(srt.startsWith('1\n00:00:')).toBe(true);
+    expect(srt).not.toContain('\r');
     expect(srt).toContain('Dòng đã sửa');
-    const blocks = srt.trim().split(/\r\n\r\n/);
+    const blocks = srt.trim().split(/\n\n/);
     expect(blocks.length).toBe(n);
   });
 });

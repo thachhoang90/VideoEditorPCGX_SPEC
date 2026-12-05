@@ -48,6 +48,10 @@ export interface CleanupOptions {
   smoothDur: number;
   /** Rebuild the subtitles from the words that remain. */
   regenSubs: boolean;
+  /** 2.4: review the proposal before cutting (Bước 1 / Bước 2). */
+  review: boolean;
+  /** 2.4: shortest speech without words looked for (s). */
+  voiceMin: number;
 }
 
 export const DEFAULT_CLEANUP: CleanupOptions = {
@@ -63,6 +67,8 @@ export const DEFAULT_CLEANUP: CleanupOptions = {
   smooth: 'morph',
   smoothDur: 0.24,
   regenSubs: true,
+  review: true,
+  voiceMin: 0.15,
 };
 
 export const REASON_LABEL: Record<CutReason, string> = {
@@ -86,6 +92,20 @@ export const SMOOTH_LABEL: Record<SmoothKind, string> = {
 const FILLERS = new Set(['ừ', 'ừm', 'ừmm', 'ừ ừ', 'ờ', 'ờm', 'ơ', 'ơm', 'ưm', 'ừa', 'hừm', 'hừ', 'hmm', 'hm', 'mm', 'mhm', 'ừhm', 'uhm', 'um', 'umm', 'uh', 'uhh', 'ah', 'ahh', 'er', 'erm', 'eh']);
 /** Sounds that are fillers only when they stand alone between pauses ("à", "á" are also real particles). */
 const SOFT_FILLERS = new Set(['à', 'á', 'a', 'ạ', 'thì', 'là', 'kiểu', 'nói chung']);
+
+/**
+ * 2.4 (duyệt kịch bản): is this word a filler? 'hard' = never a real word
+ * (ừm, ờ…), 'soft' = often a filler but also a real word or particle (à, ạ,
+ * thì…): listed by "Rà từ đệm còn sót", never cut without the user.
+ */
+export function fillerKind(text: string): 'hard' | 'soft' | null {
+  const t = normWord(text);
+  if (!t) return null;
+  if (FILLERS.has(t)) return 'hard';
+  if (SCAN_SOFT.has(t)) return 'soft';
+  return null;
+}
+const SCAN_SOFT = new Set(['à', 'á', 'a', 'ạ', 'ơ', 'thì', 'ha', 'hả']);
 
 export function normWord(t: string): string {
   return t

@@ -20,10 +20,10 @@ export interface SavedSession {
 let lastSavedRevision = -1;
 
 export async function saveSessionNow(): Promise<void> {
-  const { doc, analysis, transcript, revision } = useEditor.getState();
+  const { doc, analysis, transcript, review, revision } = useEditor.getState();
   if (!doc.source && mainClips(doc).length === 0) return;
   if (revision === lastSavedRevision) return;
-  const json = serializeProject(doc, analysis, transcript);
+  const json = serializeProject(doc, analysis, transcript, review);
   const session: SavedSession = {
     savedAt: new Date().toISOString(),
     name: doc.name,

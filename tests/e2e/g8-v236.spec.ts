@@ -217,6 +217,8 @@ test.describe('2.3.6', () => {
     // 2.3.8: the button has its own tab "AI edit Video" (Chuyển Short stays in "AI short video")
     await page.getByTestId('tab-edit').click();
     await expect(page.getByTestId('ai-short')).toHaveCount(0);
+    // 2.4.x: the default is the review in two steps; this test is about "Cắt luôn, không duyệt"
+    await page.getByTestId('cleanup-mode-direct').check();
     await page.getByTestId('cleanup-run').click();
     await expect(page.getByTestId('cleanup-dialog')).toContainText('Xác nhận tối ưu video');
     await page.getByTestId('choice-cancel').click();

@@ -1,11 +1,14 @@
 // Tab "AI edit Video" (2.3.8): "Tối ưu video có thoại bằng AI", its options,
 // smoothing of the jump cuts, the two outline windows (cut script, subtitles
-// after the cut) and the cut log.
+// after the cut) and the cut log. 2.4.x: by default in two steps with a
+// review in between (Bước 1 đề xuất → Kịch bản duyệt → Bước 2 cắt); "Cắt
+// luôn, không duyệt" keeps the one-step way.
 import { useState } from 'react';
-import { AudioLines, ListChecks, Wand2, FileText, Captions, Blend } from 'lucide-react';
+import { AudioLines, ListChecks, Wand2, FileText, Captions, Blend, ClipboardCheck, SearchCheck } from 'lucide-react';
 import { useEditor, setDialog } from '../state/store';
 import { useSettings } from '../storage/settings';
 import { applySmoothing, CLEANUP_TASK, cleanupOptions, runSpeechCleanup, sourceToTimeline, summarize } from '../state/cleanupActions';
+import { openReview, runReviewStep1, scanTimeline } from '../state/reviewActions';
 import { openCutText } from '../state/cutEditActions';
 import { jumpCutCount, REASON_LABEL, SMOOTH_LABEL } from '../core/speechCleanup';
 import { formatTime } from '../core/format';
@@ -24,6 +27,8 @@ export function CleanupPanel() {
   const busy = useEditor((s) => s.tasks.some((t) => t.label === CLEANUP_TASK));
   const log = useEditor((s) => s.doc.cleanupLog);
   const doc = useEditor((s) => s.doc);
+  const draft = useEditor((s) => s.review);
+  const hasWords = useEditor((s) => !!s.transcript?.words.length);
   const keys = useSettings((s) => s.keys);
   const opts = cleanupOptions(doc);
   const cuts = jumpCutCount(mainClips(doc));
@@ -35,6 +40,8 @@ export function CleanupPanel() {
     useEditor.getState().commit('Đổi tùy chọn tối ưu', (d) => ({ ...d, short: { ...d.short, cleanup: { ...(d.short.cleanup ?? {}), ...patch } } }));
   const hint = noKey ? 'Cần API key ElevenLabs và Gemini (Cài đặt).' : !ready ? 'Nạp video có tiếng nói trước.' : '';
   const num = (v: number) => String(v).replace('.', ',');
+  const off = !ready || busy || noKey;
+  const tipProps = { onMouseMove: (e: React.MouseEvent) => hint && showTip(e, hint), onMouseLeave: hideTip, onClick: () => noKey && setDialog('settings', true) };
   return (
     <div className="section cleanup-box">
       <h3>
@@ -43,11 +50,43 @@ export function CleanupPanel() {
       <p className="hint" style={{ marginTop: 0 }}>
         Tự cắt khoảng lặng, tiếng đệm (à, ừ, ừm), lặp từ, nói vấp, câu nói lại và lời hậu trường; đặt điểm cắt vào chỗ lặng nhất; làm mượt các điểm cắt.
       </p>
-      <div className="row disabled-wrap" onMouseMove={(e) => hint && showTip(e, hint)} onMouseLeave={hideTip} onClick={() => noKey && setDialog('settings', true)}>
-        <button className="btn big cleanup" disabled={!ready || busy || noKey} onClick={() => void runSpeechCleanup()} data-testid="cleanup-run" style={!ready || noKey ? { pointerEvents: 'none' } : undefined}>
-          <AudioLines size={16} /> Tối ưu video có thoại bằng AI
-        </button>
+      <div className="cleanup-mode" role="radiogroup" aria-label="Cách làm">
+        <label>
+          <input type="radio" name="cleanup-mode" checked={opts.review} onChange={() => setOpt({ review: true })} data-testid="cleanup-mode-review" />
+          <span>
+            <b>Có duyệt (2 bước)</b>: AI đề xuất thành Kịch bản duyệt, bạn sửa rồi mới cắt.
+          </span>
+        </label>
+        <label>
+          <input type="radio" name="cleanup-mode" checked={!opts.review} onChange={() => setOpt({ review: false })} data-testid="cleanup-mode-direct" />
+          <span>Cắt luôn, không duyệt.</span>
+        </label>
       </div>
+      {opts.review ? (
+        <div className="review-steps">
+          <div className="row disabled-wrap" {...tipProps}>
+            <button className="btn big cleanup" disabled={off} onClick={() => void runReviewStep1()} data-testid="review-step1" style={!ready || noKey ? { pointerEvents: 'none' } : undefined}>
+              <span className="step-no">1</span> <AudioLines size={16} /> Bước 1: Chép lời + AI đề xuất
+            </button>
+          </div>
+          <button className="btn big" disabled={!draft || busy} onClick={openReview} data-testid="review-step2" title={draft ? 'Mở Kịch bản duyệt: sửa, rà từ đệm, rồi cắt' : 'Chạy Bước 1 trước'}>
+            <span className="step-no">2</span> <ClipboardCheck size={16} /> Bước 2: Duyệt và cắt
+          </button>
+          {draft && (
+            <div className="review-draft" data-testid="review-draft">
+              Kịch bản duyệt lúc {new Date(draft.createdAt).toLocaleString('vi-VN')}: {draft.cuts.length} chỗ đề xuất cắt
+              {draft.voice.length ? `, ${draft.voice.length} chỗ tiếng không có chữ` : ''}
+              {draft.appliedAt ? ' · đã cắt' : draft.text !== draft.original ? ' · đang sửa' : ' · chưa duyệt'}.
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="row disabled-wrap" {...tipProps}>
+          <button className="btn big cleanup" disabled={off} onClick={() => void runSpeechCleanup()} data-testid="cleanup-run" style={!ready || noKey ? { pointerEvents: 'none' } : undefined}>
+            <AudioLines size={16} /> Tối ưu video có thoại bằng AI (cắt luôn)
+          </button>
+        </div>
+      )}
       <details className="advanced">
         <summary>Tùy chọn tối ưu</summary>
         <label className="row wrap" style={{ marginBottom: 4 }}>
@@ -70,11 +109,15 @@ export function CleanupPanel() {
           <input type="checkbox" checked={opts.regenSubs} onChange={(e) => setOpt({ regenSubs: e.target.checked })} data-testid="cleanup-regen-subs" /> Tạo lại phụ đề theo lời sau cắt
         </label>
         <label className="row wrap" style={{ marginBottom: 4 }}>
+          Tìm tiếng nói không có chữ dài từ
+          <input type="number" min={0.05} max={1} step={0.05} style={{ width: 54, height: 24 }} defaultValue={opts.voiceMin} key={`vm${opts.voiceMin}`} onBlur={(e) => setOpt({ voiceMin: Math.min(1, Math.max(0.05, Number(e.target.value) || 0.15)) })} data-testid="cleanup-voicemin" /> giây
+        </label>
+        <label className="row wrap" style={{ marginBottom: 4 }}>
           Không cắt khoảng lặng ngắn hơn
           <input type="number" min={0.1} max={2} step={0.05} style={{ width: 54, height: 24 }} defaultValue={opts.minCut} key={`mc${opts.minCut}`} onBlur={(e) => setOpt({ minCut: Math.min(2, Math.max(0.1, Number(e.target.value) || 0.3)) })} data-testid="cleanup-mincut" /> giây
         </label>
         <p className="hint" style={{ marginBottom: 0 }}>
-          Giữ {num(opts.pad)} giây quanh lời nói khi cắt khoảng lặng cho tự nhiên. Điểm cắt được dời vào chỗ âm thanh lặng nhất gần đó, không cắt vào giữa từ. Có thể Hoàn tác (Ctrl+Z) sau khi chạy.
+          Giữ {num(opts.pad)} giây quanh lời nói khi cắt khoảng lặng cho tự nhiên. Điểm cắt được dời vào chỗ âm thanh lặng nhất gần đó, không cắt vào giữa từ. Có thể Hoàn tác (Ctrl+Z) sau khi cắt. Tiếng nói không có chữ (thường là ừm, ờ mà bản chép lời bỏ sót) được tìm theo mức âm thanh.
         </p>
       </details>
       <LearnedStyleSection where="edit" />
@@ -133,6 +176,11 @@ export function CleanupPanel() {
           <button className="btn" onClick={() => openCutText('srt')} disabled={!nSubs} data-testid="open-srt" title="Xem / sửa toàn bộ phụ đề của bản cắt">
             <Captions size={14} /> Phụ đề sau cắt
           </button>
+          {log && hasWords && (
+            <button className="btn" onClick={() => void scanTimeline()} disabled={busy} data-testid="scan-timeline" title="Tìm từ đệm và tiếng nói không có chữ còn trên timeline sau khi cắt">
+              <SearchCheck size={14} /> Rà từ đệm còn sót
+            </button>
+          )}
         </div>
       )}
 

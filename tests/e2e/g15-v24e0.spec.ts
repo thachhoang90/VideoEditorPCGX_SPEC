@@ -224,6 +224,7 @@ test.describe('2.4 E — việc 0', () => {
     await sec.screenshot({ path: 'test-results/v24e-style-section.png' });
 
     // "Tối ưu video có thoại bằng AI" → the ticked parts are applied in the same undo step
+    await page.getByTestId('cleanup-mode-direct').check();
     await page.getByTestId('cleanup-run').click();
     await page.getByTestId('choice-ok').click();
     if (await page.getByTestId('consent-dialog').isVisible().catch(() => false)) await page.getByTestId('consent-accept').click();

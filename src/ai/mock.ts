@@ -84,6 +84,26 @@ export function mockSpeechTranscript(): Transcript {
     ['Bài', 10.5], ['học', 10.8], ['đầu', 11.1], ['tiên', 11.4], ['là', 11.7], ['giữ', 12.0], ['ấm', 12.3], ['cho', 12.6], ['trẻ.', 12.9],
     ['Cảm', 15.0], ['ơn', 15.3], ['các', 15.6], ['bạn', 15.9], ['đã', 16.2], ['xem.', 16.5],
   ];
-  const words: TranscriptWord[] = spec.map(([text, s]) => ({ text, start: round3(s), end: round3(s + 0.26), speaker: 'speaker_0' }));
+  const words: TranscriptWord[] = (mockSpeechVariant() === 'review' ? REVIEW_SPEC : spec).map(([text, s]) => ({ text, start: round3(s), end: round3(s + 0.26), speaker: 'speaker_0' }));
   return { provider: 'mock', language: 'vi', approximate: false, createdAt: new Date().toISOString(), words };
+}
+
+/**
+ * 2.4.x "AI edit Video có duyệt" (&mockSpeech=review, with the fixture
+ * speech_review.mp4 whose tones sit on these words): an "à" right against the
+ * words, and an "ừm" the transcript left out (sound at 15,95–16,22 s between
+ * "ơn" and "các", no word there).
+ */
+const REVIEW_SPEC: Array<[string, number]> = [
+  ['Xin', 1.0], ['chào', 1.3], ['các', 1.6], ['bạn.', 1.9],
+  ['ừm', 3.6],
+  ['hôm', 4.3], ['nay', 4.6], ['hôm', 4.9], ['nay', 5.2], ['chúng', 5.5], ['ta', 5.8], ['học.', 6.1],
+  ['Bài', 8.0], ['học', 8.3], ['đầu', 8.6], ['tiên', 8.9],
+  ['Bài', 10.5], ['học', 10.8], ['đầu', 11.1], ['tiên', 11.4], ['là', 11.7], ['à', 12.0], ['giữ', 12.3], ['ấm', 12.6], ['cho', 12.9], ['trẻ.', 13.2],
+  ['Cảm', 15.3], ['ơn', 15.6], ['các', 16.3], ['bạn', 16.6], ['đã', 16.9], ['xem.', 17.2],
+];
+
+export function mockSpeechVariant(): string {
+  if (typeof window === 'undefined') return '';
+  return new URLSearchParams(window.location.search).get('mockSpeech') ?? '';
 }

@@ -527,3 +527,34 @@ Sửa theo 2 video và ảnh chụp người dùng gửi sau khi thử các mụ
 - E2E mới `tests/e2e/g16-v24e.spec.ts` (3 bài): xuất / nhập kế hoạch khứ hồi và một lần Hoàn tác; AI đạo diễn giả lập (video 3 phút + Kem – Cam Serif → bản nháp dày dưới 2 phút); học phong cách v3 từ video thử `kit_ref.mp4` (bộ gần Kem – Cam Serif 97 %), lưu / mở lại v3, áp dụng + đạo diễn, một lần Hoàn tác.
 - Fixture mới `kit_ref.mp4` (video tổng hợp màu kem / cam / bạc hà, có tiếng pop), tạo bằng `npm run gen:fixtures`.
 - Tổng cuối giai đoạn: typecheck sạch (web + Electron); unit 356/356 (34 file); E2E 60/60; 5 smoke Electron đạt (gốc, 2.4 A 19/19, âm thanh 16/16, đồ họa B 12/12, giai đoạn C 38/38). Chưa thử với Gemini thật (không có key) và chưa thử trên 2 video mẫu thật (không được đính kèm).
+
+## 2.4 — AI edit Video có duyệt: Bước 1 đề xuất → Kịch bản duyệt → Bước 2 cắt (package.json vẫn 2.4.0)
+
+**AI edit Video, mặc định 2 bước có cổng duyệt** (tab AI edit Video, mục "Cách làm"; `src/state/reviewActions.ts`, lõi thuần `src/core/reviewScript.ts`)
+- **Bước 1: Chép lời + AI đề xuất**: chép lời (ElevenLabs; dùng lại bản chép lời đã có), luật tự động + Gemini đề xuất chỗ cắt, tìm **tiếng nói không có chữ** theo mức âm thanh (`findUntranscribedSpeech`: ừm / ờ mà bản chép lời bỏ sót, ≥ 0,15 giây, chỉnh được). Timeline **không đổi**; kết quả là **Kịch bản duyệt**.
+- **Kịch bản duyệt** (định dạng theo bản tóm tắt mẫu: tiêu đề, `[ĐOẠN n – tiêu đề | Nguồn: mm:ss.cc - mm:ss.cc]`, khối `[CẮT BỎ – lý do | Nguồn: … | n s]` kèm câu bị bỏ):
+  - lời giữ lại theo từng câu trong đoạn;
+  - chỗ cắt nhỏ đánh dấu ngay trong câu: `[-ừm-]`, `[-…0,8s-]` (khoảng lặng); tiếng nói không có chữ `{ừm? 0,3s}`;
+  - sửa trực tiếp: bỏ `[- -]` để giữ, xóa chữ để cắt thêm, sửa chữ chỉ đổi phụ đề, xóa `{ừm?}` để cắt, `[CẮT BỎ` → `[GIỮ` lấy lại cả khối, sửa mốc Nguồn để nới / thu;
+  - **Tải .txt** (UTF-8, LF như file mẫu), **Mở .txt…** (kiểm tra đúng là Kịch bản duyệt, cảnh báo khi là của video khác), **Khôi phục bản AI đề xuất**;
+  - bản đang sửa lưu cùng dự án (`review` trong file dự án, phiên tự lưu), ngoài lịch sử Hoàn tác; dự án cũ mở bình thường (không đổi schema).
+- **Bước 2: Duyệt và cắt**: đọc kịch bản đã duyệt, căn theo mốc từng từ (so khớp chuỗi + độ giống chữ; "à" sát chữ cắt giữa hai từ bên cạnh), dời điểm cắt vào chỗ lặng nhất (`refineCuts`, không cắt vào tiếng nói không có chữ được giữ), cắt, làm mượt, tạo lại phụ đề theo lời giữ lại, áp phong cách đã học — **một bước Hoàn tác**. Hộp xác nhận ghi số chỗ cắt, số giây bớt, chỗ AI đề xuất được giữ, từ cắt thêm, chữ sửa, tiếng không có chữ bị cắt. Chữ sửa ghi vào bản chép lời. Timeline đổi sau Bước 1 thì hỏi trước; Bước 2 chạy lại ngay sau Bước 2 thì thay lần cắt trước.
+- **Rà từ đệm còn sót**: từ đệm (ừm, ờ…; "à, ạ, thì, là" là "có thể là từ đệm", không tích sẵn) và tiếng nói không có chữ trong lời giữ lại; **Nghe** thử, tích để cắt, "dài từ … giây" + **Tìm lại**. Trước khi cắt (trong Kịch bản duyệt): đánh dấu `[-…-]` trong bản duyệt. Sau khi cắt (nút dưới tab): cắt thẳng trên timeline, một bước Hoàn tác.
+- **Cắt luôn, không duyệt**: chế độ cũ, vẫn chọn được (`runSpeechCleanup`; phần chép lời / đo âm / luật / Gemini nay dùng chung `analyzeSpeech`).
+- ElevenLabs: gửi rõ `no_verbatim=false` (giữ từ đệm); tra tài liệu: không có tham số buộc ghi mọi từ đệm, `keyterms` tốn thêm 20 % nên không dùng (KNOWN_ISSUES mục 18).
+- Lời dặn Gemini: báo riêng từng tiếng đệm (cả "à, ạ, thì, là" khi chỉ để ngập ngừng), đúng mốc của chính từ đó.
+
+**Phụ đề SRT chỉ là đầu ra, 2 loại ghi rõ trong tên file và hộp thoại**
+- **Xuất .srt** hỏi: *SRT sau cắt (giờ video đã dựng, để đăng)* → `<tên>_SRT-sau-cat_gio-video-da-dung.srt`; *SRT bản duyệt (giờ video gốc)* → `<tên>_SRT-ban-duyet_gio-video-goc.srt` (phụ đề đổi về giờ video quay gốc). Kịch bản duyệt có nút xuất SRT bản duyệt trước khi cắt.
+- Định dạng như file mẫu: UTF-8 không BOM, xuống dòng **LF** (trước là CRLF).
+- **Nhập .srt** trên timeline đã cắt hỏi file tính giờ theo video gốc hay video đã dựng; giờ gốc thì từng dòng dời tới chỗ câu đó nằm trên timeline, dòng thuộc phần đã cắt bị bỏ. Tên file có "gio-video-goc" thì chọn sẵn giờ gốc.
+- Sửa lỗi đổi giờ đã dựng → giờ gốc: dòng bắt đầu đúng tại điểm cắt bị gán về cuối đoạn trước (nay bắt đầu thuộc đoạn sau, kết thúc thuộc đoạn trước, dung sai 10 ms).
+
+**Hướng dẫn sử dụng (nút i)**: viết lại trang "AI edit Video (duyệt rồi cắt video có thoại)": cách làm, Bước 1, Kịch bản duyệt, Rà từ đệm, Bước 2, hai loại SRT, cắt luôn.
+
+**Kiểm thử**
+- Unit mới `reviewScript.test.ts` (19 bài): bản đề xuất (lời theo đoạn, dấu cắt trong câu, khối [CẮT BỎ]), đọc lại bản chưa sửa đúng danh sách cắt, các kiểu sửa, "à" sát chữ, giữ khoảng lặng, [GIỮ], nới mốc Nguồn, Rà từ đệm đánh dấu trong bản duyệt, đọc dấu trong câu, lỗi định dạng, kiểu tomtat1 "[CẮT BỎ …: mm:ss - mm:ss]", chữ gõ sai nhiều từ, tiếng nói không có chữ (và ồn nền không bị tính), đổi giờ gốc ↔ giờ đã dựng (cả dòng ngay tại điểm cắt), Bước 2 đầy đủ bằng hàm thuần (SRT sau cắt lệch ≤ 0,1 s), lưu / đọc Kịch bản duyệt trong file dự án.
+- Unit mới `elevenlabsRequest.test.ts`: yêu cầu gửi ElevenLabs có `no_verbatim=false`, mốc theo từ, `scribe_v2`.
+- E2E mới `tests/e2e/g17-review.spec.ts` (3 bài, `?mockAI=1&mockEnergy=1&mockSpeech=review`): Bước 1 không đổi timeline → sửa → Rà từ đệm → Bước 2 → "à" và "ừm" không còn trong video lẫn phụ đề → SRT sau cắt lệch ≤ 0,1 s, SRT bản duyệt theo giờ gốc → nhập SRT giờ gốc → một Hoàn tác về đúng trước Bước 2 → Bước 2 lại cắt y hệt; đóng / mở lại giữ bản sửa, mở lại .txt, bỏ [- -] để giữ; Cắt luôn rồi Rà từ đệm sau cắt (ngưỡng chỉnh được, một Hoàn tác).
+- E2E cũ chỉnh theo mặc định mới: các bài "Tối ưu video có thoại" chọn "Cắt luôn, không duyệt" trước; `g6` xuất SRT chọn loại "sau cắt", kiểm tra LF và tên file.
+- Fixture mới `speech_review.mp4` (tiếng 200 Hz trên từng từ của bản chép lời giả, một tiếng 150 Hz nhỏ hơn làm "ừm" không có chữ), tạo bằng `npm run gen:fixtures`.

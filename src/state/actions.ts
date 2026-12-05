@@ -100,7 +100,7 @@ export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {
         const name = d.name === 'Dự án mới' ? info.name.replace(/\.[^.]+$/, '') : d.name;
         return withSourceAspect(withMainClips({ ...base, name }, [makeClip(0, info.duration)]));
       });
-      useEditor.setState({ sourceRef: ref, sourceStatus: 'ready', analysis: cached, transcript: undefined, selection: null });
+      useEditor.setState({ sourceRef: ref, sourceStatus: 'ready', analysis: cached, transcript: undefined, review: undefined, selection: null });
     }
     engine.setSource(media.url);
     usePlayback.setState({ time: 0 });
@@ -195,8 +195,8 @@ function projectFileName(doc: ProjectDoc): string {
 
 /** Returns true when the project was written. */
 export async function saveProject(saveAs = false): Promise<boolean> {
-  const { doc, analysis, transcript } = useEditor.getState();
-  const json = serializeProject(doc, analysis, transcript);
+  const { doc, analysis, transcript, review } = useEditor.getState();
+  const json = serializeProject(doc, analysis, transcript, review);
   const el = electron();
   try {
     if (el) {
@@ -290,7 +290,7 @@ export async function openProjectFromText(text: string, handle?: FileSystemFileH
     engine.setSource(null);
     revokeUrl?.();
     revokeUrl = null;
-    useEditor.getState().loadDoc(docFromFile(file), { analysis: file.analysis, transcript: file.transcript });
+    useEditor.getState().loadDoc(docFromFile(file), { analysis: file.analysis, transcript: file.transcript, review: file.review });
     void restoreAssets(file.assets);
     void warnMissingFonts(file.fonts);
     const needsVideo = !!file.source || file.tracks.some((t) => t.clips.length > 0);

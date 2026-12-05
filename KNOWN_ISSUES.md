@@ -233,3 +233,28 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
   - **Mẫu đồ họa**: nhãn mẫu do AI gán theo danh mục 34 mẫu. Đồ họa không có mẫu tương tự trong app sẽ không học được.
   - **Đổi phong cách khi đang dùng bộ "Học: …"**: học hoặc mở một phong cách khác thì giao diện đồ họa chưa đổi ngay. Bấm "Áp dụng bộ phong cách" (hoặc chạy AI đạo diễn đồ họa, nó tự áp lại) để đổi.
 - Bản web xem trước được đồ họa do AI đặt. Xuất video có đồ họa vẫn chỉ ở bản Windows (quyết định 2).
+
+## 18. Giới hạn của "AI edit Video" có duyệt (2.4, Bước 1 / Bước 2)
+
+- **ElevenLabs và từ đệm**: tài liệu Speech to Text (SDK `@elevenlabs/elevenlabs-js` 2.81.0, trường `no_verbatim`) ghi: `true` thì bản chép lời bỏ từ đệm, câu nói hỏng và tiếng không phải lời; hỗ trợ từ `scribe_v2`. App gửi rõ `no_verbatim=false` để giữ từ đệm (mặc định của API cũng là giữ). Không có tham số nào buộc Scribe ghi **mọi** tiếng "ừm": tiếng nhỏ, ngắn hoặc dính vào chữ bên cạnh vẫn có thể bị bỏ. App bù bằng tìm **tiếng nói không có chữ** theo mức âm thanh.
+  - `keyterms` (thiên về các từ cho trước) có, nhưng tính thêm 20 % phí và dùng cho thuật ngữ, không phải từ đệm: không bật.
+  - `tag_audio_events` để `false`: tiếng cười, vỗ tay không vào lời.
+  - Môi trường làm việc không gọi được ElevenLabs / Gemini thật (proxy chặn `api.elevenlabs.io`, không có key). Unit test chỉ kiểm tra yêu cầu gửi đi qua fetch giả; luồng 2 bước chạy bằng provider giả lập.
+- **Tiếng nói không có chữ** tìm theo mức âm thanh giữa hai từ: mức thấp hơn lời nói (trung vị) 6–22 dB và trên ồn nền, dài từ 0,15 giây (chỉnh được).
+  - Tiếng thở mạnh, tiếng động sát micro, tiếng cười ngắn có thể bị báo là `{ừm?}`. Nghe thử trước khi cắt.
+  - Tiếng "ừm" rất nhỏ (gần mức ồn nền) hoặc ngắn hơn ngưỡng bị bỏ sót.
+  - Không xét 0,12 giây sau đuôi và 0,06 giây trước đầu mỗi từ, vì mốc chép lời không tuyệt đối chính xác: "ừm" dính sát chữ có thể không thấy.
+  - Tiếng nằm trong khoảng lặng dài mà AI đã đề xuất cắt thì cắt cùng khoảng lặng, không hiện riêng.
+  - Chế độ giả lập (`?mockAI=1`) không đo mức âm thanh, trừ khi thêm `&mockEnergy=1`.
+- **Đổi ngưỡng "dài từ … giây" trước khi cắt** viết lại Kịch bản duyệt (giữ các chỗ đã sửa). Tiếng không còn đạt ngưỡng mất dấu `{ừm?}`; chỗ đó do luật khoảng lặng quyết định.
+- **Đọc Kịch bản duyệt**: chữ được căn với từng từ của bản chép lời bằng so khớp chuỗi và độ giống chữ.
+  - Gõ thêm chữ không có trong lời nói thì bị bỏ (không thêm được lời).
+  - Sửa nhiều chữ liền nhau ở một chỗ có thể ghép nhầm từ: xem hộp xác nhận (số từ cắt thêm, số chữ sửa) trước khi cắt.
+  - Không đổi được thứ tự đoạn: thứ tự theo mốc **Nguồn**.
+- **Bước 2 tính theo timeline lúc chạy Bước 1.** Timeline đổi sau Bước 1 (cắt, kéo, thêm đoạn) thì app hỏi: Hủy, chạy lại Bước 1, hoặc "Vẫn cắt theo bản duyệt" (chỉ cắt thêm, không lấy lại phần đã cắt). Riêng Bước 2 chạy lại ngay sau Bước 2 thì thay lần cắt trước (một Hoàn tác vẫn về trước khi cắt).
+- **Rà từ đệm**: "à, ạ, thì, là…" chỉ ghi "có thể là từ đệm" và không tích sẵn, vì app không phân biệt được nghĩa. Từ đệm bị bản chép lời gộp vào từ khác thì không thấy.
+- **Nghe thử** trong Rà từ đệm phát trên timeline (1 giây trước, 0,6 giây sau). Chỗ đã bị cắt không nghe được.
+- **SRT**: theo định dạng file mẫu (UTF-8 không BOM, xuống dòng LF, số thứ tự, `00:00:00,000 --> 00:00:01,900`). Bản trước xuất CRLF. Tên file không dấu (`…_SRT-sau-cat_gio-video-da-dung.srt`, `…_SRT-ban-duyet_gio-video-goc.srt`) để tải lên nền tảng không lỗi tên.
+  - SRT bản duyệt xuất từ phụ đề trên timeline: dòng vắt qua chỗ cắt kéo dài qua cả phần đã cắt (giờ gốc).
+  - Nhập SRT giờ gốc: dòng vắt qua chỗ cắt hiện ở chỗ đầu tiên câu đó còn lại; dòng nằm trọn trong phần cắt bị bỏ (thông báo ghi số dòng bị bỏ).
+- **Bản chép lời có sẵn** trong dự án được dùng lại (không gửi lại âm thanh). Muốn chép lời lại (ví dụ để chắc có `no_verbatim=false`), mở video lại vào dự án mới.

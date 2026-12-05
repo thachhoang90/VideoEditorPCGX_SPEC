@@ -27,6 +27,7 @@ async function drag(page: Page, testId: string, dx: number, dy: number) {
 
 async function runCleanup(page: Page) {
   await page.getByTestId('tab-edit').click();
+  await page.getByTestId('cleanup-mode-direct').check();
   await page.getByTestId('cleanup-run').click();
   await page.getByTestId('choice-ok').click();
   if (await page.getByTestId('consent-dialog').isVisible().catch(() => false)) await page.getByTestId('consent-accept').click();
@@ -84,9 +85,9 @@ test.describe('2.3.8', () => {
     // each tab shows its own tools
     await page.getByTestId('tab-short').click();
     await expect(page.getByTestId('ai-short')).toBeVisible();
-    await expect(page.getByTestId('cleanup-run')).toHaveCount(0);
+    await expect(page.getByTestId('review-step1')).toHaveCount(0);
     await page.getByTestId('tab-edit').click();
-    await expect(page.getByTestId('cleanup-run')).toBeVisible();
+    await expect(page.getByTestId('review-step1')).toBeVisible();
     await expect(page.getByTestId('ai-short')).toHaveCount(0);
     await page.screenshot({ path: 'test-results/v238-narrow-tabs.png' });
     await page.getByTestId('resize-left').dblclick();
