@@ -14,9 +14,16 @@ Phiên đang làm ghi vào đây ở mỗi điểm lưu (commit + push): mục �
   - 0.5 Phụ đề trên khung xem trước: bấm để chọn, kéo để dời (hút về giữa), kéo góc để đổi cỡ (`ui/SubtitleBox.tsx`). Thêm `style.posX`; canvas, worker xuất, runtime HTML dùng chung một cách tính khối chữ (`subtitleLayout` trong `core/overlays.ts`).
   - 0.6 Tab Âm thanh có 2 nút "Chuẩn hóa âm lượng −14 LUFS" và "Lọc ồn giọng nói" (bản desktop): FFmpeg tạo bản sao video (hình chép nguyên) với âm thanh đã xử lý trong thư mục dữ liệu của app, trình xem và file xuất đọc bản sao (`source.audioFx`, `state/audioFxActions.ts`, `electron/tools.ts` `audioFxCopy`). Xuất xong hiện hộp thoại "Mở thư mục chứa file" / "Về màn hình dựng" (tắt được trong Cài đặt).
   - Sửa lỗi phát hiện khi đo: âm thanh đều (LRA đo được = 0) làm FFmpeg loudnorm chuyển sang chế độ động vì đọc `measured_LRA=0` là "chưa đo"; nay kẹp ≥ 0,1 (`loudnormApplyFilter`).
-- **Kế tiếp:** E.2 (kế hoạch đồ họa `.graphics.json`: kiểm tra/kẹp, xuất/nhập), rồi E.1 (AI đạo diễn đồ họa), E.3 (AI học phong cách v3 → bộ phong cách).
+- **Điểm lưu việc 0:** commit `1380cdd`.
+- **Điểm lưu E.2 (commit ngay sau mục này): kế hoạch đồ họa `.graphics.json`.**
+  - Lõi thuần `src/graphics/plan.ts`: `parseGraphicsPlan` (file hoặc câu trả lời AI; báo rõ file phong cách / dự án / bản mới hơn), `validatePlan` (mẫu + kiểu tồn tại, tham số theo schema, chữ ≤ 48 / chữ định dạng ≤ 90 / danh sách ≤ 6 dòng, thời gian theo chỉ số từ hoặc giây, kẹp 0,8–8 s, mật độ Ít / Vừa / Dày, khoảng cách, giới hạn lớp, bố cục không chồng nhau, tránh mặt theo mặt trong phân tích video), `applyPlan` (thay đồ họa AI cũ + tiếng của chúng, gắn tiếng theo lựa chọn, từ nhấn vào `emph` của phụ đề; một lần đổi tài liệu), `planFromDoc` (xuất), `facesOnTimeline`.
+  - `GraphicClip.auto = 'ai'` (schema v9, không bắt buộc): đồ họa do AI đặt.
+  - Thao tác `src/state/planActions.ts` (xuất / nhập, hỏi Thay toàn bộ / Thêm vào), nút ở tab Đồ họa (`ui/PlanFileButtons.tsx`). Chi tiết thông báo xuống dòng theo từng mục.
+  - Tài liệu định dạng: `docs/timeline-schema.md` mục "File kế hoạch đồ họa".
+- **Kế tiếp:** E.1 (AI đạo diễn đồ họa, đang viết: `src/graphics/director.ts`, `src/ai/director.ts`, `src/state/directorActions.ts`, `ui/GraphicsDirector.tsx`), rồi E.3 (AI học phong cách v3 → bộ phong cách).
 - **Giả định đã chọn:** phong cách đã học cũng áp sau "Chuyển Short thủ công"; toast ở góc trên phải; phong cách đã học lưu trong file dự án; hộp thoại xuất xong tắt được trong Cài đặt; kéo/đổi cỡ phụ đề áp cho mọi dòng phụ đề (kiểu phụ đề là một kiểu cho cả làn).
-- **Test gần nhất (trước commit việc 0):** typecheck sạch (web + Electron); unit 312/312 (31 file); E2E 57/57 (6,0 phút); build Electron Linux đạt; smoke dưới xvfb: `smoke-audio` 16/16 (mới: bản sao −14,0 LUFS, file xuất chênh đúng −3,95 dB so với bản thường, lọc ồn + Hoàn tác đổi file, hộp thoại xuất xong), `electron-smoke` đạt, `smoke-24` 19/19, `smoke-gfx` 12/12, `smoke-gfxc` 38/38.
+- **Test gần nhất (trước commit E.2):** typecheck sạch; unit 330/330 (32 file, mới `plan.test.ts` 18 test); E2E 58/58 (5,9 phút, mới `g16-v24e` xuất → nhập → Hoàn tác, file lỗi, file sai loại). Không đụng phần xuất video nên không chạy lại smoke.
+- **Test trước commit việc 0:** typecheck sạch (web + Electron); unit 312/312 (31 file); E2E 57/57 (6,0 phút); build Electron Linux đạt; smoke dưới xvfb: `smoke-audio` 16/16 (mới: bản sao −14,0 LUFS, file xuất chênh đúng −3,95 dB so với bản thường, lọc ồn + Hoàn tác đổi file, hộp thoại xuất xong), `electron-smoke` đạt, `smoke-24` 19/19, `smoke-gfx` 12/12, `smoke-gfxc` 38/38.
 
 ## 1. Mục tiêu và mốc hiện tại
 

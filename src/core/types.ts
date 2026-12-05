@@ -386,6 +386,8 @@ export interface GraphicClip {
   /** Values of the template's schema.json parameters (missing = default). */
   params: Record<string, GraphicParamValue>;
   groupId?: string;
+  /** 2.4 E: put by "AI đạo diễn đồ họa" (its next run replaces these graphics and their sounds). */
+  auto?: 'ai';
 }
 
 export interface GraphicTrack extends TrackBase {

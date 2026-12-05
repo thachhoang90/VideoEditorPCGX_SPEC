@@ -15,6 +15,7 @@ import { usePlayback } from '../state/playback';
 import { useEditor } from '../state/store';
 import { isElectron } from '../platform/electron';
 import { MyFonts } from './MyFonts';
+import { PlanFileButtons } from './PlanFileButtons';
 
 function Swatches({ kit }: { kit: StyleKit | null }) {
   const t = kit?.theme ?? DEFAULT_THEME;
@@ -89,6 +90,7 @@ export function GraphicsLibrary() {
         {!isElectron() && ' Bản web chỉ xem trước đồ họa; xuất video có đồ họa cần bản Windows.'}
       </p>
       <KitPicker />
+      <PlanFileButtons />
       <MyFonts />
       <div className="tpl-search">
         <Search size={13} />

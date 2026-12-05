@@ -22,6 +22,7 @@ import * as sound from '../state/soundActions';
 import * as sfx from '../core/sfx';
 import { renderSfxPreview } from '../media/sfxPlayer';
 import { serializeProject } from '../core/project';
+import * as plan from '../state/planActions';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -47,6 +48,7 @@ export function installTestHooks(): void {
     sound,
     sfx,
     sfxPreview: renderSfxPreview,
+    plan,
     serialize: () => serializeProject(useEditor.getState().doc),
   };
 }

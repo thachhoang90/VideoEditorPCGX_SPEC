@@ -18,6 +18,8 @@ export interface Settings {
   consent: { elevenlabs: boolean; google: boolean };
   /** 2.4 E: after an export, ask "Mở thư mục" / "Về màn hình dựng". */
   askAfterExport: boolean;
+  /** 2.4 E: density of "AI đạo diễn đồ họa" (Ít / Vừa / Dày). */
+  directorDensity: 'low' | 'mid' | 'high';
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: Settings = {
   deepMaxMinutes: 20,
   consent: { elevenlabs: false, google: false },
   askAfterExport: true,
+  directorDensity: 'mid',
 };
 
 const SETTINGS_KEY = 'pcgx.settings';

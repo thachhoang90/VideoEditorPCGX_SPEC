@@ -840,6 +840,7 @@ input[type='checkbox'] {
   color: var(--muted);
   font-size: 12px;
   margin-top: 3px;
+  white-space: pre-line;
 }
 
 .banner {
@@ -2405,3 +2406,16 @@ details.learned-style .style-tag {
     transform: rotate(360deg);
   }
 }
+
+/* 2.4 E: graphics plan (.graphics.json) and "AI đạo diễn đồ họa" */
+.plan-files { margin: 8px 0 10px; }
+.plan-files .row { gap: 6px; }
+.director-box {
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel-2);
+}
+.director-box .btn.primary { justify-content: center; white-space: normal; }
+.director-box .plan-files { margin-bottom: 0; }

@@ -197,6 +197,7 @@ Mỗi mục là một đồ họa HTML dựng từ một **mẫu** (template) c�
 | `row` | số nguyên | Hàng trong làn (0 = dưới cùng, tối đa 8 hàng). Hàng cao đè hàng thấp. Hai mục chồng thời gian không cùng hàng |
 | `params` | object | Tham số theo `schema.json` của mẫu: khóa `^[a-zA-Z][a-zA-Z0-9_]{0,39}$`, giá trị chuỗi (≤ 4000 ký tự), số hữu hạn hoặc boolean. Tham số thiếu lấy giá trị mặc định của mẫu, sai kiểu thì bị bỏ |
 | `groupId` | chuỗi | Nhóm (xem `clips[]` của track video) |
+| `auto` | `"ai"` | *(v9, không bắt buộc)* Đồ họa do "AI đạo diễn đồ họa" đặt. Chạy lại AI đạo diễn thì các đồ họa này (và tiếng hiệu ứng gắn với chúng) được thay bằng bản nháp mới; đồ họa tự thêm giữ nguyên |
 
 *(v7)* Tham số gắn với theme (trong `schema.json` có `"theme": "accent"`…, ví dụ `thAccent`, `thCard`, `thTitleFont`, hay `hlColor` của mẫu Chữ) có mặc định là chuỗi rỗng `""`, nghĩa là **theo bộ phong cách**: app lấy giá trị từ `theme` của dự án. Ghi một màu / font vào đó thì mục này giữ màu / font riêng. Áp một bộ phong cách sẽ xóa các giá trị riêng đó.
 
@@ -437,3 +438,64 @@ Mở file này trong app: bấm **Mở dự án**, chọn file, rồi chọn vid
   "activeAiOptionId": "opt_1"
 }
 ```
+
+## File kế hoạch đồ họa `.graphics.json` *(2.4 E)*
+
+Danh sách đồ họa để đặt lên làn Đồ họa. App ghi file này bằng nút **Xuất kế hoạch đồ họa** (tab Đồ họa) và đọc lại bằng **Nhập kế hoạch đồ họa**; "AI đạo diễn đồ họa" trả về cùng định dạng (không có các trường `app`, `kind`, `version`). File chỉ chứa tên mẫu, thời gian và tham số, không chứa hình, tiếng hay chữ của video.
+
+```json
+{
+  "app": "video-editor-pcgx",
+  "kind": "graphics-plan",
+  "version": 1,
+  "createdAt": "2026-12-05T04:30:00.000Z",
+  "styleKit": "kem-cam-serif",
+  "density": "high",
+  "timeline": { "duration": 58.4, "name": "phong-van.mp4" },
+  "items": [
+    { "template": "tieu-de-lon", "start": 0.4, "duration": 3, "params": { "title": "3 điều cần nhớ" }, "emphasis": ["3"], "sfx": "whoosh" },
+    { "template": "chu", "preset": "hop-vang", "word": 42, "wordEnd": 46, "params": { "text": "Giữ ấm cho trẻ" }, "position": "top", "sfx": "pop", "priority": 3, "auto": "ai" },
+    { "template": "so-lieu", "start": 20.5, "duration": 3.5, "params": { "value": "90%", "label": "trẻ khỏi sau 3 ngày" }, "layout": "blur", "sfx": "auto" }
+  ],
+  "zooms": [{ "word": 12, "wordEnd": 15, "zoom": 1.2, "mode": "hold" }],
+  "emphasis": [{ "word": 43 }, { "start": 31.2, "end": 31.6 }]
+}
+```
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `kind` | `"graphics-plan"` | Bắt buộc với file (thiếu thì vẫn đọc, để nhận câu trả lời của AI). `version` lớn hơn 1 thì app báo cần cập nhật |
+| `styleKit`, `density` | chuỗi | Bộ phong cách và mật độ (`low` / `mid` / `high` = Ít / Vừa / Dày) lúc làm kế hoạch; chỉ để tham khảo |
+| `timeline.duration` | số (giây) | Độ dài timeline lúc làm kế hoạch. Lệch > 1 giây so với timeline đang mở thì app báo; đồ họa quá thời lượng bị cắt hoặc bỏ |
+| `items[]` | mảng (≤ 200) | Mỗi mục một đồ họa (bảng dưới) |
+| `zooms[]` | mảng | Phóng to theo từ: thành mẫu `phong-to`. `word` / `wordEnd` hoặc `start` / `end` (giây), `zoom` 1,02..2 (mặc định 1,18), `mode` `hold` (giữ phóng to, mặc định) hoặc `emph` (nhấp ở từng từ nhấn) |
+| `emphasis[]` | mảng | Từ nhấn trong phụ đề: `word` hoặc `start` / `end`. App đánh dấu từ đó trong dòng phụ đề (`emph`), kiểu phụ đề Đánh dấu vàng / Serif nhấn tô nó, mẫu `phong-to` chế độ `emph` nhấp theo nó |
+
+Một mục `items[]`:
+
+| Trường | Kiểu | Mô tả |
+|---|---|---|
+| `template` | chuỗi | Mã mẫu (thư mục `src/graphics/templates/<id>`). Mẫu không có thì mục bị bỏ |
+| `preset` | chuỗi | Kiểu có sẵn của mẫu (ví dụ `hop-vang` của mẫu `chu`); không có thì dùng mặc định |
+| `start`, `duration` | số (giây) | Thời gian trên timeline. Thiếu `duration` thì lấy của kiểu / mẫu |
+| `word`, `wordEnd` | số nguyên | Thay cho `start`: chỉ số từ trong bản chép lời *trên timeline* (sau khi cắt), đếm từ 0. Đồ họa vào 0,12 giây trước từ `word`, ở tới hết từ `wordEnd` + 0,3 giây. Chỉ số ngoài danh sách thì mục bị bỏ (trừ khi có `start`) |
+| `params` | object | Tham số theo `schema.json` của mẫu. Khóa lạ bị bỏ; số kẹp trong giới hạn; lựa chọn / màu sai về mặc định; chữ ≤ 48 ký tự, chữ định dạng ≤ 90 ký tự (không tính thẻ), danh sách ≤ 6 dòng — dài hơn thì cắt ở ranh giới từ và thêm "…" |
+| `emphasis` | mảng chuỗi (≤ 6) | Từ trong chữ của đồ họa được tô màu nhấn của bộ phong cách (`[c=accent]…[/c]`) |
+| `position` | `top` / `middle` / `bottom` | Vị trí dọc (`y` = 20 / 50 / 70 %), cho mẫu có tham số `y` |
+| `layout` | `"blur"` | Làm mờ (14) và tối (35 %) video nền khi thẻ hiện, cho mẫu có `bgBlur` / `bgDim` |
+| `sfx` | chuỗi | Tiếng khi vào: một tiếng tạo bằng thuật toán (`whoosh`, `swoosh-up`, `swoosh-down`, `pop`, `click`, `tick`, `type`, `ding`, `cash`, `sparkle`), `auto` (tiếng gợi ý của mẫu, mặc định) hoặc `none`. Âm lượng, biến thể theo bộ tiếng của dự án |
+| `priority` | 1..3 | Mục ưu tiên cao được giữ trước khi kế hoạch quá dày (mặc định 2) |
+| `row` | số nguyên | Hàng mong muốn trong làn; bận thì app chọn hàng trống thấp nhất |
+| `note` | chuỗi | Lý do (chỉ để đọc) |
+| `auto` | `"ai"` | Đồ họa do AI đặt (xem `auto` của làn Đồ họa) |
+
+**Kiểm tra và kẹp.** Trước khi đụng vào dự án, app kiểm tra từng mục như trên, rồi:
+
+- thời lượng 0,8..8 giây (bố cục `chia-doi`, `nen-toan-man-hinh`, `lam-mo-nen` ≤ 12 giây, `phong-to` ≤ 20 giây), cắt cho vừa cuối timeline;
+- với AI đạo diễn đồ họa (không áp cho file nhập): mật độ Ít / Vừa / Dày = tối đa 3 / 6 / 10 đồ họa mỗi phút, hai đồ họa vào cách nhau ít nhất 6 / 3 / 1,5 giây, cùng lúc tối đa 1 / 2 / 2 đồ họa (thẻ nằm trên một nền toàn màn hình không tính), phóng to tối đa 2 / 4 / 6 lần mỗi phút; hai bố cục (chia đôi, nền, làm mờ) không chồng nhau;
+- tránh mặt: khi video đã phân tích có khuôn mặt, đồ họa có vị trí dọc nằm đè lên mặt được dời lên trên hoặc xuống dưới mặt, không vào dải phụ đề.
+
+Mỗi mục bị bỏ hoặc bị chỉnh được liệt kê trong thông báo. Toàn bộ kế hoạch (đồ họa, tiếng của chúng, từ nhấn) vào dự án trong **một bước Hoàn tác**. Nhập file khi timeline đã có đồ họa thì app hỏi **Thay toàn bộ** hay **Thêm vào**.
+
+Xuất: mỗi đồ họa ghi `template`, `start`, `duration`, `row`, toàn bộ `params` riêng, `sfx` (tiếng vào đang gắn, hoặc `none`), `auto`; từ nhấn của phụ đề ghi vào `emphasis` theo giây. Nhập lại file vừa xuất cho đúng các đồ họa đó.
+

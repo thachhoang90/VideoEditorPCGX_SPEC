@@ -531,6 +531,7 @@ function parseGraphicClip(v: any): GraphicClip | null {
     row: Math.min(MAX_GRAPHIC_ROWS - 1, Math.max(0, Math.round(num(v.row, 'row', 0)))),
     params,
     ...(optStr(v.groupId) ? { groupId: v.groupId } : {}),
+    ...(v.auto === 'ai' ? { auto: 'ai' as const } : {}),
   };
 }
 
