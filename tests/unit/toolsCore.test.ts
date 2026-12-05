@@ -115,6 +115,9 @@ describe('lệnh FFmpeg', () => {
     expect(f).toContain('measured_I=-23.41');
     expect(f).toContain('offset=0.21');
     expect(f).toContain('linear=true');
+    // 2.4 E: a steady sound measures LRA 0, which FFmpeg reads as "not measured" (dynamic mode)
+    expect(loudnormApplyFilter({ ...m, input_lra: '0.00' }, false)).toContain('measured_LRA=0.1:');
+    expect(f).toContain('measured_LRA=3.1:');
     expect(parseLoudnorm('{"input_i" : "-inf"}')).toBeNull();
     expect(parseLoudnorm('nothing')).toBeNull();
   });

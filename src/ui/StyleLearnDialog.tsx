@@ -5,7 +5,6 @@ import { GraduationCap, FolderOpen, Download, RotateCcw, Link, RefreshCw, Clipbo
 import { toast } from '../state/store';
 import { Modal } from './Modal';
 import {
-  applyFormulaToProject,
   cancelStyleLearn,
   closeStyleLearn,
   learnFromFile,
@@ -17,8 +16,9 @@ import {
   useStyleLearn,
 } from '../state/styleActions';
 import { summaryRows, type StyleFormula } from '../core/styleMath';
-import { defaultStyleOptions, styleAvailability, type StyleApplyOptions } from '../core/styleApply';
 import { useEditor } from '../state/store';
+import { applyLearnedStyleNow, pendingStyleParts, setLearnedStyle } from '../state/learnedStyleActions';
+import { LearnedStyleOptions } from './LearnedStyle';
 import { electron } from '../platform/electron';
 import { useSettings } from '../storage/settings';
 import { mockMode } from '../ai/mock';
@@ -243,59 +243,53 @@ export function StyleLearnDialog() {
               {s.cleanupNote}
             </p>
           )}
-          <ApplyStyleBox formula={s.formula} applied={s.applied} />
+          <ApplyStyleBox formula={s.formula} />
         </div>
       )}
     </Modal>
   );
 }
 
-const APPLY_ROWS: Array<{ key: keyof StyleApplyOptions; label: string }> = [
-  { key: 'pacing', label: 'Nhịp cắt' },
-  { key: 'zoom', label: 'Zoom vào / ra' },
-  { key: 'transitions', label: 'Chuyển cảnh' },
-  { key: 'shake', label: 'Rung nhẹ' },
-  { key: 'subtitles', label: 'Kiểu phụ đề' },
-  { key: 'broll', label: 'B-roll (ảnh thư viện)' },
-  { key: 'music', label: 'Nhạc nền (thư viện)' },
-];
-
-/** 2.3.8: apply the whole formula (not only the subtitles) to the project being edited. */
-function ApplyStyleBox({ formula, applied }: { formula: StyleFormula; applied?: string[] }) {
-  const assets = useEditor((s) => s.doc.assets);
-  const hasVideo = useEditor((s) => !!s.doc.source && s.doc.tracks.some((t) => t.kind === 'video' && t.clips.length > 0));
-  const ctx = { images: assets.filter((a) => a.kind === 'image'), audios: assets.filter((a) => a.kind === 'audio') };
-  const avail = styleAvailability(formula, ctx);
-  const [opts, setOpts] = useState<StyleApplyOptions>(() => defaultStyleOptions(formula, ctx));
-  useEffect(() => setOpts(defaultStyleOptions(formula, ctx)), [formula]); // eslint-disable-line react-hooks/exhaustive-deps
+/**
+ * 2.4 E (việc 0): the learnt style becomes the project's style for the tabs
+ * AI short video / AI edit Video; the parts ticked here (or there) are applied
+ * after their AI buttons. No "Nhịp cắt" any more.
+ */
+function ApplyStyleBox({ formula }: { formula: StyleFormula }) {
+  const ls = useEditor((s) => s.doc.learnedStyle);
+  const doc = useEditor((s) => s.doc);
+  const hasVideo = !!doc.source && doc.tracks.some((t) => t.kind === 'video' && t.clips.length > 0);
+  const inUse = ls?.formula.createdAt === formula.createdAt;
+  const parts = pendingStyleParts(doc);
   return (
     <div className="apply-style" data-testid="style-apply-box">
       <div className="field-label row" style={{ marginBottom: 6 }}>
-        <Wand2 size={13} /> Áp dụng phong cách vào video đang dựng
+        <Wand2 size={13} /> Áp dụng phong cách vào video
       </div>
-      <div className="apply-grid">
-        {APPLY_ROWS.map((r) => (
-          <label key={r.key} className={`row small ${avail[r.key].ok ? '' : 'muted'}`} title={avail[r.key].note}>
-            <input type="checkbox" disabled={!avail[r.key].ok} checked={opts[r.key] && avail[r.key].ok} onChange={(e) => setOpts({ ...opts, [r.key]: e.target.checked })} data-testid={`style-opt-${r.key}`} />
-            <b>{r.label}</b>
-            <span className="muted">— {avail[r.key].note}</span>
-          </label>
-        ))}
-      </div>
-      <div className="row" style={{ marginTop: 8 }}>
-        <span className="hint grow" style={{ margin: 0 }}>
-          Áp dụng lên các đoạn đang có trên timeline (không cắt bỏ lời nói). Áp dụng lại sẽ thay phần đã thêm lần trước; Hoàn tác (Ctrl+Z) được.
-        </span>
-        <button className="btn primary" disabled={!hasVideo} onClick={() => applyFormulaToProject(formula, opts)} data-testid="style-apply" title={hasVideo ? '' : 'Nạp video và có đoạn trên timeline trước'}>
-          <Wand2 size={14} /> Áp dụng vào dự án
-        </button>
-      </div>
-      {applied && applied.length > 0 && (
-        <ul className="style-tips" data-testid="style-applied" style={{ marginBottom: 0 }}>
-          {applied.map((t, i) => (
-            <li key={i}>{t}</li>
-          ))}
-        </ul>
+      {inUse ? (
+        <>
+          <p className="hint" style={{ marginTop: 0 }}>
+            Đã chọn làm phong cách cho tab <b>AI short video</b> và <b>AI edit Video</b>: các mục tích dưới đây tự áp dụng sau khi bấm "Chuyển Short bằng AI" hoặc "Tối ưu video có thoại bằng AI". Không cắt theo nhịp của video mẫu.
+          </p>
+          <LearnedStyleOptions testPrefix="style-opt" />
+          <div className="row" style={{ marginTop: 8 }}>
+            <span className="hint grow" style={{ margin: 0 }}>
+              Hoặc áp dụng ngay lên các đoạn đang có trên timeline (không cắt bỏ lời nói). Áp dụng lại sẽ thay phần đã thêm lần trước; Hoàn tác (Ctrl+Z) được.
+            </span>
+            <button className="btn primary" disabled={!hasVideo || !parts.length} onClick={applyLearnedStyleNow} data-testid="style-apply" title={hasVideo ? '' : 'Nạp video và có đoạn trên timeline trước'}>
+              <Wand2 size={14} /> Áp dụng ngay
+            </button>
+          </div>
+        </>
+      ) : (
+        <div className="row">
+          <span className="hint grow" style={{ margin: 0 }}>
+            Dự án đang dùng phong cách khác{ls ? ` ("${ls.formula.name}")` : ''}.
+          </span>
+          <button className="btn primary" onClick={() => setLearnedStyle(formula)} data-testid="style-use">
+            Dùng phong cách này
+          </button>
+        </div>
       )}
     </div>
   );

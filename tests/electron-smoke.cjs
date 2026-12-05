@@ -61,6 +61,8 @@ const fs = require('fs');
   await win.keyboard.press('s');
   await win.evaluate(() => { const ed = window.__pcgx.editor; ed.setState({ selection: { kind: 'video', ids: [ed.getState().doc.tracks[0].clips[1].id] } }); });
   await win.keyboard.press('Delete');
+  // 2.4 E: no "Đã xuất video xong" dialog in this smoke (checked in electron-smoke-audio)
+  await win.evaluate(() => window.__pcgx.settings.getState().update({ askAfterExport: false }));
   await win.evaluate(() => window.__pcgx.actions.exportVideo());
   await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 120000 });
   out.export = await win.evaluate(() => window.__pcgx.actions.lastExport);
@@ -83,7 +85,10 @@ const fs = require('fs');
     }
     return { tool: tool && tool.version, rejectsOtherSites: /YouTube/.test(bad) };
   });
-  await win.getByTestId('style-learn').click();
+  // 2.4 E (việc 0): "AI học phong cách" is in the tab AI edit Video
+  await win.getByTestId('tab-edit').click();
+  await win.locator('[data-testid=style-section-edit] summary').click();
+  await win.getByTestId('style-learn-edit').click();
   await win.getByTestId('style-url').fill('https://www.youtube.com/watch?v=abcdefghijk');
   await win.getByTestId('style-name').fill('Mẫu Electron');
   await win.getByTestId('style-run-url').click();

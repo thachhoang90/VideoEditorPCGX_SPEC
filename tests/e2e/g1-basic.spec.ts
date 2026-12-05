@@ -65,7 +65,7 @@ test.describe('G1: nạp, cắt, undo/redo, xuất, lưu/mở dự án', () => {
     await expect(page.getByTestId('toast-success').last()).toContainText('Đã lưu dự án');
     const json: string = await page.evaluate(async () => (await ((window as any).__lastSaveHandle as FileSystemFileHandle).getFile()).text());
     const parsed = JSON.parse(json);
-    expect(parsed.version).toBe(8); // 2.4 D: schema v8 (làn tiếng hiệu ứng, hạ nhạc)
+    expect(parsed.version).toBe(9); // 2.4 E: schema v9 (tỉ lệ Gốc, khóa làn)
     expect(parsed.tracks[0].clips.length).toBe(2);
     expect(json).not.toMatch(/api[_-]?key/i);
     await page.reload();

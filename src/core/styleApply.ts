@@ -13,7 +13,7 @@
 // - Nhạc nền: an audio file of the library under the voice at its level.
 // Everything it adds is marked (auto: 'style', ids sb_ / sm_) and replaced
 // when a style is applied again. Pure function.
-import type { MediaAsset, ProjectDoc, SubtitleStyle, TranscriptWord, TransitionKind } from './types';
+import type { LearnedStyle, MediaAsset, ProjectDoc, StyleAutoOptions, SubtitleStyle, TranscriptWord, TransitionKind } from './types';
 import type { StyleFormula } from './styleMath';
 import { subtitleStyleFrom } from './styleMath';
 import { clipDuration, isImageClip, mainClips, splitClipAt, timelineDuration, uid, withMainClips } from './timeline';
@@ -256,4 +256,70 @@ export function applyStyle(doc: ProjectDoc, f: StyleFormula, o: StyleApplyOption
     }
   }
   return { doc: d, report };
+}
+
+// ---------------- 2.4 E (việc 0): learnt style applied after the AI buttons ----------------
+// "AI học phong cách" now lives in the tabs AI short video / AI edit Video.
+// The parts ticked there are applied by themselves right after "Tối ưu video
+// có thoại bằng AI" and "Chuyển Short bằng AI" (same undo step). The pacing is
+// left out on purpose: every talk is different, so cutting at the shot length
+// of the reference would stop the speaker in the middle of a sentence.
+
+export const STYLE_AUTO_KEYS: Array<keyof StyleAutoOptions> = ['zoom', 'transitions', 'shake', 'subtitles', 'broll', 'music'];
+
+export const STYLE_AUTO_LABEL: Record<keyof StyleAutoOptions, string> = {
+  zoom: 'Zoom vào / ra',
+  transitions: 'Chuyển cảnh',
+  shake: 'Rung nhẹ',
+  subtitles: 'Kiểu phụ đề',
+  broll: 'B-roll (ảnh thư viện)',
+  music: 'Nhạc nền (thư viện)',
+};
+
+/** Ticked by default: every part the reference uses and the project can take. */
+export function defaultAutoOptions(f: StyleFormula, ctx: Pick<StyleApplyContext, 'images' | 'audios'>): StyleAutoOptions {
+  const a = styleAvailability(f, ctx);
+  return { zoom: a.zoom.ok, transitions: a.transitions.ok, shake: a.shake.ok, subtitles: a.subtitles.ok, broll: a.broll.ok, music: a.music.ok };
+}
+
+export function makeLearnedStyle(f: StyleFormula, ctx: Pick<StyleApplyContext, 'images' | 'audios'>): LearnedStyle {
+  return { formula: f, auto: defaultAutoOptions(f, ctx) };
+}
+
+/** Options of applyStyle for the ticked parts that can be applied now (never the pacing). */
+export function autoApplyOptions(ls: LearnedStyle, ctx: Pick<StyleApplyContext, 'images' | 'audios'>): StyleApplyOptions {
+  const a = styleAvailability(ls.formula, ctx);
+  const o: StyleApplyOptions = { pacing: false, zoom: false, transitions: false, shake: false, subtitles: false, broll: false, music: false };
+  for (const k of STYLE_AUTO_KEYS) o[k] = !!ls.auto[k] && a[k].ok;
+  return o;
+}
+
+/** Output frame size of an aspect (only the ratio matters to applyStyle). */
+export function styleOutSize(a: { w: number; h: number }): { w: number; h: number } {
+  const r = a.w / Math.max(0.01, a.h);
+  return r >= 1 ? { w: 1920, h: Math.round(1920 / r) } : { w: Math.round(1920 * r), h: 1920 };
+}
+
+/**
+ * The project's learnt style, ticked parts only, applied to the doc (pure).
+ * `applied` is false when there is no style or nothing ticked / applicable.
+ */
+export function applyLearnedStyle(doc: ProjectDoc, words: TranscriptWord[] | null): { doc: ProjectDoc; report: string[]; applied: boolean } {
+  const ls = doc.learnedStyle;
+  if (!ls) return { doc, report: [], applied: false };
+  const ctx = { images: doc.assets.filter((a) => a.kind === 'image'), audios: doc.assets.filter((a) => a.kind === 'audio') };
+  const o = autoApplyOptions(ls, ctx);
+  if (!Object.values(o).some(Boolean)) return { doc, report: [], applied: false };
+  const r = applyStyle(doc, ls.formula, o, { words, out: styleOutSize(doc.aspect), ...ctx });
+  return { ...r, applied: true };
+}
+
+/** A learnt style read back from a project file (null when not usable). */
+export function parseLearnedStyle(raw: unknown): LearnedStyle | null {
+  const r = raw as { formula?: Partial<StyleFormula>; auto?: Partial<Record<keyof StyleAutoOptions, unknown>> } | null;
+  const f = r?.formula;
+  if (!f || f.kind !== 'style-formula' || !f.pacing || !f.motion || !f.subtitles || !f.broll || !f.music || !f.source) return null;
+  const auto = {} as StyleAutoOptions;
+  for (const k of STYLE_AUTO_KEYS) auto[k] = r?.auto?.[k] === true;
+  return { formula: f as StyleFormula, auto };
 }

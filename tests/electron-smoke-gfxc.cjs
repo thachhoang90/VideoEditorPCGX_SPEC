@@ -152,6 +152,8 @@ async function exportTo(app, win, file) {
   }, file);
   await win.evaluate(() => window.__pcgx.actions.resetLastExport());
   const t0 = Date.now();
+  // 2.4 E: no "Đã xuất video xong" dialog in this smoke (checked in electron-smoke-audio)
+  await win.evaluate(() => window.__pcgx.settings.getState().update({ askAfterExport: false }));
   await win.evaluate(() => window.__pcgx.actions.exportVideo());
   await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 900000 });
   const ex = await win.evaluate(() => window.__pcgx.actions.lastExport);

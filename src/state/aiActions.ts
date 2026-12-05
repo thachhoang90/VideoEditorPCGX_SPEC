@@ -6,6 +6,7 @@ import { meanEnergy } from '../core/audioAnalysis';
 import { formatBytes } from '../core/format';
 import { quietPoints } from '../core/snap';
 import { replaceWithSegments } from '../core/timeline';
+import { withShortAspect } from '../core/project';
 import { formatSentences, segmentsToWords, wordsPerMinute, wordsToSentences } from '../core/transcript';
 import type { AiOption, ProjectDoc, SceneInfo, Transcript } from '../core/types';
 import { transcribeElevenLabs } from '../ai/elevenlabs';
@@ -19,6 +20,7 @@ import { requestConsent, type ConsentItem } from './consent';
 import { analysisInputs } from './shortActions';
 import { analysisBeforeShort } from './analysisActions';
 import { startTask, toast, useEditor } from './store';
+import { announceLearnedStyle, withLearnedStyle } from './learnedStyleActions';
 
 export function aiAvailable(): { ok: boolean; reason?: string } {
   if (mockMode()) return { ok: true };
@@ -224,6 +226,7 @@ export async function runAiShort(): Promise<void> {
       'success',
       `AI đã tạo ${options.length} phương án (${noSpeech ? 'nhánh không lời' : `${Math.round(wpm)} từ/phút`}) sau ${secs} giây. Đã nạp phương án điểm cao nhất lên timeline.`,
     );
+    announceLearnedStyle();
   } catch (e) {
     if ((e as DOMException)?.name === 'AbortError') toast('info', 'Đã hủy Chuyển Short bằng AI.');
     else toast('error', maskSecrets((e as Error).message ?? String(e)), e instanceof AiFlowError ? undefined : 'Gợi ý: có thể dùng "Chuyển Short thủ công" (chạy offline).', 15000);
@@ -234,14 +237,16 @@ export async function runAiShort(): Promise<void> {
 }
 
 function applyOption(d: ProjectDoc, opt: AiOption): ProjectDoc {
-  return {
+  const next: ProjectDoc = {
     ...replaceWithSegments(
-      d,
+      withShortAspect(d),
       opt.segments.map((s, i) => ({ start: s.start, end: s.end, reason: `${opt.title} — ${i === 0 ? 'Hook: ' : ''}${s.reason || opt.reason}` })),
       'ai',
     ),
     activeAiOptionId: opt.id,
   };
+  // 2.4 E (việc 0): the ticked parts of the learnt style, same undo step
+  return withLearnedStyle(next, useEditor.getState().transcript?.words ?? null);
 }
 
 export function loadAiOption(id: string): void {
@@ -249,6 +254,7 @@ export function loadAiOption(id: string): void {
   const opt = st.doc.aiOptions.find((o) => o.id === id);
   if (!opt) return;
   st.commit(`Nạp phương án AI "${opt.title}"`, (d) => applyOption(d, opt));
+  announceLearnedStyle();
   useEditor.setState({ selection: null });
   engine.pause();
   engine.seek(0);

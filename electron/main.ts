@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { explainYtdlp, logTail as tail, supportsJsRuntimes } from './ytdlp';
-import { audioPost, autoUpdateYtdlp, cancelJob, checkYtdlp, findTool as findBundledTool, makeProxy, openToolsFolder, seedYtdlp, setWindowGetter, toolsStatus, updateYtdlp } from './tools';
+import { audioFxCopy, audioPost, autoUpdateYtdlp, cancelJob, checkYtdlp, findTool as findBundledTool, makeProxy, openToolsFolder, seedYtdlp, setWindowGetter, toolsStatus, updateYtdlp } from './tools';
 import { YT_MERGED_FORMAT, ytdlpMergeArgs } from './toolsCore';
 import { fitWindow } from './windowFit';
 import { checkUpdate, downloadUpdate, initUpdater, installUpdate, updateState } from './updater';
@@ -605,6 +605,13 @@ function registerToolsIpc(): void {
   });
   handle('tools:cancel', () => cancelJob());
   handle('tools:proxy', (input: string) => makeProxy(String(input)));
+  handle('shell:showItemInFolder', async (file: string) => {
+    // only files that exist (the exported video): never a URL or a command
+    const f = String(file);
+    const st = path.isAbsolute(f) ? await fsp.stat(f).catch(() => null) : null;
+    if (st?.isFile()) shell.showItemInFolder(f);
+  });
+  handle('tools:audioFxCopy', (file: string, opts: { loudnorm: boolean; denoise: boolean }) => audioFxCopy(String(file), { loudnorm: !!opts?.loudnorm, denoise: !!opts?.denoise }));
   handle('tools:audioPost', (file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }) =>
     audioPost(String(file), { loudnorm: !!opts?.loudnorm, denoise: !!opts?.denoise, audioBitrate: Number(opts?.audioBitrate) || 192000 }),
   );

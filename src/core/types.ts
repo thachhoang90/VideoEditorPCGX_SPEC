@@ -1,12 +1,14 @@
 // Core data model. Everything here is plain JSON-serialisable data.
 // See docs/timeline-schema.md for the on-disk (.timeline.json) description.
 
-export const PROJECT_SCHEMA_VERSION = 8;
+import type { StyleFormula } from './styleMath';
 
-export type AspectPresetId = '9:16' | '3:4' | 'free' | (string & {});
+export const PROJECT_SCHEMA_VERSION = 9;
+
+export type AspectPresetId = 'source' | '4:3' | '3:4' | '16:9' | '9:16' | 'free' | (string & {});
 
 export interface AspectSetting {
-  /** Preset id from src/config/aspects.ts, or 'free'. */
+  /** Preset id from src/config/aspects.ts, 'source' (the video's own ratio) or 'free'. */
   preset: AspectPresetId;
   /** Output width ratio component (e.g. 9). */
   w: number;
@@ -36,6 +38,22 @@ export interface SourceInfo {
    */
   proxyPath?: string;
   lastModified?: number;
+  /**
+   * 2.4 E (việc 0, Electron): the source's own sound processed in the tab
+   * Âm thanh before the export (loudness −14 LUFS and / or voice noise
+   * reduction). `path` is a copy of the video (picture copied) with that
+   * sound, made by FFmpeg in the app's data folder; preview and export read it.
+   */
+  audioFx?: SourceAudioFx;
+}
+
+export interface SourceAudioFx {
+  loudnorm: boolean;
+  denoise: boolean;
+  path: string;
+  /** Integrated loudness before / after (LUFS), when normalised. */
+  before?: number;
+  after?: number;
 }
 
 /** Crop centre keyframe. t = source time (s); x, y = normalised centre (0..1). */
@@ -144,6 +162,8 @@ interface TrackBase {
   name: string;
   muted?: boolean;
   hidden?: boolean;
+  /** 2.4 E (v9): locked lane: its items cannot be selected or edited by hand. */
+  locked?: boolean;
 }
 
 /** Main video track: clips are packed back to back (no gaps). */
@@ -235,6 +255,11 @@ export interface SubtitleStyle {
   size: number;
   /** Vertical centre of the text block (0 = top, 1 = bottom). */
   posY: number;
+  /**
+   * 2.4 E (việc 0): horizontal centre of the text block (0 = left, 1 = right;
+   * missing = 0,5, centred). Set by dragging the subtitle on the preview.
+   */
+  posX?: number;
   color: string;
   outline: boolean;
   /** Semi-transparent box behind the text. */
@@ -677,6 +702,12 @@ export interface ProjectDoc {
   fonts?: UserFontRef[];
   /** 2.4 C: style kit applied last ("den-vang", "kem-cam-serif"; none = stage B look). */
   styleKit?: string;
+  /**
+   * 2.4 E (việc 0): style learnt with "AI học phong cách" (tabs AI short video
+   * / AI edit Video). The ticked parts are applied by themselves after "Tối ưu
+   * video có thoại bằng AI" and "Chuyển Short bằng AI".
+   */
+  learnedStyle?: LearnedStyle;
   /** 2.4 C: theme the graphics read (colours, fonts, radius, shadow); none = default theme. */
   theme?: GraphicsTheme;
   /** 2.4 D: ducking, crossfades at cuts, automatic sound effects. */
@@ -708,4 +739,21 @@ export interface ProjectFile extends ProjectDoc {
   savedAt: string;
   analysis?: AnalysisCache;
   transcript?: Transcript;
+}
+
+// ---------------- 2.4 E (việc 0): learnt style chosen for the AI tabs ----------------
+
+/** Parts of a learnt style applied automatically (no pacing: every talk is different). */
+export interface StyleAutoOptions {
+  zoom: boolean;
+  transitions: boolean;
+  shake: boolean;
+  subtitles: boolean;
+  broll: boolean;
+  music: boolean;
+}
+
+export interface LearnedStyle {
+  formula: StyleFormula;
+  auto: StyleAutoOptions;
 }

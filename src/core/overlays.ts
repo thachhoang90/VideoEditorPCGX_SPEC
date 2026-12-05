@@ -2,7 +2,7 @@
 // image clips and the subtitle cue.
 import type { ImageClip, SubtitleStyle } from './types';
 
-type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+export type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 export const SUBTITLE_FONT = '"Be Vietnam Pro", system-ui, sans-serif';
 
@@ -92,40 +92,79 @@ export function rgba(hex: string | undefined, alpha: number): string {
   return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${Math.max(0, Math.min(1, alpha))})`;
 }
 
-export function drawSubtitle(ctx: Ctx2D, rawText: string, style: SubtitleStyle, outW: number, outH: number): void {
-  if (!rawText.trim()) return;
+/** 2.4 E (việc 0): limits of the subtitle centre when dragged on the preview (fractions of the frame). */
+export const SUB_POS_MIN = 0.05;
+export const SUB_POS_MAX = 0.95;
+export const SUB_SIZE_MIN = 0.02;
+export const SUB_SIZE_MAX = 0.16;
+
+/** Horizontal centre of the subtitle block (fraction of the width). */
+export function subtitlePosX(style: SubtitleStyle): number {
+  const x = style.posX;
+  return typeof x === 'number' && Number.isFinite(x) ? Math.min(SUB_POS_MAX, Math.max(SUB_POS_MIN, x)) : 0.5;
+}
+
+/**
+ * Widest a subtitle line may be: 88 % of the width when centred; moved to a
+ * side, the block stays inside the frame (symmetric around its centre).
+ */
+export function subtitleMaxWidth(style: SubtitleStyle, outW: number): number {
+  const cx = subtitlePosX(style) * outW;
+  return Math.max(outW * 0.3, Math.min(outW * 0.88, 2 * Math.min(cx, outW - cx) - outW * 0.04));
+}
+
+export interface SubtitleLayout {
+  text: string;
+  size: number;
+  lines: string[];
+  lh: number;
+  cx: number;
+  cy: number;
+  top: number;
+  /** Widest line (pixels). */
+  blockW: number;
+  blockH: number;
+  /** Box behind the text (also the drag box on the preview). */
+  box: { x: number; y: number; w: number; h: number };
+}
+
+/** Where a cue is drawn (shared by the preview, the export and the drag box). Sets ctx.font. */
+export function subtitleLayout(ctx: Ctx2D, rawText: string, style: SubtitleStyle, outW: number, outH: number): SubtitleLayout {
   const text = style.uppercase ? rawText.toLocaleUpperCase('vi-VN') : rawText;
-  ctx.save();
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-  const { size, lines } = fitSubtitle(ctx, text, Math.max(8, Math.round(style.size * outH)), outW * 0.88, (s) => {
+  const { size, lines } = fitSubtitle(ctx, text, Math.max(8, Math.round(style.size * outH)), subtitleMaxWidth(style, outW), (s) => {
     ctx.font = `700 ${s}px ${SUBTITLE_FONT}`;
   });
   const lh = size * 1.25;
   const blockH = lh * lines.length;
   const cy = Math.min(outH - blockH / 2 - size * 0.3, Math.max(blockH / 2 + size * 0.3, style.posY * outH));
   const top = cy - blockH / 2;
+  const cx = subtitlePosX(style) * outW;
+  const blockW = Math.max(0, ...lines.map((l) => ctx.measureText(l).width));
+  const pad = size * 0.35;
+  return { text, size, lines, lh, cx, cy, top, blockW, blockH, box: { x: cx - blockW / 2 - pad, y: top - pad * 0.6, w: blockW + pad * 2, h: blockH + pad * 1.2 } };
+}
+
+export function drawSubtitle(ctx: Ctx2D, rawText: string, style: SubtitleStyle, outW: number, outH: number): void {
+  if (!rawText.trim()) return;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  const L = subtitleLayout(ctx, rawText, style, outW, outH);
   if (style.box) {
-    const wMax = Math.max(...lines.map((l) => ctx.measureText(l).width));
-    const pad = size * 0.35;
     ctx.fillStyle = rgba(style.boxColor ?? '#000000', style.boxOpacity ?? 0.55);
-    const bx = outW / 2 - wMax / 2 - pad;
-    const by = top - pad * 0.6;
-    const bw = wMax + pad * 2;
-    const bh = blockH + pad * 1.2;
-    roundRect(ctx, bx, by, bw, bh, size * 0.25);
+    roundRect(ctx, L.box.x, L.box.y, L.box.w, L.box.h, L.size * 0.25);
     ctx.fill();
   }
-  lines.forEach((l, i) => {
-    const y = top + lh * (i + 0.5);
+  L.lines.forEach((l, i) => {
+    const y = L.top + L.lh * (i + 0.5);
     if (style.outline) {
       ctx.strokeStyle = style.outlineColor ? rgba(style.outlineColor, 0.95) : 'rgba(0,0,0,0.95)';
-      ctx.lineWidth = Math.max(2, size * 0.16);
-      ctx.strokeText(l, outW / 2, y);
+      ctx.lineWidth = Math.max(2, L.size * 0.16);
+      ctx.strokeText(l, L.cx, y);
     }
     ctx.fillStyle = style.color || '#ffffff';
-    ctx.fillText(l, outW / 2, y);
+    ctx.fillText(l, L.cx, y);
   });
   ctx.restore();
 }

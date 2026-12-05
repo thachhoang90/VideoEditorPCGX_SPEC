@@ -11,6 +11,7 @@ import { AiOptionsList } from './AiOptionsList';
 import { CleanupPanel } from './CleanupPanel';
 import { GraphicsLibrary } from './GraphicsLibrary';
 import { SfxLibrary } from './SfxLibrary';
+import { AudioFxPanel } from './AudioFxPanel';
 
 type Tab = 'video' | 'audio' | 'image' | 'graphic' | 'short' | 'edit';
 
@@ -50,6 +51,7 @@ export function LeftPanel() {
             <AssetLibrary kind="video" />
           </div>
         )}
+        {tab === 'audio' && <AudioFxPanel />}
         {tab === 'audio' && <AssetLibrary kind="audio" />}
         {tab === 'audio' && <SfxLibrary />}
         {tab === 'image' && <AssetLibrary kind="image" />}

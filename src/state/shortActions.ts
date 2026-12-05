@@ -3,11 +3,13 @@ import { base64ToU8 } from '../core/bytes';
 import { manualShort, type ManualInputs } from '../core/manualShort';
 import { randomSeed } from '../core/rng';
 import { replaceWithSegments, timelineDuration } from '../core/timeline';
+import { withShortAspect } from '../core/project';
 import type { ManualShortParams } from '../core/types';
 import { engine } from '../media/player';
 import { analysisBeforeShort, isAnalysing } from './analysisActions';
 import { toast, useEditor } from './store';
 import { usePlayback } from './playback';
+import { announceLearnedStyle, withLearnedStyle } from './learnedStyleActions';
 
 /** Analysis data in the shape the selection algorithms need. */
 export function analysisInputs(): ManualInputs | null {
@@ -45,11 +47,18 @@ export function runManualShort(): void {
     toast('error', 'Không chọn được đoạn nào. Hãy giảm "bỏ qua đầu/cuối" hoặc độ dài mỗi đoạn.');
     return;
   }
-  st.commit('Chuyển Short thủ công', (d) => ({
-    ...replaceWithSegments(d, segs, 'auto'),
-    manualShort: params,
-    activeAiOptionId: undefined,
-  }));
+  st.commit('Chuyển Short thủ công', (d) =>
+    // 2.4 E (việc 0): the ticked parts of the learnt style, same undo step
+    withLearnedStyle(
+      {
+        ...replaceWithSegments(withShortAspect(d), segs, 'auto'),
+        manualShort: params,
+        activeAiOptionId: undefined,
+      },
+      st.transcript?.words ?? null,
+    ),
+  );
+  announceLearnedStyle();
   useEditor.setState({ selection: null });
   engine.pause();
   engine.seek(0);

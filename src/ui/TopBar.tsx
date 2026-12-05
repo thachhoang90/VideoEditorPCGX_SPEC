@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowUpCircle, Captions, Download, FilePlus2, FolderOpen, GraduationCap, Redo2, Save, Settings, Undo2 } from 'lucide-react';
-import { openStyleLearn } from '../state/styleActions';
+import { ArrowUpCircle, Captions, Download, FilePlus2, FolderOpen, Redo2, Save, Settings, Undo2 } from 'lucide-react';
 import { HelpButton } from './HelpDialog';
 import { autoSubtitles, subtitlesAvailable } from '../state/subtitleActions';
 import { useSettings } from '../storage/settings';
@@ -81,10 +80,7 @@ export function TopBar() {
       </button>
       <div className="spacer" />
       <SubtitleButton />
-      <button className="btn ghost accent-text" onClick={openStyleLearn} title="Học công thức dựng (nhịp cắt, hook, phụ đề, zoom, B-roll, nhạc) từ một video YouTube hoặc file mẫu" aria-label="AI học phong cách" data-testid="style-learn">
-        <GraduationCap size={16} /> <span className="tb-long">AI học phong cách</span>
-        <span className="tb-short">Học phong cách</span>
-      </button>
+      {/* 2.4 E (việc 0): "AI học phong cách" moved into the tabs AI short video / AI edit Video */}
       <HelpButton />
       <UpdateBadge />
       {/* 2.4 C: fixed accessible names — the labels hide on narrow windows (below 1320 / 1200 px) */}

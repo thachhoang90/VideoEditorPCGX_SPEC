@@ -7,6 +7,7 @@ import { uid } from '../core/timeline';
 import { imagesInDrawOrder, items, getTrack, subtitleStyle } from '../core/tracks';
 import type { ParamSpec, Scene, SceneItem, SceneSubItem, SubWord, TemplateDef, TemplateMeta, TemplateSchema, Theme } from './types';
 import { STAGE_W } from './types';
+import { subtitlePosX } from '../core/overlays';
 import { markupFamilies, plainText } from './runtime/richtext';
 import { expandSchema, THEME_VAR } from './common';
 import { cssFamily, DEFAULT_THEME, mixHex, onBackgroundVars } from './theme';
@@ -458,6 +459,7 @@ export function subtitleItems(doc: ProjectDoc, stageH: number, timelineWords?: T
   const st = {
     size: style.size * stageH,
     posY: style.posY,
+    posX: subtitlePosX(style),
     color: style.color,
     accent: style.accent ?? PRESET_ACCENT[preset],
     font: style.font ?? 'Be Vietnam Pro',

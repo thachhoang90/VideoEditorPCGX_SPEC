@@ -125,6 +125,31 @@ input[type='checkbox'] {
   width: 30px;
   padding: 0;
 }
+/* 2.4 E: the help button is a red badge with a large "i" (easy to find) */
+.help-btn {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #fecaca;
+  background: #dc2626;
+  color: #fff;
+  font: 700 20px/1 Georgia, 'Times New Roman', serif;
+  font-style: italic;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0 1px;
+  cursor: pointer;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.25);
+}
+.help-btn:hover {
+  background: #ef4444;
+}
+.help-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
 .btn.big {
   height: 42px;
   font-size: 14px;
@@ -490,7 +515,6 @@ input[type='checkbox'] {
   flex: none;
   border-right: 1px solid var(--border);
   background: var(--panel);
-  padding-top: 26px;
 }
 .track-header {
   display: flex;
@@ -518,6 +542,8 @@ input[type='checkbox'] {
   height: 26px;
   cursor: pointer;
   border-bottom: 1px solid var(--border);
+  background: var(--panel);
+  z-index: 7;
 }
 .lane {
   position: relative;
@@ -1269,12 +1295,23 @@ textarea {
 .track-headers {
   overflow: hidden;
 }
-.track-headers::after {
-  /* bottom space of the lanes (10 px) + the horizontal scrollbar (10 px), so
-     both columns can scroll to the same offset */
-  content: '';
-  display: block;
-  height: 20px;
+/* 2.4 E: the headers are placed at the same y as their lanes (inner box as
+   tall as the lanes + 20 px for the horizontal scrollbar, so both columns can
+   scroll to the same offset) */
+.track-headers-inner {
+  position: relative;
+}
+.th-ruler-cover {
+  position: sticky;
+  top: 0;
+  z-index: 7;
+  background: var(--panel);
+}
+.track-header {
+  z-index: 1;
+}
+.track-header.pinned {
+  z-index: 5;
 }
 
 /* ---------- 2.3.6: free video lane, image clips, detached audio, groups ---------- */
@@ -2212,4 +2249,159 @@ label.check {
   border-radius: 6px;
   margin-top: 8px;
   font-size: 12px;
+}
+
+/* ---------- 2.4 E: CapCut-style timeline (pinned main lanes), lane locks ---------- */
+.track-headers {
+  width: 158px;
+}
+.track-header {
+  padding: 0 6px;
+  gap: 3px;
+}
+.lane,
+.kf-lane {
+  z-index: 1;
+}
+/* lanes are placed absolutely at their layout top (the old 6 px margin pushed
+   them below their header and over the next lane) */
+.lane {
+  margin-top: 0;
+}
+/* Video / Khung / Âm thanh gốc stay at the bottom; the block covers the lanes scrolling behind it */
+.pinned-bg {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 4;
+  background: var(--panel-2);
+  border-top: 1px solid var(--border-strong);
+}
+.lane.pinned-lane,
+.kf-lane.pinned-lane {
+  z-index: 5;
+}
+.marquee {
+  z-index: 8;
+}
+.lane.locked::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 4px;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 6px, transparent 6px 12px);
+}
+.lane.locked > * {
+  cursor: not-allowed;
+  filter: saturate(0.55) brightness(0.85);
+}
+.lane.locked .trim {
+  pointer-events: none;
+}
+.track-header .lock-btn {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0;
+  color: var(--muted);
+  flex: none;
+}
+.track-header .lock-btn.on {
+  color: var(--warning);
+  background: rgba(245, 165, 36, 0.14);
+}
+.track-header.locked .track-name .tn {
+  color: var(--warning);
+}
+.drop-hint.locked {
+  border-color: var(--warning);
+  color: var(--warning);
+  background: rgba(245, 165, 36, 0.12);
+}
+
+/* 2.4 E (việc 0): "AI học phong cách" inside the tabs AI short video / AI edit Video */
+details.learned-style {
+  margin-top: 8px;
+  padding: 2px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+}
+details.learned-style[open] {
+  border-color: var(--accent);
+}
+details.learned-style > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+details.learned-style .style-tag {
+  margin-left: auto;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+}
+.style-auto-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.style-auto-grid label {
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+/* 2.4 E (việc 0): the main track is pinned at the bottom of the timeline, so
+   notices go to the top right (under the top bar) instead of covering it */
+.toasts {
+  top: 60px;
+  bottom: auto;
+}
+
+/* 2.4 E (việc 0): subtitle box on the preview (drag / resize like images) */
+.img-box.sub-box {
+  border-color: rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+}
+.img-box.sub-box.locked {
+  cursor: not-allowed;
+  border-style: dotted;
+}
+.sub-guide {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--accent);
+  pointer-events: none;
+}
+
+/* 2.4 E (việc 0): tab Âm thanh → Xử lý âm thanh gốc */
+.audio-fx-btns {
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.audio-fx-btns .btn.on {
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.fx-spin {
+  animation: fx-spin 1s linear infinite;
+}
+@keyframes fx-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

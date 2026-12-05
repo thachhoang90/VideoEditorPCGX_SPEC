@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ffprobe, loadFixture, mockSavePicker, pullSavedFile, state } from './helpers';
+import { ffprobe, loadFixture, mockSavePicker, pullSavedFile, state, openStyleLearn } from './helpers';
 
 const ZOOM = resolve('tests/fixtures/zoom_12s.mp4');
 const LOGO = resolve('tests/fixtures/logo.png');
@@ -203,7 +203,7 @@ test.describe('2.3.8', () => {
     await page.screenshot({ path: 'test-results/v238-cut-script.png' });
   });
 
-  test('AI học phong cách: áp dụng cả nhịp, zoom, phụ đề, B-roll, nhạc vào video đang dựng', async ({ page }) => {
+  test('AI học phong cách: áp dụng zoom, phụ đề, B-roll, nhạc vào video đang dựng (không còn nhịp cắt)', async ({ page }) => {
     await page.goto('/?norestore&mockAI=1');
     await page.evaluate(() => (window as any).__pcgx.settings.getState().update({ consent: { elevenlabs: true, google: true } }));
     await loadFixture(page);
@@ -217,18 +217,21 @@ test.describe('2.3.8', () => {
     await runCleanup(page);
     const cuesBefore = (await cueTexts(page)).length;
 
-    await page.getByTestId('style-learn').click();
+    await openStyleLearn(page);
     await page.getByTestId('style-name').fill('Zoom nhanh');
     await page.setInputFiles('[data-testid=style-file-input]', ZOOM);
     await expect(page.getByTestId('style-result')).toBeVisible({ timeout: 180_000 });
     await expect(page.getByTestId('style-apply-box')).toBeVisible();
     await expect(page.getByTestId('style-opt-zoom')).toBeChecked();
     await expect(page.getByTestId('style-opt-subtitles')).toBeChecked();
+    const clipsBefore = await state<number>(page, 's => s.doc.tracks[0].clips.length');
     await page.getByTestId('style-apply').click();
-    await expect(page.getByTestId('style-applied')).toBeVisible();
-    const report = await page.getByTestId('style-applied').innerText();
-    expect(report).toMatch(/Zoom|Nhịp cắt/);
+    const report = await page.getByTestId('toast-success').filter({ hasText: 'Đã áp dụng phong cách' }).last().innerText();
+    expect(report).toContain('Zoom');
     expect(report).toContain('Phụ đề');
+    expect(report).not.toContain('Nhịp cắt');
+    // 2.4 E (việc 0): no extra cuts at the reference's shot length
+    expect(await state<number>(page, 's => s.doc.tracks[0].clips.length')).toBe(clipsBefore);
     expect(await state<number>(page, 's => s.doc.tracks[0].clips.filter(c => c.fx && c.fx.auto === "style").length')).toBeGreaterThan(0);
     const st = await state<{ posY: number; size: number; wordsPerLine?: number }>(page, "s => s.doc.tracks.find(t => t.kind === 'subtitle').style");
     expect(st.posY).toBeCloseTo(0.72, 2);

@@ -26,6 +26,7 @@ import { installTestHooks } from '../platform/testHooks';
 import { watchDucking } from '../state/audioActions';
 import { watchMissingSounds } from '../state/soundActions';
 import { PanelResizers, useFittedLayout } from './PanelResizers';
+import { installAudioFxSync } from '../state/audioFxActions';
 
 export function App() {
   const dialogs = useEditor((s) => s.dialogs);
@@ -39,6 +40,7 @@ export function App() {
     void useSettings.getState().loadKeys();
     installTestHooks();
     watchAppUpdate();
+    installAudioFxSync();
     const stopDuck = watchDucking();
     const stopSounds = watchMissingSounds();
     const stopSave = startAutosave();

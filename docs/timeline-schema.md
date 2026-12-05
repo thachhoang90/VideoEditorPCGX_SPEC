@@ -1,11 +1,11 @@
-# Schema file dự án `.timeline.json` (version 8)
+# Schema file dự án `.timeline.json` (version 9)
 
 Tài liệu này mô tả đầy đủ file dự án của Video Editor PCGX - thsky, để có thể nhờ AI (hoặc tự viết tay) tạo/sửa file rồi mở vào app sửa tiếp.
 
 Nguyên tắc chung:
 
 - File là JSON UTF-8. Mọi thời gian tính bằng **giây** (số thực). Tọa độ khung cắt **chuẩn hóa 0..1** theo khung hình gốc.
-- Trường `version` nên có; app hiện ghi `8` (từ 2.4 giai đoạn D) và đọc được `1`–`7` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4, v4 → v5, v5 → v6, v6 → v7 và v7 → v8 chỉ thêm trường hoặc track không bắt buộc: file cũ có thêm làn Video phủ, làn Đồ họa và làn Tiếng hiệu ứng rỗng; file v6 mở ra không có bộ phong cách và giữ giao diện của giai đoạn B; file v7 mở ra không hạ nhạc, không có tiếng hiệu ứng, và có hòa âm 16 ms ở điểm cắt). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4, bản 2.4 giai đoạn A không mở được file có làn Đồ họa, bản 2.4 giai đoạn B không mở được file v7, bản 2.4 giai đoạn C không mở được file v8).
+- Trường `version` nên có; app hiện ghi `9` (từ 2.4 giai đoạn E) và đọc được `1`–`8` (tự nâng cấp: đoạn có `speed = 1`, thêm các track mới rỗng; file ≤ 2 mở với Hút dính tắt; v3 → v4, v4 → v5, v5 → v6, v6 → v7 và v7 → v8 chỉ thêm trường hoặc track không bắt buộc: file cũ có thêm làn Video phủ, làn Đồ họa và làn Tiếng hiệu ứng rỗng; file v6 mở ra không có bộ phong cách và giữ giao diện của giai đoạn B; file v7 mở ra không hạ nhạc, không có tiếng hiệu ứng, và có hòa âm 16 ms ở điểm cắt; v8 → v9: file ≤ v8 không có `aspect` mở ở 9:16 như trước, không làn nào bị khóa, không có phong cách đã học). File có `version` lớn hơn sẽ bị từ chối kèm thông báo cập nhật app (vì vậy bản 2.3.8 không mở được file 2.4, bản 2.4 giai đoạn A không mở được file có làn Đồ họa, bản 2.4 giai đoạn B không mở được file v7, bản 2.4 giai đoạn C không mở được file v8, bản 2.4 giai đoạn D không mở được file v9).
 - Trường không bắt buộc có thể bỏ; app tự điền mặc định khi mở. Trường lạ bị bỏ qua.
 - **Không bao giờ** chứa API key.
 - Khi mở trên bản web, app yêu cầu chọn lại video nguồn và kiểm tra khớp bằng `source.name` + `source.size` + `source.hash1mb`. Bản Electron dùng `source.path` để tự mở.
@@ -15,7 +15,7 @@ Nguyên tắc chung:
 | Trường | Kiểu | Bắt buộc | Mô tả |
 |---|---|---|---|
 | `app` | `"video-editor-pcgx"` | không | Dấu nhận diện file |
-| `version` | số nguyên | nên có | Phiên bản schema, hiện là `8` |
+| `version` | số nguyên | nên có | Phiên bản schema, hiện là `9` |
 | `name` | chuỗi | không | Tên dự án (dùng cho tên file xuất) |
 | `savedAt` | chuỗi ISO 8601 | không | Thời điểm lưu |
 | `source` | object \| null | không | Thông tin video nguồn (xem dưới) |
@@ -33,6 +33,7 @@ Nguyên tắc chung:
 | `theme` | object | không | *(v7)* Màu, font, độ bo, bóng mà mọi đồ họa đọc theo (xem `theme` dưới). Thiếu = theme mặc định (như giai đoạn B) |
 | `styleKit` | chuỗi | không | *(v7)* Bộ phong cách đang dùng: `"den-vang"` (Đen – Vàng) hoặc `"kem-cam-serif"` (Kem – Cam Serif). Chỉ để hiện bộ đang chọn trong tab Đồ họa; thứ được vẽ là `theme` |
 | `audio` | object | không | *(v8)* Cài đặt âm thanh của dự án: hạ nhạc khi có giọng, hòa âm ở điểm cắt, tự gắn tiếng hiệu ứng (xem `audio` dưới). Thiếu = mặc định |
+| `learnedStyle` | object | không | *(v9)* Phong cách đã học ("AI học phong cách" trong tab AI short video / AI edit Video): `{ "formula": <nội dung .style.json>, "auto": { "zoom", "transitions", "shake", "subtitles", "broll", "music": boolean } }`. Các mục `true` được áp dụng ngay sau "Tối ưu video có thoại bằng AI", "Chuyển Short bằng AI" và "Chuyển Short thủ công" (cùng một bước Hoàn tác). Không có mục nhịp cắt. Thiếu hoặc hỏng = không có phong cách |
 
 ### `source`
 
@@ -48,10 +49,11 @@ Nguyên tắc chung:
 | `hasAudio` | boolean | Có track âm thanh giải mã được |
 | `path` | chuỗi | Chỉ bản Electron: đường dẫn tuyệt đối |
 | `proxyPath` | chuỗi | *(2.4)* Chỉ bản Electron: bản proxy H.264 do FFmpeg tạo vì máy không giải mã được file gốc (HEVC, ProRes…). Xem trước và xuất đọc bản này; `name`, `size`, `hash1mb`, `path`, `videoCodec` vẫn mô tả file gốc. Mất file proxy thì app hỏi tạo lại |
+| `audioFx` | object | *(v9, không bắt buộc)* Chỉ bản Electron: xử lý âm thanh gốc bằng hai nút ở tab Âm thanh. `{ "loudnorm": boolean, "denoise": boolean, "path": chuỗi, "before"?: số, "after"?: số }`. `path` là bản sao của video (hình giữ nguyên) với âm thanh đã chuẩn hóa −14 LUFS và/hoặc lọc ồn, nằm trong thư mục dữ liệu của app; xem trước và xuất đọc bản này (xuất không lọc ồn lần nữa). `before`/`after` là độ to đo được (LUFS). Mất file thì app bỏ trường này và báo bấm lại nút. File gốc không bị đổi |
 
 ### `aspect`
 
-`{ "preset": "9:16" | "3:4" | "free", "w": số, "h": số }`. Với `free`, `w:h` là tỉ lệ tự do (0,2 ≤ w/h ≤ 5).
+`{ "preset": "source" | "4:3" | "3:4" | "16:9" | "9:16" | "free", "w": số, "h": số }`. Với `free`, `w:h` là tỉ lệ tự do (0,2 ≤ w/h ≤ 5). *(v9)* `source` = "Gốc": khung theo đúng tỉ lệ video đã nạp (app tính lại `w:h` từ `source.width`/`source.height`, rút gọn, ví dụ 1920×1080 → 16:9); đây là mặc định của dự án mới. Chuyển Short (AI hoặc thủ công) trên video ngang đang ở `source` thì đổi sang `9:16`. File ≤ v8 không có `aspect` mở ở `9:16`.
 
 ### `tracks[]`
 
@@ -64,6 +66,7 @@ Nguyên tắc chung:
 | `linkedTrackId` | chuỗi | Track âm thanh đi kèm trỏ tới track video (âm thanh lấy theo đoạn của track đó) |
 | `muted` | boolean | Tắt tiếng track (`audio`, `music`, `sfx`, `overlay`) |
 | `hidden` | boolean | Ẩn track (`overlay`, `image`, `graphic`, `subtitle`) |
+| `locked` | boolean | *(v9)* `true` = làn bị khóa: không chọn, kéo, cắt, xóa hay thả gì vào được (nút ổ khóa ở đầu làn). Khóa làn Video cũng khóa hàng Khung. Chỉ nhận đúng `true`; thiếu = không khóa |
 | `clips` | mảng | Danh sách mục: track `video` là đoạn video, `music` là đoạn âm thanh thêm, `overlay` là video phủ, `image` là ảnh, `subtitle` là dòng phụ đề; track `audio` để rỗng |
 | `style` | object | Chỉ track `subtitle`: kiểu phụ đề (xem dưới) |
 
@@ -273,6 +276,8 @@ Ví dụ một thẻ tính năng theo bộ phong cách, video nền mờ 12 và 
 Mỗi dòng: `{ "id", "start", "end", "text" }`, thời gian theo **timeline** (giống file .srt xuất ra), `\n` là xuống dòng. Từ 2.2.5, khi đoạn video bị tách, xóa, cắt mép, đổi thứ tự, nhân bản hoặc đổi tốc độ trong app, app tự tính lại `start`/`end` để dòng phụ đề đi theo lời nói (quy đổi qua thời gian video gốc); file vẫn lưu thời gian timeline.
 
 `style`: `{ "size": 0.05, "posY": 0.78, "color": "#ffffff", "outline": true, "box": false, "maxCharsPerLine": 32 }` — `size` là cỡ chữ theo tỉ lệ chiều cao khung, `posY` là vị trí dọc của khối chữ (0 = trên, 1 = dưới), `maxCharsPerLine` dùng khi tạo phụ đề tự động. *(2.3.8, không bắt buộc)* `boxColor` (`#RRGGBB`, màu nền sau chữ, mặc định đen), `boxOpacity` (0..1, mặc định 0.55), `outlineColor` (`#RRGGBB`, mặc định đen), `uppercase` (viết hoa), `wordsPerLine` (số chữ mỗi dòng khi chia phụ đề, thay cho `maxCharsPerLine`), `maxLines` (số dòng mỗi lần hiện, mặc định 2).
+
+*(v9, không bắt buộc)* `posX` (0,05..0,95, mặc định 0,5): vị trí ngang của tâm khối chữ, theo tỉ lệ chiều rộng khung. Kéo phụ đề trên khung xem trước đổi `posX`/`posY` (hút về giữa khi gần 0,5); kéo góc đổi `size` (0,02..0,16). Bề rộng tối đa của dòng chữ co lại khi khối chữ gần mép để không tràn khung.
 
 *(v6, không bắt buộc)* Kiểu phụ đề:
 

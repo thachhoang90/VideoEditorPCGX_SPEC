@@ -199,7 +199,7 @@ describe('schema v6', () => {
     d = { ...d, fonts: [{ family: 'Font Riêng', hash: 'a'.repeat(64), name: 'rieng.ttf' }] };
     const f = parseProject(JSON.stringify({ ...d, app: 'video-editor-pcgx', savedAt: 'x' }));
     expect(f.version).toBe(PROJECT_SCHEMA_VERSION);
-    expect(PROJECT_SCHEMA_VERSION).toBe(8); // 2.4 D: sound (sfx lane, ducking)
+    expect(PROJECT_SCHEMA_VERSION).toBe(9); // 2.4 E: "Gốc" ratio, locked lanes
     expect(items(f, 'graphic').map((c) => c.id).sort()).toEqual(['ga', 'gb']);
     expect(items(f, 'graphic').find((c) => c.id === 'ga')!.params.text).toBe('[hl]quá đẳng cấp[/hl]');
     expect(items(f, 'subtitle')[0].emph).toEqual([1, 2]);

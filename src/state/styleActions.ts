@@ -17,7 +17,7 @@ import {
   type StyleFormula,
   type SubtitleLook,
 } from '../core/styleMath';
-import { applyStyle, type StyleApplyOptions } from '../core/styleApply';
+import { applyStyle, styleOutSize, type StyleApplyOptions } from '../core/styleApply';
 import { mainClips } from '../core/timeline';
 import { runAnalysisOnce, runStyleWorker } from '../media/analysisRunner';
 import { probeSource, type SourceRef } from '../media/source';
@@ -27,6 +27,7 @@ import { geminiJson } from './aiActions';
 import { askChoice } from './choice';
 import { requestConsent } from './consent';
 import { startTask, toast, useEditor } from './store';
+import { setLearnedStyle } from './learnedStyleActions';
 
 /** Longer reference videos are measured on their first 10 minutes. */
 export const STYLE_MAX_SECONDS = 600;
@@ -300,7 +301,9 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
   };
   progress(1, 'Xong');
   useStyleLearn.setState({ phase: 'result', formula });
-  toast('success', `Đã học phong cách "${formula.name}".`);
+  // 2.4 E (việc 0): the new style is used by the tabs AI short video / AI edit Video
+  setLearnedStyle(formula);
+  toast('success', `Đã học phong cách "${formula.name}". Đã chọn làm phong cách cho tab AI short video và AI edit Video.`);
 }
 
 function hex(v: unknown): string | undefined {
@@ -369,6 +372,11 @@ export async function saveFormula(f: StyleFormula, name: string): Promise<boolea
       }
     }
     useStyleLearn.setState({ formula });
+    // keep the name of the style used by the AI tabs in step with the saved file
+    const cur = useEditor.getState().doc.learnedStyle;
+    if (cur && cur.formula.createdAt === f.createdAt && cur.formula.name !== formula.name) {
+      useEditor.getState().commit('Đổi tên phong cách', (d) => (d.learnedStyle ? { ...d, learnedStyle: { ...d.learnedStyle, formula } } : d));
+    }
     toast('success', `Đã lưu công thức "${fname}".`);
     return true;
   } catch (e) {
@@ -383,6 +391,7 @@ export async function openFormulaFile(file: File): Promise<void> {
     const j = JSON.parse(await file.text());
     if (j?.kind !== 'style-formula' || !j.pacing) throw new Error('File không phải công thức phong cách (.style.json).');
     useStyleLearn.setState({ phase: 'result', formula: j as StyleFormula, error: undefined, cleanupNote: undefined });
+    setLearnedStyle(j as StyleFormula);
   } catch (e) {
     useStyleLearn.setState({ error: (e as Error).message });
   }
@@ -403,7 +412,7 @@ export function applyFormulaToProject(f: StyleFormula, o: StyleApplyOptions): st
     toast('info', 'Chưa chọn mục nào để áp dụng.');
     return [];
   }
-  const out = outputSize(st.doc.aspect);
+  const out = styleOutSize(st.doc.aspect);
   let report: string[] = [];
   st.commit(`Áp dụng phong cách "${f.name}"`, (d) => {
     const r = applyStyle(d, f, o, {
@@ -427,10 +436,4 @@ export function applyFormulaSubtitles(f: StyleFormula): void {
     return;
   }
   applyFormulaToProject(f, { pacing: false, zoom: false, transitions: false, shake: false, subtitles: true, broll: false, music: false });
-}
-
-/** Output frame size of the project's aspect (only the ratio matters). */
-function outputSize(a: { w: number; h: number }): { w: number; h: number } {
-  const r = a.w / Math.max(0.01, a.h);
-  return r >= 1 ? { w: 1920, h: Math.round(1920 / r) } : { w: Math.round(1920 * r), h: 1920 };
 }

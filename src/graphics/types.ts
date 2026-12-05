@@ -176,6 +176,8 @@ export interface SubStyle {
   size: number;
   /** Vertical centre 0..1. */
   posY: number;
+  /** 2.4 E (việc 0): horizontal centre 0..1 (missing = 0,5). */
+  posX?: number;
   color: string;
   accent: string;
   font: string;

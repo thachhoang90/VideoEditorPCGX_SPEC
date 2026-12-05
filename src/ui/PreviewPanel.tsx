@@ -5,10 +5,11 @@ import { usePlayback } from '../state/playback';
 import { engine } from '../media/player';
 import { formatTime } from '../core/format';
 import { timelineDuration } from '../core/timeline';
-import { ASPECT_PRESETS, FREE_ASPECT_ID } from '../config/aspects';
+import { ASPECT_PRESETS, FREE_ASPECT_ID, SOURCE_ASPECT_ID } from '../config/aspects';
 import { setAspectPreset, setFreeAspect } from '../state/actions';
 import { CropOverlay } from './CropOverlay';
 import { ImageOverlay } from './ImageOverlay';
+import { SubtitleBox } from './SubtitleBox';
 import { OverlayBoxes } from './OverlayBoxes';
 import { GraphicsLayer } from './GraphicsLayer';
 
@@ -65,12 +66,20 @@ export function PreviewPanel() {
       <div className="preview-toolbar">
         <span className="muted small">Tỉ lệ</span>
         <div className="segmented" role="radiogroup" aria-label="Tỉ lệ khung">
+          <button
+            className={aspect.preset === SOURCE_ASPECT_ID ? 'on' : ''}
+            onClick={() => setAspectPreset(SOURCE_ASPECT_ID)}
+            data-testid="aspect-source"
+            title={src ? `Giữ tỉ lệ của video gốc (${aspect.preset === SOURCE_ASPECT_ID ? `${aspect.w}:${aspect.h}` : `${src.width}×${src.height}`})` : 'Giữ tỉ lệ của video gốc'}
+          >
+            Gốc
+          </button>
           {ASPECT_PRESETS.map((p) => (
             <button key={p.id} className={aspect.preset === p.id ? 'on' : ''} onClick={() => setAspectPreset(p.id)} data-testid={`aspect-${p.id}`}>
               {p.label}
             </button>
           ))}
-          <button className={aspect.preset === FREE_ASPECT_ID ? 'on' : ''} onClick={() => setAspectPreset(FREE_ASPECT_ID)}>
+          <button className={aspect.preset === FREE_ASPECT_ID ? 'on' : ''} onClick={() => setAspectPreset(FREE_ASPECT_ID)} data-testid="aspect-free">
             Tự do
           </button>
         </div>
@@ -81,7 +90,7 @@ export function PreviewPanel() {
           onClick={() => useEditor.setState({ viewMode: viewMode === 'source' ? 'output' : 'source' })}
           disabled={!src}
           data-testid="toggle-source-view"
-          title="Hiện toàn bộ khung gốc 16:9, vùng cắt là hộp kéo được"
+          title="Hiện toàn bộ khung của video gốc, vùng cắt là hộp kéo được"
         >
           <Crop size={15} /> {viewMode === 'source' ? 'Xem khung đầu ra' : 'Xem khung gốc'}
         </button>
@@ -94,6 +103,7 @@ export function PreviewPanel() {
             {viewMode === 'source' && <CropOverlay boxW={boxW} boxH={boxH} />}
             {viewMode === 'output' && <OverlayBoxes boxW={boxW} boxH={boxH} />}
             {viewMode === 'output' && <ImageOverlay boxW={boxW} boxH={boxH} />}
+            {viewMode === 'output' && <SubtitleBox boxW={boxW} boxH={boxH} />}
           </div>
         ) : (
           <div className="empty-stage">
@@ -101,7 +111,7 @@ export function PreviewPanel() {
               <Film size={56} />
             </div>
             <div style={{ fontWeight: 600, color: 'var(--text-2)' }}>Chưa có video</div>
-            <div className="hint">Nạp một video ngang 16:9 ở cột trái hoặc kéo thả file vào cửa sổ. App sẽ tự phân tích và đặt khung dọc bám theo chủ thể.</div>
+            <div className="hint">Nạp video ở cột trái hoặc kéo thả file vào cửa sổ. Khung giữ tỉ lệ gốc của video; chọn 9:16 (hoặc 3:4…) để chuyển video ngang thành video dọc, app tự đặt khung bám theo chủ thể.</div>
           </div>
         )}
       </div>

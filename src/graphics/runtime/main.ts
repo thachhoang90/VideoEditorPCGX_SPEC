@@ -837,9 +837,12 @@ function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
   const W = scene.width;
   const H = scene.height;
   const r = b.root.style;
-  r.left = `${W / 2}px`;
+  // 2.4 E (việc 0): the block can be moved sideways; it stays inside the frame
+  const cx = Math.min(0.95, Math.max(0.05, st.posX ?? 0.5)) * W;
+  const subW = Math.max(W * 0.3, Math.min(W * 0.9, 2 * Math.min(cx, W - cx) - W * 0.02));
+  r.left = `${cx}px`;
   r.top = `${st.posY * H}px`;
-  r.width = `${W * 0.9}px`;
+  r.width = `${subW}px`;
   r.transform = 'translate(-50%, -50%)';
   const box = el('div', `sub sub-${item.preset}`);
   emph.append(box);
@@ -874,7 +877,7 @@ function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
     const u2 = layoutWords(l2, l2Words, { ...opts, colorOf: (w) => (item.words[w.index]?.emph ? st.accent : undefined) });
     box.append(l1);
     if (l2Words.length) box.append(l2);
-    fitSubBox(box, size, W * 0.9);
+    fitSubBox(box, size, subW);
     const all = [...u1.words, ...u2.words];
     all.forEach((w, i) => {
       const fs = i < u1.words.length ? size * (l2Words.length ? 0.62 : 1) : size * 1.5;
@@ -895,7 +898,7 @@ function buildSub(item: SceneSubItem, b: Built, emph: HTMLElement): void {
 
   box.style.fontWeight = '800';
   const u = layoutWords(box, words, opts);
-  fitSubBox(box, size, W * 0.9 - size * 0.5);
+  fitSubBox(box, size, subW - size * 0.5);
   if (item.preset === 'highlight') {
     u.words.forEach((w, i) => {
       const t = item.words[i]?.start ?? 0;

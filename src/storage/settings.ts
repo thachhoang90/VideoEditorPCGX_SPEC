@@ -16,6 +16,8 @@ export interface Settings {
   deepMaxMinutes: number;
   /** Data-sending consent already given (per provider). */
   consent: { elevenlabs: boolean; google: boolean };
+  /** 2.4 E: after an export, ask "Mở thư mục" / "Về màn hình dựng". */
+  askAfterExport: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -25,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
   noSpeechWpm: 20,
   deepMaxMinutes: 20,
   consent: { elevenlabs: false, google: false },
+  askAfterExport: true,
 };
 
 const SETTINGS_KEY = 'pcgx.settings';

@@ -157,6 +157,10 @@ export function SettingsDialog() {
           <input type="number" min={1} max={120} value={settings.deepMaxMinutes} onChange={(e) => update({ deepMaxMinutes: Math.max(1, Number(e.target.value) || 1) })} />
         </div>
       </div>
+      {/* 2.4 E (việc 0) */}
+      <label className="row small" style={{ marginBottom: 10 }}>
+        <input type="checkbox" checked={settings.askAfterExport} onChange={(e) => update({ askAfterExport: e.target.checked })} data-testid="set-ask-after-export" /> Sau khi xuất video xong, hỏi mở thư mục chứa file hay về màn hình dựng
+      </label>
       <div className="row">
         <button
           className="btn ghost small"

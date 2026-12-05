@@ -208,7 +208,10 @@ export function parseLoudnorm(stderr: string): LoudnormMeasure | null {
 
 /** Pass 2: apply with the measured values (linear when possible: no pumping). */
 export function loudnormApplyFilter(m: LoudnormMeasure, denoise: boolean): string {
-  const f = `${loudnormBase()}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true:print_format=summary`;
+  // FFmpeg reads measured_LRA=0 as "not measured" and falls back to the dynamic
+  // mode (gain moving over time); a steady sound really measures 0, so keep ≥ 0.1
+  const lra = Math.max(0.1, Number(m.input_lra) || 0);
+  const f = `${loudnormBase()}:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true:print_format=summary`;
   return `${denoise ? `${DENOISE_FILTER},` : ''}${f}`;
 }
 

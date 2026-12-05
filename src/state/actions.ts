@@ -1,7 +1,7 @@
 // App-level actions that connect the UI, the store and the media layer.
-import { findPreset, FREE_ASPECT_ID } from '../config/aspects';
+import { findPreset, FREE_ASPECT_ID, SOURCE_ASPECT_ID } from '../config/aspects';
 import { defaultExportName, outputFps, outputSize, videoBitrate, audioBitrate } from '../core/exportSettings';
-import { docFromFile, newProject, parseProject, ProjectParseError, serializeProject } from '../core/project';
+import { docFromFile, newProject, parseProject, ProjectParseError, serializeProject, withSourceAspect } from '../core/project';
 import { makeClip, mainClips, timelineDuration, withMainClips } from '../core/timeline';
 import type { AnalysisCache, ProjectDoc, SourceInfo, UserFontRef } from '../core/types';
 import { formatDuration, formatSeconds } from '../core/format';
@@ -26,7 +26,9 @@ import { startTask, toast, useEditor } from './store';
 import { usePlayback } from './playback';
 import { ANALYSIS_TASK_LABEL, stopAnalysis } from './analysisActions';
 import { askChoice } from './choice';
+import { useSettings } from '../storage/settings';
 import { offerProxy } from './proxyActions';
+import { sourceLoaded } from './audioFxActions';
 import { loadUserFonts, missingUserFonts, sceneFonts } from '../fonts/library';
 
 let revokeUrl: (() => void) | null = null;
@@ -79,7 +81,7 @@ export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {
         return {
           sourceRef: ref,
           sourceStatus: 'ready',
-          doc: withMainClips({ ...s.doc, source: info }, clips),
+          doc: withSourceAspect(withMainClips({ ...s.doc, source: info }, clips)),
           analysis: s.analysis ?? cached,
           revision: s.revision + 1,
         };
@@ -88,19 +90,21 @@ export async function importVideo(ref: SourceRef, opts: { relink?: boolean } = {
       useEditor.setState((s) => ({
         sourceRef: ref,
         sourceStatus: 'ready',
-        doc: { ...s.doc, source: { ...info, name: s.doc.source?.name ?? info.name } },
+        // 2.4 E: keep the sound processed in the tab Âm thanh (the file is checked by sourceLoaded)
+        doc: withSourceAspect({ ...s.doc, source: { ...info, name: s.doc.source?.name ?? info.name, ...(s.doc.source?.audioFx ? { audioFx: s.doc.source.audioFx } : {}) } }),
         analysis: s.analysis ?? cached,
       }));
     } else {
       useEditor.getState().commit('Nạp video', (d) => {
         const base: ProjectDoc = { ...d, source: info, aiOptions: [], activeAiOptionId: undefined };
         const name = d.name === 'Dự án mới' ? info.name.replace(/\.[^.]+$/, '') : d.name;
-        return withMainClips({ ...base, name }, [makeClip(0, info.duration)]);
+        return withSourceAspect(withMainClips({ ...base, name }, [makeClip(0, info.duration)]));
       });
       useEditor.setState({ sourceRef: ref, sourceStatus: 'ready', analysis: cached, transcript: undefined, selection: null });
     }
     engine.setSource(media.url);
     usePlayback.setState({ time: 0 });
+    sourceLoaded(info.proxyPath ?? info.path);
     // 2.2.5: analysis no longer starts by itself — the user presses
     // "Chạy phân tích video" (left panel) when it is needed.
     const analysis = useEditor.getState().analysis;
@@ -163,6 +167,8 @@ export function setAspectPreset(id: string): void {
   const p = findPreset(id);
   useEditor.getState().commit('Đổi tỉ lệ khung', (d) => {
     if (p) return { ...d, aspect: { preset: p.id, w: p.w, h: p.h } };
+    // "Gốc": the ratio of the loaded video (kept as is until one is loaded)
+    if (id === SOURCE_ASPECT_ID) return withSourceAspect({ ...d, aspect: { ...d.aspect, preset: SOURCE_ASPECT_ID } });
     return { ...d, aspect: { ...d.aspect, preset: FREE_ASPECT_ID } };
   });
 }
@@ -398,6 +404,7 @@ export async function exportVideo(): Promise<void> {
     return;
   }
   const started = performance.now();
+  let finished: { text: string; detail: string; warned?: boolean } | null = null;
   const running = runExport(
     {
       source: sourceRef,
@@ -437,15 +444,18 @@ export async function exportVideo(): Promise<void> {
       const okDur = Math.abs(v.duration - duration) <= 0.5;
       const okSize = v.width === size.width && v.height === size.height;
       const text = `Đã xuất "${sink.location}": ${v.width}×${v.height}, ${formatSeconds(v.duration)}, ${v.hasAudio ? 'có âm thanh' : 'không có âm thanh'}.`;
-      if (okDur && okSize) toast('success', text, undefined, 9000);
-      else toast('warning', `${text} Kết quả lệch so với dự kiến (${size.width}×${size.height}, ${formatSeconds(duration)}).`, undefined, 12000);
+      if (okDur && okSize) finished = { text, detail: `${v.width}×${v.height}, ${formatSeconds(v.duration)}, ${v.hasAudio ? 'có âm thanh' : 'không có âm thanh'}` };
+      else {
+        toast('warning', `${text} Kết quả lệch so với dự kiến (${size.width}×${size.height}, ${formatSeconds(duration)}).`, undefined, 12000);
+        finished = { text, detail: `${v.width}×${v.height}, ${formatSeconds(v.duration)} (lệch so với dự kiến)`, warned: true };
+      }
       const graphics = result.graphics ? { ...result.graphics, captureMs: Math.round(capture?.ms ?? 0), retries: capture?.retries ?? 0, scale: capture?.scale ?? 1 } : undefined;
       const done: NonNullable<typeof lastExport> = { ...v, expectedDuration: duration, expectedW: size.width, expectedH: size.height, name: sink.location, transitions: result.transitions, overlays: result.overlays, graphics, layout: result.layout, encodeMs: Math.round(encodeMs), audioEncoder: result.audioEncoder };
       postRunning = true;
       // set when the file is final (after the FFmpeg audio step, desktop)
       lastExport = { ...done, ...(await postProcessAudio(sink.path, v.hasAudio, doc, task)) };
     } else {
-      toast('success', `Đã xuất "${sink.location}".`);
+      finished = { text: `Đã xuất "${sink.location}".`, detail: '' };
     }
   } catch (e) {
     if (e instanceof ExportCancelled) toast('info', 'Đã hủy xuất video. File dở dang đã bị xóa.');
@@ -455,6 +465,34 @@ export async function exportVideo(): Promise<void> {
     await gfx.close();
     task.done();
   }
+  if (finished) await exportFinished(finished, sink.location, sink.path);
+}
+
+/**
+ * 2.4 E (việc 0): after an export, ask whether to open the folder of the file
+ * (desktop) or go back to the editor. "Không hỏi lại" lives in Cài đặt.
+ */
+async function exportFinished(f: { text: string; detail: string; warned?: boolean }, location: string, path: string | undefined): Promise<void> {
+  const el = electron();
+  if (!useSettings.getState().settings.askAfterExport) {
+    if (!f.warned) toast('success', f.text, undefined, 9000);
+    return;
+  }
+  const canOpen = !!(el?.showItemInFolder && path);
+  const choice = await askChoice({
+    title: 'Đã xuất video xong',
+    message: `"${location}"${f.detail ? ` — ${f.detail}` : ''}.`,
+    detail: canOpen ? `Lưu tại: ${path}` : 'File đã được lưu vào chỗ bạn chọn khi xuất (bản web không mở được thư mục).',
+    options: canOpen
+      ? [
+          { id: 'back', label: 'Về màn hình dựng' },
+          { id: 'open', label: 'Mở thư mục chứa file', kind: 'primary' },
+        ]
+      : [{ id: 'back', label: 'Về màn hình dựng', kind: 'primary' }],
+    cancelId: 'back',
+    testId: 'export-done',
+  });
+  if (choice === 'open' && path) await el?.showItemInFolder?.(path).catch(() => toast('error', 'Không mở được thư mục chứa file.'));
 }
 
 /**
@@ -519,7 +557,9 @@ async function postProcessAudio(
   task: ReturnType<typeof startTask>,
 ): Promise<{ loudness?: { before?: number; after?: number; truePeak?: number }; denoised?: boolean }> {
   const el = electron();
-  const { loudnorm, denoise } = doc.exportSettings;
+  const { loudnorm } = doc.exportSettings;
+  // 2.4 E: the voice already went through the noise filter in the tab Âm thanh
+  const denoise = doc.exportSettings.denoise && !doc.source?.audioFx?.denoise;
   if (!el || !path || !hasAudio || (!loudnorm && !denoise)) return {};
   task.setLabel(loudnorm ? 'Đang chuẩn hóa âm lượng −14 LUFS (FFmpeg)…' : 'Đang lọc ồn giọng nói (FFmpeg)…');
   task.update(0);

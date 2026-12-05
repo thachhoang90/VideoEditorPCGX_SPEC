@@ -132,8 +132,8 @@ describe('schema v8', () => {
     d = addSfxClips(d, [makeSfxClip(genSound('pop', { seed: 3 }), 1.5), makeSfxClip({ user: 'a'.repeat(64), name: 'ting.wav', duration: 0.7 }, 2)]);
     d = { ...d, audio: { duck: { depthDb: -18 }, xfadeMs: 20, autoSfx: true, sfxSet: 'den-vang' } };
     const f = parseProject(serializeProject(d));
-    expect(PROJECT_SCHEMA_VERSION).toBe(8);
-    expect(f.version).toBe(8);
+    expect(PROJECT_SCHEMA_VERSION).toBe(9);
+    expect(f.version).toBe(9);
     expect(items(f, 'music').map((c) => [c.duck ?? false, c.voice ?? false])).toEqual([
       [true, false],
       [false, true],

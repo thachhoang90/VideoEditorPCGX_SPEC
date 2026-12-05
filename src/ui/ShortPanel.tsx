@@ -6,6 +6,7 @@ import { useEditor } from '../state/store';
 import { reshuffleManualShort, runManualShortWithAnalysis } from '../state/shortActions';
 import { useSettings } from '../storage/settings';
 import { AiButton } from './AiButton';
+import { LearnedStyleSection } from './LearnedStyle';
 import { InfoButton } from './InfoButton';
 import type { ManualShortParams, ShortSettings } from '../core/types';
 
@@ -86,6 +87,7 @@ export function ShortPanel() {
           <DeepAnalysisInfo />
         </div>
       </details>
+      <LearnedStyleSection where="short" />
       <div className="row" style={{ marginTop: 8 }}>
         <button className="btn big" disabled={!ready} onClick={() => void runManualShortWithAnalysis()} data-testid="manual-short" title="Chọn đoạn ngẫu nhiên có kiểm soát, chạy offline">
           <Shuffle size={16} /> Chuyển Short thủ công

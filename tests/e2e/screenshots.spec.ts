@@ -1,7 +1,7 @@
 // Captures the main UI states into docs/screenshots (run: npx playwright test screenshots).
 import { test } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
-import { loadFixture, runAnalysis } from './helpers';
+import { loadFixture, runAnalysis, openStyleLearn } from './helpers';
 
 const DIR = 'docs/screenshots';
 
@@ -116,7 +116,7 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
   await page.getByTestId('cut-close').click();
 
   // 2.3.6: "AI học phong cách"
-  await page.getByTestId('style-learn').click();
+  await openStyleLearn(page);
   await page.getByTestId('style-name').fill('Zoom mỗi 2 giây');
   await page.setInputFiles('[data-testid=style-file-input]', 'tests/fixtures/zoom_12s.mp4');
   await page.getByTestId('style-result').waitFor({ timeout: 120_000 });
@@ -125,7 +125,7 @@ test('ảnh chụp màn hình các trạng thái chính', async ({ page }) => {
 
   // 2.3.8: "Áp dụng phong cách vào video đang dựng"
   await page.getByTestId('style-apply').click();
-  await page.getByTestId('style-applied').waitFor();
+  await page.getByTestId('toast-success').filter({ hasText: 'Đã áp dụng phong cách' }).last().waitFor();
   await page.evaluate(() => {
     (window as any).__pcgx.editor.setState({ toasts: [] });
     document.querySelector('[data-testid=style-apply-box]')?.scrollIntoView();

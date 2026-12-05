@@ -43,6 +43,8 @@ contextBridge.exposeInMainWorld('pcgx', {
   },
   makeProxy: (input: string) => invoke('tools:proxy', input),
   audioPost: (file: string, opts: unknown) => invoke('tools:audioPost', file, opts),
+  audioFxCopy: (file: string, opts: unknown) => invoke('tools:audioFxCopy', file, opts),
+  showItemInFolder: (file: string) => invoke('shell:showItemInFolder', file),
   updateState: () => invoke('update:state'),
   updateCheck: () => invoke('update:check'),
   updateDownload: () => invoke('update:download'),

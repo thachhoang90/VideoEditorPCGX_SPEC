@@ -137,6 +137,8 @@ function updateServer() {
   await win.getByTestId('opt-loudnorm').check();
   await win.getByTestId('opt-denoise').check();
   await win.screenshot({ path: 'test-results/v24-electron-export-dialog.png' });
+  // 2.4 E: no "Đã xuất video xong" dialog in this smoke (checked in electron-smoke-audio)
+  await win.evaluate(() => window.__pcgx.settings.getState().update({ askAfterExport: false }));
   await win.getByTestId('start-export').click();
   await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 240000 });
   const ex = await win.evaluate(() => window.__pcgx.actions.lastExport);
@@ -169,7 +171,9 @@ function updateServer() {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
     }, outHevc);
     await win.evaluate(() => window.__pcgx.actions.resetLastExport());
-    await win.evaluate(() => window.__pcgx.actions.exportVideo());
+    // 2.4 E: no "Đã xuất video xong" dialog in this smoke (checked in electron-smoke-audio)
+  await win.evaluate(() => window.__pcgx.settings.getState().update({ askAfterExport: false }));
+  await win.evaluate(() => window.__pcgx.actions.exportVideo());
     await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 120000 });
     const ph = probe(outHevc);
     check('HEVC: xuất được (đọc từ proxy)', ph.streams.includes('video:h264') && Math.abs(ph.duration - 3) < 0.3, ph);

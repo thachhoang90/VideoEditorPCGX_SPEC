@@ -294,11 +294,37 @@ function tailLines(s: string, n = 12): string {
  * copied; the file is replaced only when everything worked.
  */
 export async function audioPost(file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }): Promise<JobResult<{ before?: number; after?: number; truePeak?: number }>> {
+  if (!/\.(mp4|m4v|mov)$/i.test(file) || !(await exists(file))) return { ok: false, code: 'FAILED', message: 'File xuất không hợp lệ.' };
+  return processAudio(file, file, opts);
+}
+
+/**
+ * 2.4 E (việc 0): the source's own sound processed BEFORE the export (tab
+ * Âm thanh → Chuẩn hóa âm lượng / Lọc ồn giọng nói), so it can be heard in
+ * the preview. The result is a copy of the video (picture copied as is) with
+ * the processed sound, kept in the app's data folder and reused next time;
+ * preview and export both read it. The original file is never changed.
+ */
+export async function audioFxCopy(input: string, opts: { loudnorm: boolean; denoise: boolean }): Promise<JobResult<{ path: string; reused: boolean; before?: number; after?: number; truePeak?: number }>> {
+  const st = await fsp.stat(input).catch(() => null);
+  if (!st?.isFile()) return { ok: false, code: 'FAILED', message: `Không tìm thấy file "${input}".` };
+  if (!opts.loudnorm && !opts.denoise) return { ok: false, code: 'FAILED', message: 'Chưa chọn xử lý nào.' };
+  const dir = path.join(app.getPath('userData'), 'proxies');
+  await fsp.mkdir(dir, { recursive: true });
+  const tag = `${opts.denoise ? 'locon' : ''}${opts.loudnorm ? 'lufs14' : ''}`;
+  const out = path.join(dir, proxyFileName(input, st.size, st.mtimeMs).replace(/\.mp4$/i, `.${tag}.mp4`));
+  if (await exists(out)) return { ok: true, path: out, reused: true };
+  const r = await processAudio(input, out, { ...opts, audioBitrate: 192000 });
+  return r.ok ? { ok: true, path: out, reused: false, before: r.before, after: r.after, truePeak: r.truePeak } : r;
+}
+
+/** Loudness and / or noise filter on the sound of `input`, written to `output` (may be the same file). */
+async function processAudio(input: string, output: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }): Promise<JobResult<{ before?: number; after?: number; truePeak?: number }>> {
   jobCancelled = false;
   const ff = await findTool('ffmpeg');
   if (!ff.path) return { ok: false, code: 'NO_FFMPEG', message: 'Chưa có FFmpeg để xử lý âm thanh.' };
-  if (!/\.(mp4|m4v|mov)$/i.test(file) || !(await exists(file))) return { ok: false, code: 'FAILED', message: 'File xuất không hợp lệ.' };
-  const tmp = `${file.replace(/\.[^.]+$/, '')}.pcgx-audio.mp4`;
+  const file = input;
+  const tmp = `${output.replace(/\.[^.]+$/, '')}.pcgx-audio.mp4`;
   const cancelled = async (): Promise<JobResult<{ before?: number; after?: number; truePeak?: number }>> => {
     await fsp.rm(tmp, { force: true }).catch(() => {});
     return { ok: false, code: 'CANCELLED', message: 'Đã hủy.' };
@@ -342,7 +368,7 @@ export async function audioPost(file: string, opts: { loudnorm: boolean; denoise
         truePeak = parseTruePeak(c.err) ?? undefined;
       }
     }
-    await fsp.rename(tmp, file);
+    await fsp.rename(tmp, output);
     progress('audio', 1);
     return { ok: true, before, after, truePeak };
   } catch (e) {

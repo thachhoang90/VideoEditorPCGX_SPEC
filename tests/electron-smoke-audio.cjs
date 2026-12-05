@@ -121,6 +121,8 @@ function duckDepth(x) {
       dialog.showSaveDialog = async () => ({ canceled: false, filePath: p });
     }, out);
     await win.evaluate(() => window.__pcgx.actions.resetLastExport());
+    // 2.4 E: the "Đã xuất video xong" dialog is checked on the first export only
+    await win.evaluate((a) => window.__pcgx.settings.getState().update({ askAfterExport: a }), !!opts.ask);
     await win.getByTestId('open-export').click();
     await win.getByTestId('res-720').click();
     await win.getByTestId('opt-loudnorm').setChecked(!!opts.loudnorm);
@@ -129,17 +131,29 @@ function duckDepth(x) {
     await win.getByTestId('start-export').click();
     await win.waitForFunction(() => window.__pcgx.actions.lastExport !== null, null, { timeout: 240000 });
     const ex = await win.evaluate(() => window.__pcgx.actions.lastExport);
-    return { out, ex, wallMs: Date.now() - t0 };
+    const wallMs = Date.now() - t0;
+    let dialog = null;
+    if (opts.ask) {
+      await win.getByTestId('export-done').waitFor({ timeout: 20000 });
+      dialog = { text: await win.getByTestId('export-done').innerText(), open: await win.getByTestId('choice-open').isVisible() };
+      await win.getByTestId('choice-back').click();
+      await win.getByTestId('export-done').waitFor({ state: 'detached', timeout: 5000 });
+    }
+    return { out, ex, wallMs, dialog };
   };
 
   // ---- 1. plain export: 12 s of the sample video, its own sound only ----
   await win.setInputFiles('[data-testid=file-input]', path.resolve('tests/fixtures/sample_3min.mp4'));
   await win.waitForFunction(() => window.__pcgx?.editor.getState().sourceStatus === 'ready', null, { timeout: 60000 });
+  // 2.4 E: new projects keep the video's ratio; this smoke measures the 9:16 output of stage D
+  await win.getByTestId('aspect-9:16').click();
   await win.evaluate(() => {
     const ed = window.__pcgx.editor;
     ed.getState().commit('test', (d) => ({ ...d, tracks: d.tracks.map((t) => (t.kind === 'video' ? { ...t, clips: [{ ...t.clips[0], sourceStart: 0, sourceEnd: 12, start: 0 }] } : t)) }));
   });
-  const plain = await exportTo('v24d-electron-plain.mp4', {});
+  const sourceUrl0 = await win.evaluate(() => window.__pcgx.editor.getState().sourceRef.url);
+  const plain = await exportTo('v24d-electron-plain.mp4', { ask: true });
+  check('2.4 E: xuất xong hiện hộp thoại "Mở thư mục chứa file" / "Về màn hình dựng" (có đường dẫn file)', !!plain.dialog && plain.dialog.open && plain.dialog.text.includes('v24d-electron-plain.mp4'), plain.dialog);
   check('Xuất thường (12 giây, chỉ tiếng gốc): có tiếng AAC, đúng thời lượng', plain.ex.hasAudio && Math.abs(plain.ex.duration - 12) < 0.3, { duration: plain.ex.duration, encodeMs: plain.ex.encodeMs });
 
   // ---- 2. + music (ducked) + sound effects ----
@@ -188,6 +202,39 @@ function duckDepth(x) {
   const d2 = duckDepth(decodeMono(loud.out));
   check('Sau chuẩn hóa vẫn hạ nhạc dưới giọng −12 dB ± 1,5', Math.abs(d2.depth + 12) <= 1.5, { depth: +d2.depth.toFixed(2) });
   check('Thời gian bước FFmpeg (đo + chuẩn hóa + kiểm tra)', true, { totalMs: loud.wallMs, encodeMs: loud.ex.encodeMs, ffmpegMs: loud.wallMs - loud.ex.encodeMs });
+
+  // ---- 4. 2.4 E: tab Âm thanh → process the video's own sound before exporting (preview = export) ----
+  const sample = path.resolve('tests/fixtures/sample_3min.mp4');
+  const sampleSize = fs.statSync(sample).size;
+  await win.getByTestId('tab-audio').click();
+  await win.getByTestId('fx-loudnorm').click();
+  await win.waitForFunction(() => !!window.__pcgx.editor.getState().doc.source.audioFx, null, { timeout: 240000 });
+  await win.waitForFunction((u0) => window.__pcgx.editor.getState().sourceRef.url !== u0, sourceUrl0, { timeout: 20000 });
+  const fx1 = await win.evaluate(() => window.__pcgx.editor.getState().doc.source.audioFx);
+  const Lfx = loudness(fx1.path);
+  check('Chuẩn hóa ở tab Âm thanh: bản sao −14 LUFS ± 1 trong thư mục dữ liệu, file gốc giữ nguyên, trình xem đọc bản sao', fx1.loudnorm && !fx1.denoise && /\.lufs14\.mp4$/.test(fx1.path) && Math.abs(Lfx.I + 14) <= 1 && fs.statSync(sample).size === sampleSize, { fx: fx1, ebur128: Lfx });
+  const status1 = await win.getByTestId('fx-status').innerText();
+  check('Tab Âm thanh báo đang nghe bản đã chuẩn hóa (trước → sau)', /chuẩn hóa/.test(status1) && /LUFS/.test(status1), status1);
+  // export with the same 12 s, music and sound effects muted, no FFmpeg step at the export: the gain is in the file
+  await win.evaluate(() => window.__pcgx.editor.getState().commit('test tắt nhạc', (d) => ({ ...d, tracks: d.tracks.map((t) => (t.kind === 'music' || t.kind === 'sfx' ? { ...t, muted: true } : t)) })));
+  const fxOut = await exportTo('v24e-electron-fx.mp4', {});
+  const gain = rmsDb(decodeMono(fxOut.out), 0.2, 1.3) - rmsDb(xp, 0.2, 1.3);
+  const want = fx1.after - fx1.before;
+  check('File xuất mang âm thanh đã chuẩn hóa ở tab Âm thanh (chênh so với bản thường = after − before ± 1 dB)', Math.abs(gain - want) <= 1, { gain: +gain.toFixed(2), want: +want.toFixed(2) });
+  // + noise filter, then undo / redo switch the file back and forth, both off = original
+  await win.getByTestId('fx-denoise').click();
+  await win.waitForFunction(() => window.__pcgx.editor.getState().doc.source.audioFx?.denoise === true, null, { timeout: 240000 });
+  const fx2 = await win.evaluate(() => window.__pcgx.editor.getState().doc.source.audioFx.path);
+  await win.evaluate(() => window.__pcgx.editor.getState().undo());
+  await win.waitForTimeout(1500);
+  const afterUndo = await win.evaluate(() => ({ fx: window.__pcgx.editor.getState().doc.source.audioFx?.path, url: window.__pcgx.editor.getState().sourceRef.url }));
+  check('Lọc ồn thêm vào: bản sao mới (lọc ồn + chuẩn hóa); Hoàn tác trở lại bản chỉ chuẩn hóa', /\.loconlufs14\.mp4$/.test(fx2) && afterUndo.fx === fx1.path, { fx2, afterUndo: afterUndo.fx });
+  await win.getByTestId('fx-loudnorm').click();
+  await win.waitForFunction(() => !window.__pcgx.editor.getState().doc.source.audioFx, null, { timeout: 20000 });
+  await win.waitForTimeout(1500);
+  const offStatus = await win.getByTestId('fx-status').innerText();
+  check('Tắt cả hai: về âm thanh gốc', /âm thanh gốc/.test(offStatus), offStatus);
+  await win.screenshot({ path: 'test-results/v24e-electron-audio-fx.png' });
   check('Không có lỗi console', consoleErrors.length === 0, consoleErrors.slice(0, 3));
 
   await app.close();

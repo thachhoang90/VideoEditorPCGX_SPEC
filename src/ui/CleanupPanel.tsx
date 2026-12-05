@@ -15,6 +15,7 @@ import { mockMode } from '../ai/mock';
 import { engine } from '../media/player';
 import { hideTip, showTip } from './tooltip';
 import { InfoButton } from './InfoButton';
+import { LearnedStyleSection } from './LearnedStyle';
 import type { ShortSettings, SmoothKind } from '../core/types';
 
 export function CleanupPanel() {
@@ -75,6 +76,7 @@ export function CleanupPanel() {
           Giữ {num(opts.pad)} giây quanh lời nói khi cắt khoảng lặng cho tự nhiên. Điểm cắt được dời vào chỗ âm thanh lặng nhất gần đó, không cắt vào giữa từ. Có thể Hoàn tác (Ctrl+Z) sau khi chạy.
         </p>
       </details>
+      <LearnedStyleSection where="edit" />
 
       <div className="field smooth-box">
         <span className="field-label row">

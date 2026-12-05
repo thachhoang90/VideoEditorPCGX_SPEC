@@ -38,6 +38,7 @@ import { geminiJson, transcribeWithGemini } from './aiActions';
 import { askChoice } from './choice';
 import { requestConsent, type ConsentItem } from './consent';
 import { setDialog, startTask, toast, useEditor } from './store';
+import { announceLearnedStyle, withLearnedStyle } from './learnedStyleActions';
 
 export const CLEANUP_TASK = 'Tối ưu video có thoại';
 
@@ -244,7 +245,8 @@ export async function runSpeechCleanup(): Promise<void> {
       removed = r.removed;
       madeSubs = r.madeSubs;
       smoothed = opts.smooth === 'none' ? 0 : jumpCutCount(mainClips(r.doc));
-      return r.doc;
+      // 2.4 E (việc 0): the ticked parts of the learnt style, same undo step
+      return withLearnedStyle(r.doc, words);
     });
     useEditor.setState({ selection: null });
     engine.pause();
@@ -256,6 +258,7 @@ export async function runSpeechCleanup(): Promise<void> {
       undefined,
       9000,
     );
+    announceLearnedStyle();
   } catch (e) {
     if ((e as DOMException)?.name === 'AbortError') toast('info', 'Đã hủy tối ưu video.');
     else toast('error', `Tối ưu video thất bại: ${maskSecrets((e as Error).message ?? String(e))}`);

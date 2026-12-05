@@ -1,5 +1,5 @@
 // Project defaults and .timeline.json (de)serialisation with validation.
-import { DEFAULT_ASPECT } from '../config/aspects';
+import { DEFAULT_ASPECT, frameRatio, SOURCE_ASPECT_ID } from '../config/aspects';
 import type {
   AnalysisCache,
   AudioClip,
@@ -26,6 +26,7 @@ import type {
   Track,
   Transcript,
   UserFontRef,
+  SourceAudioFx,
 } from './types';
 import { PROJECT_SCHEMA_VERSION } from './types';
 import { clampSpeed, packTrack, uid } from './timeline';
@@ -34,6 +35,8 @@ import { clampLen, isSfxKind, MAX_SFX_SEED } from './sfx';
 import { normalizeDuck } from './duck';
 import { clampPose, DEFAULT_OVERLAY_STYLE, MAX_OVERLAY_ROWS, resolveOverlayRows } from './overlay';
 import { normalizeTheme } from '../graphics/theme';
+import { parseLearnedStyle } from './styleApply';
+import { SUB_POS_MAX, SUB_POS_MIN } from './overlays';
 
 export function newProject(name = 'Dự án mới'): ProjectDoc {
   return {
@@ -57,6 +60,26 @@ export function newProject(name = 'Dự án mới'): ProjectDoc {
     },
     aiOptions: [],
   };
+}
+
+/**
+ * 2.4 E: with the "Gốc" aspect the output ratio follows the loaded video
+ * (16:9 placeholder until there is one). Call wherever the source changes.
+ */
+export function withSourceAspect(doc: ProjectDoc): ProjectDoc {
+  if (doc.aspect.preset !== SOURCE_ASPECT_ID || !doc.source || !(doc.source.width > 0 && doc.source.height > 0)) return doc;
+  const r = frameRatio(doc.source.width, doc.source.height);
+  if (r.w === doc.aspect.w && r.h === doc.aspect.h) return doc;
+  return { ...doc, aspect: { preset: SOURCE_ASPECT_ID, w: r.w, h: r.h } };
+}
+
+/**
+ * A short is a vertical video: "Chuyển Short" on a landscape video with the
+ * "Gốc" ratio switches the frame to 9:16 (other ratios are the user's choice).
+ */
+export function withShortAspect(doc: ProjectDoc): ProjectDoc {
+  if (doc.aspect.preset !== SOURCE_ASPECT_ID || !doc.source || doc.source.height >= doc.source.width) return doc;
+  return { ...doc, aspect: { preset: '9:16', w: 9, h: 16 } };
 }
 
 export function serializeProject(doc: ProjectDoc, analysis?: AnalysisCache, transcript?: Transcript): string {
@@ -207,43 +230,44 @@ export function parseProject(text: string): ProjectFile {
         case 'video':
           // ≤ 2.2.5 always packed the track ("magnetic: true"): its clips are back to
           // back anyway, so open it with "Hút dính" off like every new project.
-          tracks.push({ id, kind: 'video', name: name || 'Video chính', magnetic: version >= 3 ? t.magnetic === true : false, muted: !!t.muted, clips: list.map((c, ci) => parseClip(c, ci, duration)) });
+          tracks.push({ id, ...locked(t), kind: 'video', name: name || 'Video chính', magnetic: version >= 3 ? t.magnetic === true : false, muted: !!t.muted, clips: list.map((c, ci) => parseClip(c, ci, duration)) });
           break;
         case 'audio':
-          tracks.push({ id, kind: 'audio', name: name || 'Âm thanh gốc', linkedTrackId: typeof t.linkedTrackId === 'string' ? t.linkedTrackId : 'v1', muted: !!t.muted, clips: [] });
+          tracks.push({ id, ...locked(t), kind: 'audio', name: name || 'Âm thanh gốc', linkedTrackId: typeof t.linkedTrackId === 'string' ? t.linkedTrackId : 'v1', muted: !!t.muted, clips: [] });
           break;
         case 'music':
-          tracks.push({ id, kind: 'music', name: name || 'Âm thanh thêm', muted: !!t.muted, clips: list.map(parseAudioClip).filter((c): c is AudioClip => !!c) });
+          tracks.push({ id, ...locked(t), kind: 'music', name: name || 'Âm thanh thêm', muted: !!t.muted, clips: list.map(parseAudioClip).filter((c): c is AudioClip => !!c) });
           break;
         case 'sfx': {
           // 2.4 D: overlapping sounds of one row are moved to free rows (below)
           const clips = list.map(parseSfxClip).filter((c): c is SfxClip => !!c);
-          tracks.push({ id, kind: 'sfx', name: name || 'Tiếng hiệu ứng', muted: !!t.muted, clips: clips.sort((a, b) => a.start - b.start) });
+          tracks.push({ id, ...locked(t), kind: 'sfx', name: name || 'Tiếng hiệu ứng', muted: !!t.muted, clips: clips.sort((a, b) => a.start - b.start) });
           break;
         }
         case 'image': {
           let clips = list.map(parseImageClip).filter((c): c is ImageClip => !!c);
           // Files from ≤ 1.2.3 have no rows: stack overlapping images automatically.
           if (list.some((c) => c && typeof c === 'object' && typeof c.row !== 'number')) clips = assignImageRows(clips);
-          tracks.push({ id, kind: 'image', name: name || 'Ảnh', hidden: !!t.hidden, clips });
+          tracks.push({ id, ...locked(t), kind: 'image', name: name || 'Ảnh', hidden: !!t.hidden, clips });
           break;
         }
         case 'overlay': {
           // 2.4: overlapping overlays of one row are moved to free rows
           let clips = list.map(parseOverlayClip).filter((c): c is OverlayClip => !!c);
           clips = resolveOverlayRows(clips, clips.map((c) => c.id));
-          tracks.push({ id, kind: 'overlay', name: name || 'Video phủ', muted: !!t.muted, hidden: !!t.hidden, clips: clips.sort((a, b) => a.start - b.start) });
+          tracks.push({ id, ...locked(t), kind: 'overlay', name: name || 'Video phủ', muted: !!t.muted, hidden: !!t.hidden, clips: clips.sort((a, b) => a.start - b.start) });
           break;
         }
         case 'graphic': {
           // 2.4 B: overlapping graphics of one row are moved to free rows (below)
           const clips = list.map(parseGraphicClip).filter((c): c is GraphicClip => !!c);
-          tracks.push({ id, kind: 'graphic', name: name || 'Đồ họa', hidden: !!t.hidden, clips: clips.sort((a, b) => a.start - b.start) });
+          tracks.push({ id, ...locked(t), kind: 'graphic', name: name || 'Đồ họa', hidden: !!t.hidden, clips: clips.sort((a, b) => a.start - b.start) });
           break;
         }
         case 'subtitle':
           tracks.push({
             id,
+            ...locked(t),
             kind: 'subtitle',
             name: name || 'Phụ đề',
             hidden: !!t.hidden,
@@ -292,12 +316,14 @@ export function parseProject(text: string): ProjectFile {
           path: typeof src.path === 'string' ? src.path : undefined,
           proxyPath: typeof src.proxyPath === 'string' && src.proxyPath ? src.proxyPath : undefined,
           lastModified: typeof src.lastModified === 'number' ? src.lastModified : undefined,
+          ...parseAudioFx(src.audioFx),
         }
       : null,
+    // ≤ v8 files without "aspect" meant 9:16 (the default then); v9 defaults to the video's own ratio
     aspect: {
-      preset: str(migrated.aspect?.preset, base.aspect.preset),
-      w: Math.max(0.1, num(migrated.aspect?.w, 'aspect.w', base.aspect.w)),
-      h: Math.max(0.1, num(migrated.aspect?.h, 'aspect.h', base.aspect.h)),
+      preset: str(migrated.aspect?.preset, version < 9 ? '9:16' : base.aspect.preset),
+      w: Math.max(0.1, num(migrated.aspect?.w, 'aspect.w', version < 9 && !migrated.aspect ? 9 : base.aspect.w)),
+      h: Math.max(0.1, num(migrated.aspect?.h, 'aspect.h', version < 9 && !migrated.aspect ? 16 : base.aspect.h)),
     },
     tracks,
     assets,
@@ -327,7 +353,21 @@ export function parseProject(text: string): ProjectFile {
   if (typeof migrated.styleKit === 'string' && /^[a-z0-9-]{1,40}$/.test(migrated.styleKit)) file.styleKit = migrated.styleKit;
   const audio = parseAudioSettings(migrated.audio);
   if (audio) file.audio = audio;
-  return file;
+  const learned = parseLearnedStyle(migrated.learnedStyle);
+  if (learned) file.learnedStyle = learned;
+  return withSourceAspect(file) as ProjectFile;
+}
+
+/** 2.4 E (v9): sound of the source processed in the tab Âm thanh (desktop). */
+function parseAudioFx(v: any): { audioFx?: SourceAudioFx } {
+  if (!v || typeof v !== 'object' || typeof v.path !== 'string' || !v.path || (v.loudnorm !== true && v.denoise !== true)) return {};
+  const lufs = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x > -90 && x < 10 ? x : undefined);
+  return { audioFx: { loudnorm: v.loudnorm === true, denoise: v.denoise === true, path: v.path, ...(lufs(v.before) !== undefined ? { before: lufs(v.before) } : {}), ...(lufs(v.after) !== undefined ? { after: lufs(v.after) } : {}) } };
+}
+
+/** 2.4 E (v9): a locked lane cannot be selected, dragged, trimmed or dropped on. */
+function locked(t: any): { locked?: true } {
+  return t?.locked === true ? { locked: true } : {};
 }
 
 /**
@@ -461,6 +501,11 @@ function parseSubtitleStyle(v: any): SubtitleStyle {
   if (!PRESETS.includes(st.preset as SubtitlePreset)) delete st.preset;
   if (st.accent !== undefined && !(typeof st.accent === 'string' && HEX.test(st.accent))) delete st.accent;
   for (const k of ['font', 'emphFont'] as const) if (st[k] !== undefined && !(typeof st[k] === 'string' && st[k]!.trim() && st[k]!.length <= 80)) delete st[k];
+  // 2.4 E (việc 0): horizontal position from dragging the subtitle on the preview
+  if (st.posX !== undefined) {
+    if (typeof st.posX === 'number' && Number.isFinite(st.posX)) st.posX = Math.min(SUB_POS_MAX, Math.max(SUB_POS_MIN, st.posX));
+    else delete st.posX;
+  }
   return st;
 }
 

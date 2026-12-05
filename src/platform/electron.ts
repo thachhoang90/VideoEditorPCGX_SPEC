@@ -123,6 +123,10 @@ export interface PcgxBridge {
   makeProxy(input: string): Promise<ToolJobResult<{ path: string; reused: boolean }>>;
   /** Exported file: loudness normalisation (−14 LUFS, 2 passes) and / or voice noise reduction, in place. */
   audioPost(file: string, opts: { loudnorm: boolean; denoise: boolean; audioBitrate: number }): Promise<ToolJobResult<{ before?: number; after?: number; truePeak?: number }>>;
+  /** 2.4 E: copy of the video with its sound processed (tab Âm thanh), reused when it exists. */
+  audioFxCopy?(file: string, opts: { loudnorm: boolean; denoise: boolean }): Promise<ToolJobResult<{ path: string; reused: boolean; before?: number; after?: number; truePeak?: number }>>;
+  /** 2.4 E: open the folder of a file with the file selected (after an export). */
+  showItemInFolder?(file: string): Promise<void>;
   updateState(): Promise<AppUpdateState>;
   updateCheck(): Promise<AppUpdateState>;
   updateDownload(): Promise<AppUpdateState>;

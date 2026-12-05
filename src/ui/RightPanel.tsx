@@ -763,6 +763,9 @@ function SubtitleTools({ compact }: { compact?: boolean }) {
       <SubtitlePresetTools />
       <SliderField label={`Cỡ chữ: ${Math.round(style.size * 1000) / 10}% chiều cao`} min={0.025} max={0.1} step={0.001} value={style.size} onLive={(v) => setStyle({ size: v }, true)} commitLabel="Đổi cỡ chữ phụ đề" />
       <SliderField label={`Vị trí dọc: ${Math.round(style.posY * 100)}%`} min={0.05} max={0.95} step={0.005} value={style.posY} onLive={(v) => setStyle({ posY: v }, true)} commitLabel="Đổi vị trí phụ đề" />
+      {/* 2.4 E (việc 0): also set by dragging the subtitle on the preview */}
+      <SliderField label={`Vị trí ngang: ${Math.round((style.posX ?? 0.5) * 100)}%${(style.posX ?? 0.5) === 0.5 ? ' (giữa)' : ''}`} min={0.05} max={0.95} step={0.005} value={style.posX ?? 0.5} onLive={(v) => setStyle({ posX: Math.abs(v - 0.5) < 0.01 ? 0.5 : v }, true)} commitLabel="Đổi vị trí ngang phụ đề" />
+      <p className="hint" style={{ marginTop: -4 }}>Có thể bấm vào phụ đề trên khung xem trước để kéo vị trí, kéo góc để đổi cỡ chữ.</p>
       <div className="row wrap" style={{ marginBottom: 8 }}>
         <label className="row small">
           <input type="checkbox" checked={style.outline} onChange={(e) => setStyle({ outline: e.target.checked }, false)} /> Viền chữ

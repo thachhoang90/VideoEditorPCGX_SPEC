@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ffprobe, loadFixture, mockSavePicker, pullSavedFile, state } from './helpers';
+import { ffprobe, loadFixture, mockSavePicker, pullSavedFile, state, openStyleLearn } from './helpers';
 
 // the author line follows package.json (the version is chosen by the owner)
 const AUTHOR_LINE = `V${JSON.parse(readFileSync(resolve('package.json'), 'utf8')).version} by ThachHoang`;
@@ -246,7 +246,7 @@ test.describe('2.3.6', () => {
   test('AI học phong cách (file trên máy, provider giả): đo zoom giật, bảng tóm tắt, lưu .style.json, áp dụng kiểu phụ đề', async ({ page }) => {
     await page.goto('/?norestore&mockAI=1');
     await page.evaluate(() => (window as any).__pcgx.settings.getState().update({ consent: { elevenlabs: true, google: true } }));
-    await page.getByTestId('style-learn').click();
+    await openStyleLearn(page);
     await expect(page.getByTestId('style-url')).toBeDisabled(); // web build: YouTube download unavailable
     await page.getByTestId('style-name').fill('Zoom mỗi 2 giây');
     await page.setInputFiles('[data-testid=style-file-input]', ZOOM);
@@ -268,10 +268,12 @@ test.describe('2.3.6', () => {
     // 2.3.8: "Áp dụng phong cách vào video" (here: only the subtitle part) needs a video on the timeline
     await page.keyboard.press('Escape');
     await loadFixture(page);
-    await page.getByTestId('style-learn').click();
+    await openStyleLearn(page);
     await page.setInputFiles('[data-testid=style-open-input]', saved);
     await expect(page.getByTestId('style-apply-box')).toBeVisible();
-    for (const k of ['pacing', 'zoom', 'transitions', 'shake', 'broll', 'music']) {
+    // 2.4 E (việc 0): no "Nhịp cắt" any more
+    await expect(page.getByTestId('style-opt-pacing')).toHaveCount(0);
+    for (const k of ['zoom', 'transitions', 'shake', 'broll', 'music']) {
       const box = page.getByTestId(`style-opt-${k}`);
       if (await box.isChecked()) await box.uncheck();
     }

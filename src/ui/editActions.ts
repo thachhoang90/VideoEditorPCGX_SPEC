@@ -10,6 +10,7 @@ import { useEditor, toast, select, selectionMap, selectMap, type SelKind } from 
 import { deleteSelection, groupSelection, selCount, ungroupSelection } from '../core/groups';
 import { setMagnetic, isMagnetic } from '../core/timeline';
 import { usePlayback } from '../state/playback';
+import { isLaneLocked, LANE_LOCK_LABEL, setLaneLock } from '../core/locks';
 
 const KIND_LABEL: Record<SelKind, string> = { video: 'đoạn', audio: 'đoạn âm thanh', music: 'đoạn âm thanh thêm', image: 'ảnh', subtitle: 'phụ đề', overlay: 'video phủ', graphic: 'đồ họa', sfx: 'tiếng hiệu ứng' };
 
@@ -28,6 +29,10 @@ export function splitAtPlayhead(): void {
       });
       return;
     }
+  }
+  if (isLaneLocked(st.doc, 'video')) {
+    toast('info', 'Làn Video đang khóa: bấm biểu tượng ổ khóa ở đầu làn để mở rồi tách.');
+    return;
   }
   const { doc: next, newId } = splitAt(st.doc, t);
   if (next === st.doc) {
@@ -92,6 +97,10 @@ export function deleteSelected(): void {
   const st = useEditor.getState();
   let sel = st.selection;
   if (!sel) {
+    if (isLaneLocked(st.doc, 'video')) {
+      toast('info', 'Làn Video đang khóa: bấm biểu tượng ổ khóa ở đầu làn để mở rồi xóa.');
+      return;
+    }
     const loc = locate(st.doc, usePlayback.getState().time);
     if (loc) sel = { kind: 'video', ids: [loc.clip.id] };
   }
@@ -197,6 +206,25 @@ export function ungroupSelected(): void {
 export function toggleMagnet(): void {
   const st = useEditor.getState();
   const on = !isMagnetic(st.doc);
+  if (on && isLaneLocked(st.doc, 'video')) {
+    toast('info', 'Làn Video đang khóa: bật hút dính sẽ dời các đoạn video, hãy mở khóa trước.');
+    return;
+  }
   st.commit(on ? 'Bật hút dính' : 'Tắt hút dính', (d) => setMagnetic(d, on));
   toast('info', on ? 'Hút dính bật: các đoạn video dồn liền nhau, xóa/cắt sẽ tự lấp khoảng trống.' : 'Hút dính tắt: kéo đoạn video tự do, có thể để khoảng trống.');
+}
+
+/** 2.4 E: lock / unlock a lane (the lock is saved with the project). */
+export function toggleLaneLock(lane: SelKind): void {
+  const st = useEditor.getState();
+  const on = !isLaneLocked(st.doc, lane);
+  st.commit(on ? `Khóa làn ${LANE_LOCK_LABEL[lane]}` : `Mở khóa làn ${LANE_LOCK_LABEL[lane]}`, (d) => setLaneLock(d, lane, on));
+  if (on) {
+    // what was selected in that lane stays where it is
+    const m = selectionMap(useEditor.getState().selection);
+    if (m[lane]?.length) {
+      delete m[lane];
+      selectMap(m, useEditor.getState().selection?.kind);
+    }
+  }
 }

@@ -291,7 +291,7 @@ describe('canvas layouts', () => {
 describe('schema v7', () => {
   it('saves and reads the theme, the kit and kit transitions; bad values are dropped', () => {
     const d = applyKit(project(), kitById('kem-cam-serif')!).doc;
-    expect(PROJECT_SCHEMA_VERSION).toBe(8);
+    expect(PROJECT_SCHEMA_VERSION).toBe(9);
     const f = parseProject(JSON.stringify({ ...d, app: 'video-editor-pcgx', savedAt: 'x' }));
     expect(f.theme).toEqual(kitById('kem-cam-serif')!.theme);
     expect(f.styleKit).toBe('kem-cam-serif');
@@ -303,7 +303,7 @@ describe('schema v7', () => {
   it('v6 files open with the stage B look (no theme, no kit)', () => {
     const v6 = { version: 6, name: 'cũ', tracks: [{ id: 'v1', kind: 'video', clips: [] }, { id: 'g', kind: 'graphic', clips: [{ id: 'a', templateId: 'chu', start: 0, duration: 2, params: { text: 'ok', hlColor: '#F2E36B' } }] }] };
     const f = parseProject(JSON.stringify(v6));
-    expect(f.version).toBe(8);
+    expect(f.version).toBe(9);
     expect(f.theme).toBeUndefined();
     expect(f.styleKit).toBeUndefined();
     expect(items(f, 'graphic')[0].params.hlColor).toBe('#F2E36B');

@@ -1,8 +1,11 @@
 // Timeline: ruler + lanes (video, crop keyframes, original audio, added audio,
 // 2.4: "Video phủ" overlays, images, 2.4 B: "Đồ họa" graphics, 2.4 D: "Tiếng hiệu ứng", subtitles). Multi-selection: click, Ctrl/Cmd+click (toggle),
 // Shift+click (range), drag on empty space (marquee), Ctrl+A.
+// 2.4 E: laid out like CapCut — the free lanes stack upwards (subtitles on
+// top) and Video / Khung / Âm thanh gốc stay pinned at the bottom of the
+// panel while the lanes above scroll; every lane has a lock.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Copy, Magnet, Scissors, Trash, ZoomIn, ZoomOut, Maximize2, Volume2, VolumeX, Film, Crop, Music, Image as ImageIcon, Captions, Plus, EyeOff, Crosshair, Group, Ungroup, Layers, Sparkles, AudioLines, Link2 } from 'lucide-react';
+import { Copy, Magnet, Scissors, Trash, ZoomIn, ZoomOut, Maximize2, Volume2, VolumeX, Film, Crop, Music, Image as ImageIcon, Captions, Plus, EyeOff, Crosshair, Group, Ungroup, Layers, Sparkles, AudioLines, Link2, Lock, LockOpen } from 'lucide-react';
 import { clickSelect, select, selectionMap, selectItem, useEditor, type SelKind } from '../../state/store';
 import { usePlayback } from '../../state/playback';
 import { engine } from '../../media/player';
@@ -19,7 +22,9 @@ import type { AudioClip, Clip, GraphicClip, ImageClip, OverlayClip, ProjectDoc, 
 import { soundLabel, trimSfx } from '../../core/sfx';
 import { addSfxAt, SFX_DND_TYPE, useSounds } from '../../state/soundActions';
 import { hideTip, showTip } from '../tooltip';
-import { deleteSelected, duplicateSelected, groupSelected, splitAtPlayhead, toggleMagnet, ungroupSelected } from '../editActions';
+import { deleteSelected, duplicateSelected, groupSelected, splitAtPlayhead, toggleLaneLock, toggleMagnet, ungroupSelected } from '../editActions';
+import { isLaneLocked, LANE_LOCK_LABEL, lockedKinds } from '../../core/locks';
+import { toast } from '../../state/store';
 import { ClipThumbs, ClipWave, DuckLine, MusicWave, SfxWave } from './ClipMedia';
 import { useDuck } from '../../state/audioActions';
 import { duckSettings, isDucked } from '../../core/duck';
@@ -48,11 +53,16 @@ interface LaneDef {
   kind: LaneKind;
   h: number;
   label: string;
+  /** Video / Khung / Âm thanh gốc: pinned at the bottom of the panel. */
+  pinned: boolean;
 }
 interface Layout {
   lanes: LaneDef[];
   tops: Record<LaneKind, number>;
   totalH: number;
+  /** Top of the pinned block (first pinned lane) and its height (lanes + bottom space). */
+  pinTop: number;
+  pinH: number;
   /** Rows shown in the image lane (rows in use + one empty row to drag into). */
   imageRows: number;
   /** Same for the "Video phủ" lane. */
@@ -63,25 +73,61 @@ interface Layout {
   sfxRows: number;
 }
 
-function buildLayout(imageRows: number, overlayRows: number, graphicRows: number, sfxRows: number): Layout {
-  const lanes: LaneDef[] = [
-    { kind: 'video', h: 56, label: 'Video' },
-    { kind: 'kf', h: 16, label: 'Khung' },
-    { kind: 'audio', h: 36, label: 'Âm thanh gốc' },
-    { kind: 'music', h: 36, label: 'Âm thanh thêm' },
-    { kind: 'sfx', h: sfxRows > 1 ? sfxRows * SFX_ROW_H : 26, label: 'Tiếng hiệu ứng' },
-    { kind: 'overlay', h: overlayRows > 1 ? overlayRows * OV_ROW_H : 34, label: 'Video phủ' },
-    { kind: 'image', h: imageRows > 1 ? imageRows * IMG_ROW_H : 30, label: 'Ảnh' },
-    { kind: 'graphic', h: graphicRows > 1 ? graphicRows * GR_ROW_H : 30, label: 'Đồ họa' },
-    { kind: 'subtitle', h: 30, label: 'Phụ đề' },
-  ];
+/** Lanes above the pinned block, top to bottom (CapCut: text on top, the main track at the bottom). */
+const UPPER_LANES: LaneKind[] = ['subtitle', 'graphic', 'image', 'overlay', 'sfx', 'music'];
+const PINNED_LANES: LaneKind[] = ['video', 'kf', 'audio'];
+const BOTTOM_PAD = 6;
+const LANE_LABEL: Record<LaneKind, string> = {
+  video: 'Video',
+  kf: 'Khung',
+  audio: 'Âm thanh gốc',
+  music: 'Âm thanh thêm',
+  sfx: 'Tiếng hiệu ứng',
+  overlay: 'Video phủ',
+  image: 'Ảnh',
+  graphic: 'Đồ họa',
+  subtitle: 'Phụ đề',
+};
+
+/**
+ * Lane positions in content coordinates. When the lanes are shorter than the
+ * panel, the empty space goes on top (lanes sit on the pinned block); when
+ * they are taller, the pinned block follows the bottom edge of the view
+ * (`scrollTop + viewH`) and covers the lanes scrolling behind it.
+ */
+function buildLayout(imageRows: number, overlayRows: number, graphicRows: number, sfxRows: number, viewH = 0, scrollTop = 0): Layout {
+  const hOf: Record<LaneKind, number> = {
+    video: 56,
+    kf: 16,
+    audio: 36,
+    music: 36,
+    sfx: sfxRows > 1 ? sfxRows * SFX_ROW_H : 26,
+    overlay: overlayRows > 1 ? overlayRows * OV_ROW_H : 34,
+    image: imageRows > 1 ? imageRows * IMG_ROW_H : 30,
+    graphic: graphicRows > 1 ? graphicRows * GR_ROW_H : 30,
+    subtitle: 30,
+  };
+  const lanes: LaneDef[] = [...UPPER_LANES, ...PINNED_LANES].map((kind) => ({ kind, h: hOf[kind], label: LANE_LABEL[kind], pinned: PINNED_LANES.includes(kind) }));
+  const upperH = UPPER_LANES.reduce((a, k) => a + hOf[k] + GAP, 0);
+  const pinLanesH = PINNED_LANES.reduce((a, k) => a + hOf[k] + GAP, 0);
+  const naturalH = RULER_H + GAP + upperH + pinLanesH + BOTTOM_PAD;
+  const extra = Math.max(0, viewH - naturalH);
+  const totalH = naturalH + extra;
+  const pinH = pinLanesH + BOTTOM_PAD;
+  const natural = totalH - pinH;
+  const pinTop = viewH > 0 ? Math.min(natural, Math.max(scrollTop + viewH - pinH, scrollTop + RULER_H + GAP)) : natural;
   const tops = {} as Record<LaneKind, number>;
-  let y = RULER_H + GAP;
-  for (const l of lanes) {
-    tops[l.kind] = y;
-    y += l.h + GAP;
+  let y = RULER_H + GAP + extra;
+  for (const k of UPPER_LANES) {
+    tops[k] = y;
+    y += hOf[k] + GAP;
   }
-  return { lanes, tops, totalH: y + 6, imageRows, overlayRows, graphicRows, sfxRows };
+  y = pinTop;
+  for (const k of PINNED_LANES) {
+    tops[k] = y;
+    y += hOf[k] + GAP;
+  }
+  return { lanes, tops, totalH, pinTop, pinH, imageRows, overlayRows, graphicRows, sfxRows };
 }
 
 function laneH(layout: Layout, kind: LaneKind): number {
@@ -89,7 +135,12 @@ function laneH(layout: Layout, kind: LaneKind): number {
 }
 
 function laneAt(layout: Layout, y: number): LaneKind | null {
-  for (const l of layout.lanes) if (y >= layout.tops[l.kind] - GAP / 2 && y < layout.tops[l.kind] + l.h + GAP / 2) return l.kind;
+  // the pinned block lies over the lanes scrolling behind it: test it first
+  if (y >= layout.pinTop - GAP / 2) {
+    for (const l of layout.lanes) if (l.pinned && y >= layout.tops[l.kind] - GAP / 2 && y < layout.tops[l.kind] + l.h + GAP / 2) return l.kind;
+    return null;
+  }
+  for (const l of layout.lanes) if (!l.pinned && y >= layout.tops[l.kind] - GAP / 2 && y < layout.tops[l.kind] + l.h + GAP / 2) return l.kind;
   return null;
 }
 
@@ -112,11 +163,11 @@ export function Timeline() {
   const doc = useEditor((s) => s.doc);
   const selection = useEditor((s) => s.selection);
   const hasSource = useEditor((s) => !!s.doc.source);
-  const [view, setView] = useState({ left: 0, width: 800 });
+  const [view, setView] = useState({ left: 0, width: 800, top: 0, height: 0 });
   const [snapOn, setSnapOn] = useState(true);
   const [snapLine, setSnapLine] = useState<number | null>(null);
   const [marquee, setMarquee] = useState<{ x0: number; x1: number; y0: number; y1: number } | null>(null);
-  const [dropHint, setDropHint] = useState<{ lane: LaneKind; t: number; row: number } | null>(null);
+  const [dropHint, setDropHint] = useState<{ lane: LaneKind; t: number; row: number; locked?: boolean } | null>(null);
   // Rows are counted on the document at the start of a drag so the lane does
   // not grow under the pointer; one empty row stays on top to drag into.
   const rowDoc = useEditor((s) => s.gestureBase ?? s.doc);
@@ -128,18 +179,30 @@ export function Timeline() {
   const graphicRows = rowGraphics.length ? Math.min(MAX_GRAPHIC_ROWS, usedImageRows(rowGraphics) + 1) : 1;
   const rowSfx = items(rowDoc, 'sfx');
   const sfxRows = rowSfx.length ? Math.min(MAX_SFX_ROWS, usedImageRows(rowSfx) + 1) : 1;
-  const layout = buildLayout(imageRows, overlayRows, graphicRows, sfxRows);
+  const layout = buildLayout(imageRows, overlayRows, graphicRows, sfxRows, view.height, view.top);
   const layoutRef = useRef(layout);
   layoutRef.current = layout;
   const duration = timelineDuration(doc);
   const freeEnd = Math.max(0, ...(['music', 'sfx', 'overlay', 'image', 'graphic', 'subtitle'] as FreeKind[]).flatMap((k) => (items(doc, k) as FreeItem[]).map(itemEnd)));
   const contentW = Math.max(view.width, Math.max(duration, freeEnd) * pps + 240);
 
+  // 2.4 E: like CapCut the lanes are anchored at the bottom — the lanes next
+  // to the pinned Video lane stay in view; scroll up for the subtitles. The
+  // anchor holds until the user scrolls away from the bottom.
+  const anchoredRef = useRef(true);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el || !anchoredRef.current) return;
+    const bottom = el.scrollHeight - el.clientHeight;
+    if (bottom > 0 && Math.abs(el.scrollTop - bottom) > 1) el.scrollTop = bottom;
+  }, [layout.totalH, view.height]);
+
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const update = () => {
-      setView({ left: el.scrollLeft, width: el.clientWidth });
+      anchoredRef.current = el.scrollTop + el.clientHeight >= el.scrollHeight - 2;
+      setView({ left: el.scrollLeft, width: el.clientWidth, top: el.scrollTop, height: el.clientHeight });
       // lane names follow the lanes when the timeline scrolls vertically (many image rows)
       if (headersRef.current) headersRef.current.scrollTop = el.scrollTop;
     };
@@ -165,7 +228,7 @@ export function Timeline() {
   // the "Đồ họa" lane sits low in the timeline
   useEffect(() => {
     const onAdd = () =>
-      requestAnimationFrame(() => scrollRef.current?.querySelector('.free-item.graphic.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
+      requestAnimationFrame(() => scrollRef.current?.querySelector('.free-item.graphic.selected')?.scrollIntoView({ block: 'center', inline: 'nearest' }));
     window.addEventListener('pcgx:edit-graphic', onAdd);
     return () => window.removeEventListener('pcgx:edit-graphic', onAdd);
   }, []);
@@ -314,6 +377,14 @@ export function Timeline() {
     e.preventDefault();
     const p = contentXY(e.clientX, e.clientY);
     const lane = laneAt(layoutRef.current, p.y);
+    // 2.4 E: nothing can be dropped on a locked lane
+    const target: LaneKind | null = fx ? 'sfx' : tpl ? 'graphic' : lane;
+    const tk = target ? laneToSel(target) : null;
+    if (target && tk && isLaneLocked(useEditor.getState().doc, tk)) {
+      e.dataTransfer.dropEffect = 'none';
+      setDropHint({ lane: target, t: p.x / useEditor.getState().pxPerSec, row: 0, locked: true });
+      return;
+    }
     // 2.4 D: sound effects always go to the "Tiếng hiệu ứng" lane
     if (fx) {
       setDropHint({ lane: 'sfx', t: p.x / useEditor.getState().pxPerSec, row: lane === 'sfx' ? rowAt(layoutRef.current, 'sfx', p.y) : 0 });
@@ -327,6 +398,18 @@ export function Timeline() {
     setDropHint(lane ? { lane, t: p.x / useEditor.getState().pxPerSec, row: isRowLane(lane) ? rowAt(layoutRef.current, lane, p.y) : 0 } : null);
   };
   const onDrop = (e: React.DragEvent) => {
+    {
+      const p = contentXY(e.clientX, e.clientY);
+      const lane = laneAt(layoutRef.current, p.y);
+      const target: LaneKind | null = e.dataTransfer.types.includes(SFX_DND_TYPE) ? 'sfx' : e.dataTransfer.types.includes(GRAPHIC_DND_TYPE) ? 'graphic' : lane;
+      const tk = target ? laneToSel(target) : null;
+      if (tk && isLaneLocked(useEditor.getState().doc, tk)) {
+        e.preventDefault();
+        setDropHint(null);
+        lockedHint(tk);
+        return;
+      }
+    }
     const fxRaw = e.dataTransfer.getData(SFX_DND_TYPE);
     if (fxRaw) {
       e.preventDefault();
@@ -364,6 +447,7 @@ export function Timeline() {
   const sfxTrack = doc.tracks.find((t) => t.kind === 'sfx');
   const toggleTrack = (kind: 'audio' | 'music' | 'sfx' | 'overlay' | 'image' | 'graphic' | 'subtitle', prop: 'muted' | 'hidden', label: string) =>
     useEditor.getState().commit(label, (d) => ({ ...d, tracks: d.tracks.map((t) => (t.kind === kind ? { ...t, [prop]: !(t as unknown as Record<string, unknown>)[prop] } : t)) }));
+  const locks = lockedKinds(doc);
   const selMapNow = selectionMap(selection);
   const selLanes = Object.keys(selMapNow).length;
   const selCount = Object.values(selMapNow).reduce((n, ids) => n + (ids?.length ?? 0), 0);
@@ -434,16 +518,28 @@ export function Timeline() {
         <div
           className="track-headers"
           ref={headersRef}
-          style={{ paddingTop: RULER_H }}
           onWheel={(e) => {
             if (scrollRef.current) scrollRef.current.scrollTop += e.deltaY;
           }}
+          onScroll={(e) => {
+            // a header brought into view (keyboard focus…) moves the lanes too
+            const el = scrollRef.current;
+            const top = (e.currentTarget as HTMLElement).scrollTop;
+            if (el && Math.abs(el.scrollTop - top) > 0.5) el.scrollTop = top;
+          }}
         >
-          {layout.lanes.map((l) => (
+          <div className="track-headers-inner" style={{ height: layout.totalH + 20 }}>
+          <div className="th-ruler-cover" style={{ height: RULER_H }} />
+          <div className="pinned-bg" style={{ top: layout.pinTop - GAP, height: layout.pinH + GAP }} />
+          {layout.lanes.map((l) => {
+            const lockKind = l.kind === 'kf' ? null : (l.kind as SelKind);
+            const locked = lockKind ? locks.has(lockKind) : false;
+            return (
             <div
               key={l.kind}
-              className="track-header"
-              style={{ height: l.h, marginTop: GAP }}
+              className={`track-header ${l.pinned ? 'pinned' : ''} ${locked ? 'locked' : ''}`}
+              style={{ position: 'absolute', left: 0, right: 0, top: layout.tops[l.kind], height: l.h }}
+              data-lane={l.kind}
               title={
                 l.kind === 'image'
                   ? 'Ảnh ở hàng trên nằm đè lên ảnh ở hàng dưới. Kéo ảnh lên/xuống để đổi lớp; ảnh trùng thời gian tự sang hàng khác.'
@@ -456,6 +552,18 @@ export function Timeline() {
                         : undefined
               }
             >
+              {lockKind && (
+                <button
+                  className={`btn ghost icon tiny lock-btn ${locked ? 'on' : ''}`}
+                  onClick={() => toggleLaneLock(lockKind)}
+                  title={locked ? `Làn ${LANE_LOCK_LABEL[lockKind]} đang khóa: không chọn, kéo, cắt hay thả vào được. Bấm để mở khóa.` : `Khóa làn ${LANE_LOCK_LABEL[lockKind]} để tránh thao tác nhầm`}
+                  aria-label={locked ? `Mở khóa làn ${LANE_LOCK_LABEL[lockKind]}` : `Khóa làn ${LANE_LOCK_LABEL[lockKind]}`}
+                  aria-pressed={locked}
+                  data-testid={`lock-${lockKind}`}
+                >
+                  {locked ? <Lock size={12} /> : <LockOpen size={12} />}
+                </button>
+              )}
               {l.kind === 'video' && <Film size={13} />}
               {l.kind === 'kf' && <Crop size={12} />}
               {l.kind === 'audio' && (
@@ -515,12 +623,22 @@ export function Timeline() {
                 </button>
               )}
             </div>
-          ))}
+            );
+          })}
+          </div>
         </div>
-        <div className="timeline-scroll" ref={scrollRef} onDragOver={onDragOver} onDragLeave={() => setDropHint(null)} onDrop={onDrop}>
+        <div
+          className="timeline-scroll"
+          ref={scrollRef}
+          style={{ scrollPaddingTop: RULER_H, scrollPaddingBottom: layout.pinH + GAP }}
+          onDragOver={onDragOver}
+          onDragLeave={() => setDropHint(null)}
+          onDrop={onDrop}
+        >
           <div className="timeline-content" style={{ width: contentW, height: layout.totalH }}>
             <Ruler view={view} pps={pps} contentW={contentW} onPointerDown={scrub} />
             <div className="lanes-bg" style={{ position: 'absolute', left: 0, right: 0, top: RULER_H, bottom: 0 }} onPointerDown={onBackgroundDown} data-testid="lanes-bg" />
+            <div className="pinned-bg" style={{ top: layout.pinTop - GAP, height: layout.pinH + GAP }} onPointerDown={onBackgroundDown} data-testid="pinned-bg" />
             <VideoLane top={layout.tops.video} h={laneH(layout, 'video')} pps={pps} view={view} snapOn={snapOn} setSnapLine={setSnapLine} timeFromClientX={timeFromClientX} />
             <KeyframeLane top={layout.tops.kf} h={laneH(layout, 'kf')} pps={pps} />
             <AudioLane top={layout.tops.audio} h={laneH(layout, 'audio')} pps={pps} view={view} muted={!!audioTrack?.muted} snapOn={snapOn} setSnapLine={setSnapLine} />
@@ -534,8 +652,10 @@ export function Timeline() {
             {snapLine !== null && <div className="snap-line" style={{ left: snapLine * pps }} />}
             {marquee && <div className="marquee" style={{ left: marquee.x0, top: marquee.y0, width: marquee.x1 - marquee.x0, height: marquee.y1 - marquee.y0 }} />}
             {dropHint && (dropHint.lane === 'audio' || dropHint.lane === 'music' || dropHint.lane === 'image' || dropHint.lane === 'video' || dropHint.lane === 'overlay' || dropHint.lane === 'graphic' || dropHint.lane === 'sfx') && (
-              <div className="drop-hint" style={dropHintBox(layout, dropHint, pps)}>
-                {dropHint.lane === 'sfx'
+              <div className={`drop-hint ${dropHint.locked ? 'locked' : ''}`} style={dropHintBox(layout, dropHint, pps)}>
+                {dropHint.locked
+                  ? `Làn ${LANE_LABEL[dropHint.lane]} đang khóa`
+                  : dropHint.lane === 'sfx'
                   ? 'Thả để thêm tiếng hiệu ứng'
                   : dropHint.lane === 'audio'
                   ? 'Thả để thay âm thanh gốc'
@@ -555,6 +675,15 @@ export function Timeline() {
       </div>
     </section>
   );
+}
+
+let lastLockHint = 0;
+/** A click on a locked lane says why nothing happens (at most every 2 s). */
+function lockedHint(kind: SelKind): void {
+  const now = Date.now();
+  if (now - lastLockHint < 2000) return;
+  lastLockHint = now;
+  toast('info', `Làn ${LANE_LOCK_LABEL[kind]} đang khóa. Bấm ổ khóa ở đầu làn để mở.`);
 }
 
 function laneToSel(l: LaneKind | null): SelKind | null {
@@ -680,6 +809,7 @@ function VideoLane({
   const doc = useEditor((s) => s.doc);
   const selection = useEditor((s) => s.selection);
   const magnetic = isMagnetic(doc);
+  const locked = isLaneLocked(doc, 'video');
   const selected = new Set(selectionMap(selection).video ?? []);
   const clips = mainClips(doc);
   const runtimes = useAssets((s) => s.map);
@@ -689,6 +819,7 @@ function VideoLane({
   const onClipPointerDown = (e: React.PointerEvent, clip: Clip) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (locked) return lockedHint('video');
     const m = mods(e);
     clickSelect('video', clip.id, order, m);
     if (m.ctrl || m.shift) return;
@@ -761,6 +892,7 @@ function VideoLane({
   const onTrimDown = (e: React.PointerEvent, clip: Clip, edge: 'start' | 'end') => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (locked) return lockedHint('video');
     engine.pause();
     select('video', [clip.id]);
     const el = e.currentTarget as HTMLElement;
@@ -819,7 +951,7 @@ function VideoLane({
   }
 
   return (
-    <div className="lane" style={{ position: 'absolute', left: 0, right: 0, top, height: h }} data-testid="video-lane">
+    <div className={`lane pinned-lane ${locked ? 'locked' : ''}`} style={{ position: 'absolute', left: 0, right: 0, top, height: h }} data-testid="video-lane">
       {clips.map((clip) => {
         const start = clip.start;
         const dur = clipDuration(clip);
@@ -913,6 +1045,7 @@ function KeyframeLane({ top, h, pps }: LaneProps) {
             }}
             onContextMenu={(e) => {
               e.preventDefault();
+              if (isLaneLocked(useEditor.getState().doc, 'video')) return lockedHint('video');
               useEditor.getState().commit('Xóa keyframe', (d) => removeManualKeyframe(d, c.id, k.t));
             }}
           />,
@@ -921,7 +1054,7 @@ function KeyframeLane({ top, h, pps }: LaneProps) {
     }
   }
   return (
-    <div className="kf-lane" style={{ position: 'absolute', left: 0, width: end * pps, top, height: h }} data-testid="kf-lane">
+    <div className="kf-lane pinned-lane" style={{ position: 'absolute', left: 0, width: end * pps, top, height: h }} data-testid="kf-lane">
       {out}
     </div>
   );
@@ -946,6 +1079,7 @@ function AudioLane({
   const doc = useEditor((s) => s.doc);
   const selection = useEditor((s) => s.selection);
   const selected = new Set(selectionMap(selection).audio ?? []);
+  const locked = isLaneLocked(doc, 'audio');
   const hasAudio = doc.source?.hasAudio;
   const clips = mainClips(doc).filter((c) => !isImageClip(c));
   const order = clips.map((c) => c.id);
@@ -953,6 +1087,7 @@ function AudioLane({
   const onDown = (e: React.PointerEvent, c: Clip) => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (locked) return lockedHint('audio');
     const m = mods(e);
     clickSelect('audio', c.id, order, m);
     if (m.ctrl || m.shift) return;
@@ -1008,7 +1143,7 @@ function AudioLane({
   };
 
   return (
-    <div className="lane" style={{ position: 'absolute', left: 0, right: 0, top, height: h }} data-testid="audio-lane">
+    <div className={`lane pinned-lane ${locked ? 'locked' : ''}`} style={{ position: 'absolute', left: 0, right: 0, top, height: h }} data-testid="audio-lane">
       {hasAudio &&
         clips.map((c) => {
           const start = c.start + (c.audioOffset ?? 0);
@@ -1077,6 +1212,7 @@ function FreeLane({
   const list = items(doc, kind) as FreeItem[];
   const order = list.map((c) => c.id);
   const selected = new Set(selectionMap(selection)[kind] ?? []);
+  const locked = isLaneLocked(doc, kind);
   const rowH0 = h / rows;
   // 2.4 D: ducking curve drawn over the ducked music clips
   const duck = useDuck();
@@ -1091,6 +1227,7 @@ function FreeLane({
   const startDrag = (e: React.PointerEvent, it: FreeItem, mode: 'move' | 'l' | 'r') => {
     if (e.button !== 0) return;
     e.stopPropagation();
+    if (locked) return lockedHint(kind);
     const m = mods(e);
     if (mode === 'move') {
       clickSelect(kind, it.id, order, m);
@@ -1163,7 +1300,7 @@ function FreeLane({
   };
 
   return (
-    <div className={`lane free-lane ${dim ? 'dim' : ''}`} style={{ position: 'absolute', left: 0, right: 0, top, height: h }} data-testid={`${kind}-lane`}>
+    <div className={`lane free-lane ${dim ? 'dim' : ''} ${locked ? 'locked' : ''}`} style={{ position: 'absolute', left: 0, right: 0, top, height: h }} data-testid={`${kind}-lane`}>
       {rowed && Array.from({ length: rows - 1 }, (_, k) => <div key={`rl${k}`} className="image-row-line" style={{ top: (k + 1) * rowH0 }} />)}
       {list.map((it) => {
         const left = it.start * pps;

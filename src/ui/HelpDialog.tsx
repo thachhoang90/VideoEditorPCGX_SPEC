@@ -1,7 +1,7 @@
 // User guide (button "i" in the top bar): several pages with Next / Back and a
 // table of contents. The author line closes every page.
 import { useEffect, useState, type ReactNode } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Modal } from './Modal';
 import { APP_NAME, authorLine } from '../config/app';
 
@@ -511,8 +511,8 @@ export function HelpButton() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button className="btn ghost icon" onClick={() => setOpen(true)} title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng" data-testid="help-open">
-        <Info size={17} color="var(--accent)" />
+      <button className="help-btn" onClick={() => setOpen(true)} title="Hướng dẫn sử dụng" aria-label="Hướng dẫn sử dụng" data-testid="help-open">
+        i
       </button>
       {open && <HelpDialog onClose={() => setOpen(false)} />}
     </>

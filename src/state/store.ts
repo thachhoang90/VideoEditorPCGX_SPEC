@@ -7,6 +7,7 @@ import { syncSubtitles, syncSubtitlesInGesture } from '../core/subtitleSync';
 import { followGraphics } from '../core/sfx';
 import { getTrack } from '../core/tracks';
 import { expandGroups, groupMembers, itemGroup, LANE_KINDS, type SelMap } from '../core/groups';
+import { lockedKinds } from '../core/locks';
 import type { AnalysisCache, ProjectDoc, Transcript } from '../core/types';
 import type { SourceRef } from '../media/source';
 
@@ -211,6 +212,23 @@ export function setDialog(name: keyof EditorState['dialogs'], open: boolean): vo
 // ---- selection helpers ----
 
 export function select(kind: SelKind, ids: string[], anchor?: string, more?: SelMap): void {
+  // 2.4 E: items of locked lanes are never selected (a group keeps its other lanes)
+  const lk = lockedKinds(useEditor.getState().doc);
+  if (lk.size) {
+    if (more) more = Object.fromEntries(Object.entries(more).filter(([k]) => !lk.has(k as SelKind))) as SelMap;
+    if (lk.has(kind)) {
+      const next = LANE_KINDS.find((k) => k !== kind && more?.[k]?.length);
+      if (!next) {
+        useEditor.setState({ selection: null });
+        return;
+      }
+      const ids2 = more![next]!;
+      const rest = { ...more };
+      delete rest[next];
+      select(next, ids2, undefined, rest);
+      return;
+    }
+  }
   const m = more && Object.keys(more).some((k) => (more as Record<string, string[]>)[k]?.length) ? more : undefined;
   useEditor.setState({ selection: ids.length ? { kind, ids: Array.from(new Set(ids)), anchor: anchor ?? ids[ids.length - 1], more: m } : null });
 }
