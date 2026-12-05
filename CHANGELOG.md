@@ -490,7 +490,8 @@ Sửa theo 2 video và ảnh chụp người dùng gửi sau khi thử các mụ
 - Kế hoạch đi qua đúng bộ kiểm tra / kẹp của file `.graphics.json`. Mật độ Ít (3/phút), Vừa (6/phút), Dày (10/phút).
 - Chạy lại chỉ thay đồ họa do AI đặt; đồ họa tự thêm giữ nguyên. Có nút **Bỏ bản nháp AI**. Đổi bộ phong cách, đồ họa, tiếng và từ nhấn nằm trong một bước Hoàn tác.
 - Chưa có lời nói thì app đề nghị tạo phụ đề trước. Báo cáo ghi số đồ họa, số lần phóng to, số tiếng, số từ nhấn, các mục bị bỏ, model và thời gian.
-- Lớp nhà cung cấp (`src/ai/director.ts`): Gemini hôm nay (có thử lại, model dự phòng), provider giả lập cho `?mockAI=1`.
+- Lớp nhà cung cấp (`src/ai/director.ts`): Gemini (có thử lại, model dự phòng) và provider giả lập cho `?mockAI=1`; thêm nhà cung cấp khác (Claude API) sau này chỉ cần viết một provider theo cùng giao diện và chọn nó trong Cài đặt.
+- Nút có chữ dài ("Tạo bản nháp đồ họa bằng AI", "Áp dụng + AI đạo diễn đồ họa") tự xuống dòng và cao theo chữ khi cột trái hẹp hoặc màn hình phóng to 125–150 %, không bị cắt chữ.
 
 **AI học phong cách v3 → bộ phong cách**
 - App xem 16 khung hình của video mẫu (trước là 10). Một lần gọi Gemini đọc thêm:
