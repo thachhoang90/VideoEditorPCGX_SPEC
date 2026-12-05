@@ -18,6 +18,8 @@ import {
   type SubtitleLook,
 } from '../core/styleMath';
 import { applyStyle, styleOutSize, type StyleApplyOptions } from '../core/styleApply';
+import { parseStyleFormula } from '../core/styleFormula';
+import { buildLearnedKit, clusterColors, kitPromptLines, kitSchema, mockKitReading, paletteFrames, parseKitReading, sfxStats, type KitReading } from '../graphics/styleKit';
 import { mainClips } from '../core/timeline';
 import { runAnalysisOnce, runStyleWorker } from '../media/analysisRunner';
 import { probeSource, type SourceRef } from '../media/source';
@@ -218,7 +220,8 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
   const a = await an.promise;
 
   // 2. zoom / shake + frames for the AI reader
-  const rest = Array.from({ length: 7 }, (_, k) => 3 + ((seconds - 3.5) * (k + 1)) / 8).filter((t) => t > 3 && t < seconds - 0.2);
+  // 2.4 E.3: 3 hook frames + 13 spread over the rest (palette, graphics read by the AI)
+  const rest = Array.from({ length: 13 }, (_, k) => 3 + ((seconds - 3.5) * (k + 1)) / 14).filter((t) => t > 3 && t < seconds - 0.2);
   const frameTimes = [0.5, 1.5, 2.5].filter((t) => t < seconds).concat(rest);
   const cutTimes = a.scenes.map((sc) => sc.start).filter((t) => t > 0.7 && t < seconds - 0.7);
   const sw = runStyleWorker({ source: ref, seconds, width: info.width, height: info.height, sampleFps: 4, frameTimes, cutTimes }, (p, stage) => progress(0.75 + p * 0.15, stage));
@@ -236,6 +239,9 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
   const hook = hookStats(scenes, a.reframe, db, rate, sres.motion);
   const broll = brollStats(scenes, a.reframe, seconds);
   const music = db ? musicStats(db, !!a.audio?.speechLikely, seconds, rate) : { present: false, belowVoiceDb: null, relative: null, loudness: -80, description: 'Video không có âm thanh.' };
+  const sfx = db ? sfxStats(db, rate, seconds) : { present: false, perMinute: 0, count: 0 };
+  const swatches = sres.swatches ?? [];
+  let reading: KitReading | null = null;
 
   // 4. the AI reader: subtitle look, what the hook does (optional)
   let subtitles: SubtitleLook = { found: false };
@@ -244,7 +250,7 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
   let hookDesc: string | undefined;
   let brollDesc: string | undefined;
   if (o.useAi && aiAvailable() && sres.frames.length) {
-    const ok = await requestConsent([{ provider: 'google', what: `${sres.frames.length} ảnh khung hình (512 px) của video mẫu và số liệu đo được, để đọc kiểu phụ đề và hook`, bytes: sres.frames.reduce((n, f) => n + (f.data.length * 3) / 4, 0) }]);
+    const ok = await requestConsent([{ provider: 'google', what: `${sres.frames.length} ảnh khung hình (512 px) của video mẫu và số liệu đo được, để đọc kiểu phụ đề, hook và bộ phong cách đồ họa`, bytes: sres.frames.reduce((n, f) => n + (f.data.length * 3) / 4, 0) }]);
     if (ok) {
       progress(0.92, 'AI đang xem khung hình…');
       try {
@@ -263,15 +269,17 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
             broll: 'Ảnh minh họa toàn khung xen giữa lời nói',
             overall: 'Nhịp nhanh, phụ đề to ở nửa dưới, nhấn từ khóa bằng màu',
             tips: ['Mở đầu bằng câu hỏi trong 3 giây', 'Giữ mỗi cảnh dưới 3 giây', 'Nhấn từ khóa bằng màu vàng'],
+            kit: mockKitReading(swatches),
           });
         } else {
           const parts = [
-            { text: stylePrompt({ frames: sres.frames, seconds, numbers }) },
+            { text: stylePrompt({ frames: sres.frames, seconds, numbers }) + kitPromptLines(sres.frames.length) },
             ...sres.frames.map((f) => ({ inlineData: { mimeType: 'image/jpeg', data: f.data } })),
           ];
           const ac = new AbortController();
           cancelers.push(() => ac.abort());
-          text = (await geminiJson({ system: SYSTEM_STYLE, parts, schema: STYLE_SCHEMA, temperature: 0.2, signal: ac.signal, step: (l) => progress(0.93, l), label: 'AI đang xem khung hình' })).text;
+          const schema = { ...STYLE_SCHEMA, properties: { ...STYLE_SCHEMA.properties, kit: kitSchema() } };
+          text = (await geminiJson({ system: SYSTEM_STYLE, parts, schema, temperature: 0.2, signal: ac.signal, step: (l) => progress(0.93, l), label: 'AI đang xem khung hình' })).text;
           cancelers = [];
         }
         const j = JSON.parse(text.replace(/^```(?:json)?|```$/g, ''));
@@ -280,6 +288,7 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
         brollDesc = typeof j?.broll === 'string' ? j.broll.slice(0, 300) : undefined;
         aiTips = Array.isArray(j?.tips) ? j.tips.filter((x: unknown) => typeof x === 'string').slice(0, 5).map((x: string) => x.slice(0, 200)) : [];
         aiReader = mockMode() ? 'provider giả lập' : 'Gemini';
+        reading = parseKitReading(j?.kit, sres.frames.length);
       } catch (e) {
         if ((e as DOMException)?.name === 'AbortError') throw e;
         toast('warning', `AI không đọc được khung hình (${maskSecrets((e as Error).message)}). Công thức chỉ gồm số liệu đo được.`);
@@ -287,17 +296,22 @@ async function analyzeReference(ref: SourceRef, o: { type: 'youtube' | 'file'; l
     }
   }
 
+  // 2.4 E.3: the style kit — colours measured on the frames with graphics, the rest read by the AI
+  const kit = swatches.length
+    ? buildLearnedKit({ clusters: clusterColors(paletteFrames(swatches, reading?.frames)), reading, reader: reading ? aiReader : null, look: subtitles, frames: swatches.length, sfx })
+    : undefined;
   const base = { pacing, hook: { ...hook, description: hookDesc }, subtitles, motion, broll: { ...broll, description: brollDesc }, music, transitions };
   const formula: StyleFormula = {
     app: 'video-editor-pcgx',
     kind: 'style-formula',
-    version: 2,
+    version: 3,
     name: o.name.trim() || 'Phong cách mới',
     createdAt: new Date().toISOString(),
     source: { type: o.type, label: o.label, duration: Math.round(info.duration * 10) / 10, analysedSeconds: Math.round(seconds * 10) / 10, width: info.width, height: info.height, fps: Math.round(info.fps * 100) / 100 },
     ...base,
     tips: [...localTips(base), ...aiTips],
     aiReader,
+    ...(kit ? { kit } : {}),
   };
   progress(1, 'Xong');
   useStyleLearn.setState({ phase: 'result', formula });
@@ -388,10 +402,17 @@ export async function saveFormula(f: StyleFormula, name: string): Promise<boolea
 /** Open a saved .style.json and show its summary. */
 export async function openFormulaFile(file: File): Promise<void> {
   try {
-    const j = JSON.parse(await file.text());
-    if (j?.kind !== 'style-formula' || !j.pacing) throw new Error('File không phải công thức phong cách (.style.json).');
-    useStyleLearn.setState({ phase: 'result', formula: j as StyleFormula, error: undefined, cleanupNote: undefined });
-    setLearnedStyle(j as StyleFormula);
+    let j: unknown;
+    try {
+      j = JSON.parse(await file.text());
+    } catch {
+      throw new Error('File không đọc được (không phải JSON).');
+    }
+    const r = parseStyleFormula(j);
+    if (!r.formula) throw new Error(r.error);
+    if (r.note) toast('warning', r.note);
+    useStyleLearn.setState({ phase: 'result', formula: r.formula, error: undefined, cleanupNote: undefined, applied: undefined });
+    setLearnedStyle(r.formula);
   } catch (e) {
     useStyleLearn.setState({ error: (e as Error).message });
   }

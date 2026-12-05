@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, FolderOpen, Play, Square, Trash2, Volume2, W
 import { genSound, MAX_SFX_SEED, SFX_INFO, SFX_KINDS } from '../core/sfx';
 import type { SfxKind, SfxSound } from '../core/types';
 import { SFX_SETS, sfxSetById } from '../audio/sfxSets';
-import { kitById } from '../graphics/theme';
+import { kitOf } from '../graphics/styleKit';
 import {
   addSfxAt,
   attachAllSounds,
@@ -77,16 +77,16 @@ function GenRow({ kind, disabled }: { kind: SfxKind; disabled: boolean }) {
 function AutoBox({ disabled }: { disabled: boolean }) {
   const auto = useEditor((s) => !!s.doc.audio?.autoSfx);
   const chosen = useEditor((s) => s.doc.audio?.sfxSet);
-  const kit = useEditor((s) => s.doc.styleKit);
+  const kit = useEditor((s) => kitOf(s.doc));
   const suggest = useEditor((s) => kitSuggestsSounds(s.doc));
   const nGraphics = useEditor((s) => s.doc.tracks.find((t) => t.kind === 'graphic')?.clips.length ?? 0);
-  const kitSetName = sfxSetById(kitById(kit)?.sfxSet)?.name;
+  const kitSetName = sfxSetById(kit?.sfxSet)?.name;
   const effective = useEditor((s) => currentSfxSet(s.doc));
   return (
     <div className="sfx-auto" data-testid="sfx-auto">
       {suggest && (
         <div className="banner info sfx-suggest" data-testid="kit-sfx-suggest">
-          Bộ phong cách <b>{kitById(kit)?.name}</b> đi kèm bộ tiếng <b>{suggest.name}</b>.{' '}
+          Bộ phong cách <b>{kit?.name}</b> đi kèm bộ tiếng <b>{suggest.name}</b>.{' '}
           <button className="btn small" onClick={() => setAutoSfx(true)} data-testid="kit-sfx-on">
             Bật tự gắn tiếng
           </button>

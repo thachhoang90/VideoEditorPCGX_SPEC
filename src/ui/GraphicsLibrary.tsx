@@ -7,7 +7,8 @@ import { useMemo, useState } from 'react';
 import { Check, Palette, Search, X } from 'lucide-react';
 import { TEMPLATE_PROBLEMS } from '../graphics/model';
 import { libraryGroups, type LibraryEntry } from '../graphics/library';
-import { STYLE_KITS, DEFAULT_THEME, type StyleKit } from '../graphics/theme';
+import { DEFAULT_THEME, type StyleKit } from '../graphics/theme';
+import { kitOf, kitsFor } from '../graphics/styleKit';
 import { thumbUrl } from '../graphics/thumbs';
 import { addGraphicAt, GRAPHIC_DND_TYPE } from '../state/graphicActions';
 import { applyStyleKit } from '../state/kitActions';
@@ -30,7 +31,8 @@ function Swatches({ kit }: { kit: StyleKit | null }) {
 
 function KitPicker() {
   const current = useEditor((s) => s.doc.styleKit ?? null);
-  const kits: Array<StyleKit | null> = [...STYLE_KITS, null];
+  const learnedStyle = useEditor((s) => s.doc.learnedStyle);
+  const kits: Array<StyleKit | null> = [...kitsFor({ learnedStyle }), null];
   return (
     <div className="kit-picker" data-testid="kit-picker">
       <div className="sub-title">
@@ -79,7 +81,7 @@ function Card({ e, prefix, disabled }: { e: LibraryEntry; prefix: string; disabl
 
 export function GraphicsLibrary() {
   const hasSource = useEditor((s) => !!s.doc.source);
-  const kit = useEditor((s) => s.doc.styleKit);
+  const kit = useEditor((s) => kitOf(s.doc));
   const [q, setQ] = useState('');
   const groups = useMemo(() => libraryGroups(q, kit), [q, kit]);
   const count = groups.filter((g) => g.id !== 'kit').reduce((n, g) => n + g.entries.length, 0);

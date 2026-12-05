@@ -13,6 +13,7 @@
 // - Nhạc nền: an audio file of the library under the voice at its level.
 // Everything it adds is marked (auto: 'style', ids sb_ / sm_) and replaced
 // when a style is applied again. Pure function.
+import { parseStyleFormula } from './styleFormula';
 import type { LearnedStyle, MediaAsset, ProjectDoc, StyleAutoOptions, SubtitleStyle, TranscriptWord, TransitionKind } from './types';
 import type { StyleFormula } from './styleMath';
 import { subtitleStyleFrom } from './styleMath';
@@ -316,10 +317,10 @@ export function applyLearnedStyle(doc: ProjectDoc, words: TranscriptWord[] | nul
 
 /** A learnt style read back from a project file (null when not usable). */
 export function parseLearnedStyle(raw: unknown): LearnedStyle | null {
-  const r = raw as { formula?: Partial<StyleFormula>; auto?: Partial<Record<keyof StyleAutoOptions, unknown>> } | null;
-  const f = r?.formula;
-  if (!f || f.kind !== 'style-formula' || !f.pacing || !f.motion || !f.subtitles || !f.broll || !f.music || !f.source) return null;
+  const r = raw as { formula?: unknown; auto?: Partial<Record<keyof StyleAutoOptions, unknown>> } | null;
+  const f = parseStyleFormula(r?.formula).formula;
+  if (!f) return null;
   const auto = {} as StyleAutoOptions;
   for (const k of STYLE_AUTO_KEYS) auto[k] = r?.auto?.[k] === true;
-  return { formula: f as StyleFormula, auto };
+  return { formula: f, auto };
 }

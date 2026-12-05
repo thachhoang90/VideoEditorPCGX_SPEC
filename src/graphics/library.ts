@@ -2,7 +2,7 @@
 // grouped, with search (Vietnamese with or without marks) and the templates
 // the current style kit prefers first. Pure: unit-tested.
 import { TEMPLATES } from './model';
-import { kitById } from './theme';
+import { kitById, type StyleKit } from './theme';
 import type { TemplateDef } from './types';
 
 export interface LibraryEntry {
@@ -62,10 +62,10 @@ export function matches(e: LibraryEntry, query: string, defs: TemplateDef[] = TE
 }
 
 /** Groups of the library for a search and a style kit (its preferred entries first). */
-export function libraryGroups(query = '', kitId?: string, defs: TemplateDef[] = TEMPLATES): LibraryGroup[] {
+export function libraryGroups(query = '', kitOrId?: string | StyleKit, defs: TemplateDef[] = TEMPLATES): LibraryGroup[] {
   const all = defs.flatMap(entriesOf).filter((e) => matches(e, query, defs));
   const groups: LibraryGroup[] = [];
-  const kit = kitById(kitId);
+  const kit = typeof kitOrId === 'string' || kitOrId === undefined ? kitById(kitOrId) : kitOrId;
   if (kit) {
     const pref: LibraryEntry[] = [];
     for (const ref of kit.preferred) {

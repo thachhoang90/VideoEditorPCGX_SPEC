@@ -239,12 +239,13 @@ test.describe('2.3.8', () => {
     expect(st.size).toBeLessThan(0.06);
     expect((await cueTexts(page)).length).toBeGreaterThanOrEqual(cuesBefore);
     expect((await cueTexts(page)).every((t) => t.split(/\s+/).length <= 8)).toBe(true);
-    // saved formula is version 2 with the transitions measured
+    // saved formula (2.4 E: version 3, with the style kit) has the transitions measured
     await page.getByTestId('style-save').click();
     await expect(page.getByTestId('toast-success').last()).toContainText('.style.json');
     const saved = await pullSavedFile(page, 'zoom-nhanh.style.json');
     const j = JSON.parse(readFileSync(saved, 'utf8'));
-    expect(j.version).toBe(2);
+    expect(j.version).toBe(3);
+    expect(j.kit?.colors?.bg).toMatch(/^#[0-9A-F]{6}$/);
     expect(j.transitions).toBeTruthy();
     expect(j.motion.zoomIns + j.motion.zoomOuts).toBeGreaterThan(0);
     await page.screenshot({ path: 'test-results/v238-style-apply.png' });

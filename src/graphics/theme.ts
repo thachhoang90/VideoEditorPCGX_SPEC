@@ -37,6 +37,8 @@ export interface StyleKit {
   preferred: string[];
   /** 2.4 D: sound set (src/audio/sfxSets.ts) of the automatic graphic sounds; applying the kit suggests turning them on. */
   sfxSet?: string;
+  /** 2.4 E.3: applying the kit turns the automatic graphic sounds on (learnt kit whose reference has sound effects). */
+  autoSfx?: boolean;
 }
 
 export const STYLE_KITS: StyleKit[] = [

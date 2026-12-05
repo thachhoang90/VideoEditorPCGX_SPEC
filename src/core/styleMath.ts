@@ -555,11 +555,40 @@ export interface SubtitleLook {
   animation?: string;
 }
 
+/** 2.4 E: what the style kit learnt from the reference (see src/graphics/styleKit.ts). */
+export type LearnedKitRole = 'bg' | 'bg2' | 'card' | 'cardText' | 'text' | 'accent' | 'accent2' | 'primary' | 'muted';
+export type LearnedLayout = 'none' | 'blur' | 'split' | 'fullscreen' | 'punch';
+
+export interface LearnedKit {
+  /** Colour clusters measured on the frames with graphics (or every frame), most used first. */
+  palette: Array<{ hex: string; share: number }>;
+  /** Colours of the kit (theme roles). */
+  colors: Record<LearnedKitRole, string>;
+  /** Roles whose colour came from the AI and was snapped to a measured cluster. */
+  snapped: LearnedKitRole[];
+  /** Fonts picked from the 25 fonts of the app, closest to what the AI saw. */
+  fonts: { title: string; body: string; titleWeight: number; titleItalic: boolean; titleNote?: string; bodyNote?: string };
+  subtitlePreset: 'classic' | 'highlight' | 'serif' | 'karaoke' | 'follow';
+  /** How often each graphic template was seen (share of the frames with graphics). */
+  templates: Array<{ id: string; count: number; share: number }>;
+  /** Layouts seen with the graphics (share of the frames with graphics). */
+  layouts: Record<LearnedLayout, number>;
+  /** Graphics per minute (estimated from the share of frames with graphics). */
+  density: { perMinute: number; level: 'low' | 'mid' | 'high'; withGraphics: number; sampled: number };
+  /** Short sound effects heard (sharp clicks / pops / whooshes, estimated from the sound). */
+  sfx: { present: boolean; perMinute: number };
+  radius: number;
+  /** Closest built-in kit (its templates fill the list, its sound set is used). */
+  basedOn: { id: string; name: string; similarity: number } | null;
+  /** Who read the frames: "Gemini", "provider giả lập" or null (measured only). */
+  reader: string | null;
+}
+
 export interface StyleFormula {
   app: 'video-editor-pcgx';
   kind: 'style-formula';
-  /** 1 = 2.3.6, 2 = 2.3.8 (transitions, zoom in/out, subtitle box colour). */
-  version: 1 | 2;
+  /** 1 = 2.3.6, 2 = 2.3.8 (transitions, zoom in/out, subtitle box colour), 3 = 2.4 E (style kit). */
+  version: 1 | 2 | 3;
   name: string;
   createdAt: string;
   source: { type: 'youtube' | 'file'; label: string; duration: number; analysedSeconds: number; width: number; height: number; fps: number };
@@ -575,6 +604,8 @@ export interface StyleFormula {
   tips: string[];
   /** Who read the pictures (null = numbers only). */
   aiReader: string | null;
+  /** 2.4 E (version 3): the style kit (palette, fonts, subtitle preset, templates, layouts, density, sound effects). */
+  kit?: LearnedKit;
 }
 
 /** Rules of thumb from the measured numbers. */

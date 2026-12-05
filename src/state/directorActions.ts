@@ -11,7 +11,7 @@ import { mockMode } from '../ai/mock';
 import { applyKit } from '../graphics/kitApply';
 import { directorAnswerToPlan, DIRECTOR_MAX_WORDS, wordsFromCues, type DirectorInput } from '../graphics/director';
 import { DENSITY_LABEL, planReportText, type PlanApplyReport, type PlanDensity } from '../graphics/plan';
-import { kitById } from '../graphics/theme';
+import { kitOf, LEARNED_KIT_ID } from '../graphics/styleKit';
 import { mainClips, timelineDuration } from '../core/timeline';
 import { items } from '../core/tracks';
 import type { TranscriptWord } from '../core/types';
@@ -100,7 +100,7 @@ export async function runGraphicsDirector(o: { density?: PlanDensity; kitId?: st
   }
   const st = useEditor.getState();
   const doc = st.doc;
-  const kit = o.kitId === undefined ? (kitById(doc.styleKit) ?? null) : o.kitId ? (kitById(o.kitId) ?? null) : null;
+  const kit = o.kitId === undefined ? (kitOf(doc) ?? null) : o.kitId ? (kitOf(doc, o.kitId) ?? null) : null;
   const duration = timelineDuration(doc);
   const input: DirectorInput = {
     words: got.words,
@@ -140,7 +140,9 @@ export async function runGraphicsDirector(o: { density?: PlanDensity; kitId?: st
       toast('error', `${error ?? 'AI trả về kế hoạch không đọc được.'} Hãy thử lại.`, undefined, 12000);
       return false;
     }
-    const kitChanged = (kit?.id ?? null) !== (useEditor.getState().doc.styleKit ?? null);
+    const now = useEditor.getState().doc;
+    // the learnt kit may have been learnt again since it was applied: compare its colours / fonts too
+    const kitChanged = (kit?.id ?? null) !== (now.styleKit ?? null) || (!!kit && kit.id === LEARNED_KIT_ID && JSON.stringify(now.theme) !== JSON.stringify(kit.theme));
     const r = applyGraphicsPlan(plan, {
       density,
       markAi: true,

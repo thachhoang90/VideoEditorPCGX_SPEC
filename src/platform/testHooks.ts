@@ -24,6 +24,8 @@ import { renderSfxPreview } from '../media/sfxPlayer';
 import { serializeProject } from '../core/project';
 import * as plan from '../state/planActions';
 import * as director from '../state/directorActions';
+import * as styleKit from '../graphics/styleKit';
+import { kitById } from '../graphics/theme';
 
 export function installTestHooks(): void {
   (window as unknown as Record<string, unknown>).__pcgx = {
@@ -51,6 +53,7 @@ export function installTestHooks(): void {
     sfxPreview: renderSfxPreview,
     plan,
     director,
+    styleKit: { ...styleKit, kitById },
     serialize: () => serializeProject(useEditor.getState().doc),
   };
 }

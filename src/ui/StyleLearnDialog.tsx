@@ -16,6 +16,8 @@ import {
   useStyleLearn,
 } from '../state/styleActions';
 import { summaryRows, type StyleFormula } from '../core/styleMath';
+import { kitSummaryRows } from '../graphics/styleKit';
+import { LearnedKitBox } from './LearnedKitBox';
 import { useEditor } from '../state/store';
 import { applyLearnedStyleNow, pendingStyleParts, setLearnedStyle } from '../state/learnedStyleActions';
 import { LearnedStyleOptions } from './LearnedStyle';
@@ -217,7 +219,7 @@ export function StyleLearnDialog() {
               </tr>
             </thead>
             <tbody>
-              {summaryRows(s.formula).map(([k, v, tip]) => (
+              {[...summaryRows(s.formula), ...(s.formula.kit ? kitSummaryRows(s.formula.kit) : [])].map(([k, v, tip]) => (
                 <tr key={k}>
                   <td>{k}</td>
                   <td>{v}</td>
@@ -271,6 +273,7 @@ function ApplyStyleBox({ formula }: { formula: StyleFormula }) {
           <p className="hint" style={{ marginTop: 0 }}>
             Đã chọn làm phong cách cho tab <b>AI short video</b> và <b>AI edit Video</b>: các mục tích dưới đây tự áp dụng sau khi bấm "Chuyển Short bằng AI" hoặc "Tối ưu video có thoại bằng AI". Không cắt theo nhịp của video mẫu.
           </p>
+          <LearnedKitBox testPrefix="style-opt" fromDialog />
           <LearnedStyleOptions testPrefix="style-opt" />
           <div className="row" style={{ marginTop: 8 }}>
             <span className="hint grow" style={{ margin: 0 }}>

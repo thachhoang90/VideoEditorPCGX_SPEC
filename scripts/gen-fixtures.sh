@@ -11,6 +11,7 @@
 #   tests/fixtures/sample_hevc.mp4  short HEVC clip (unsupported-codec message; 2.4: H.264 proxy)
 #   tests/fixtures/screen_rec.mp4   2.4: 1280x800 "screen recording" for the "Video phủ" lane
 #   tests/fixtures/yt_audio_only.m4a 2.4: separate sound stream (fake YouTube merged download)
+#   tests/fixtures/kit_ref.mp4      2.4 E.3: reference with cream / orange graphics + pops (style kit)
 #   tests/fixtures/long_60min.mp4   (with --long) the 3-min file looped to 60 min
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -87,6 +88,34 @@ fi
 if [ ! -f "$OUT/yt_audio_only.m4a" ]; then
   ffmpeg -hide_banner -loglevel error -y -f lavfi -i "sine=f=440:d=6:sample_rate=48000" -vn -c:a aac -b:a 96k "$OUT/yt_audio_only.m4a"
   echo "Đã tạo $OUT/yt_audio_only.m4a"
+fi
+
+# 2.4 E.3: a talking-head "reference" with graphics in cream / orange / mint
+# colours (no person: a block stands in), for "AI học phong cách" v3. 720x1280,
+# 20 s. Graphics show 2,5 s every 4 s (from 1 s): odd ones a white card with
+# an orange bar and a mint chip over the room, even ones a cream full-screen
+# background. A short 1800 Hz "pop" marks each graphic; a quiet 180 Hz tone
+# with a 4 Hz swell stands in for speech. BT.709, limited range.
+if [ ! -f "$OUT/kit_ref.mp4" ]; then
+  A1="between(t,1,3.5)+between(t,9,11.5)+between(t,17,19.5)"
+  B1="between(t,5,7.5)+between(t,13,15.5)"
+  POP="0"
+  for s in 1 5 9 13 17; do POP="${POP}+0.9*sin(2*PI*1800*t)*exp(-max(t-${s}\,0)*60)*between(t\,${s}\,${s}+0.12)"; done
+  ffmpeg -hide_banner -loglevel error -y -f lavfi -i "color=c=0x3A4048:s=720x1280:r=30:d=20" \
+    -f lavfi -i "aevalsrc=exprs='0.08*sin(2*PI*180*t)*(0.55+0.45*sin(2*PI*4*t))+${POP}':s=48000:d=20" \
+    -vf "drawbox=x=210:y=500:w=300:h=700:color=0x7A5A48:t=fill,\
+drawbox=x=80:y=300:w=560:h=360:color=0xFFFFFF:t=fill:enable='${A1}',\
+drawbox=x=80:y=300:w=560:h=80:color=0xFF8A3D:t=fill:enable='${A1}',\
+drawbox=x=110:y=420:w=400:h=30:color=0x2B2420:t=fill:enable='${A1}',\
+drawbox=x=110:y=570:w=240:h=60:color=0x7ED6B5:t=fill:enable='${A1}',\
+drawbox=x=0:y=0:w=720:h=1280:color=0xF7EFE2:t=fill:enable='${B1}',\
+drawbox=x=60:y=400:w=600:h=90:color=0xFF8A3D:t=fill:enable='${B1}',\
+drawbox=x=60:y=540:w=500:h=40:color=0x2B2420:t=fill:enable='${B1}',\
+drawbox=x=60:y=700:w=600:h=300:color=0xFFFFFF:t=fill:enable='${B1}',\
+scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" \
+    -c:v libx264 -preset veryfast -crf 18 -g 30 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
+    -c:a aac -b:a 128k -ac 2 -movflags +faststart "$OUT/kit_ref.mp4"
+  echo "Đã tạo $OUT/kit_ref.mp4"
 fi
 
 if [ "${1:-}" = "--long" ] && [ ! -f "$OUT/long_60min.mp4" ]; then

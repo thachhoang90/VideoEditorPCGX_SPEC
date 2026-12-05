@@ -9,7 +9,7 @@ import { addSfxClips, genSound, makeSfxClip, SFX_INFO, soundLength } from '../co
 import { getTrack, items } from '../core/tracks';
 import { attachSounds, projectSfxSet, sfxSetById, soundsForGraphic, type SfxSetDef } from '../audio/sfxSets';
 import { clearUserSoundCache, soundSamples, type PcmSound } from '../audio/sfxRender';
-import { kitById } from '../graphics/theme';
+import { kitOf } from '../graphics/styleKit';
 import { templateById } from '../graphics/model';
 import { idbAll, idbDelete, idbGet, idbSet } from '../storage/idb';
 import { select, toast, useEditor } from './store';
@@ -21,17 +21,15 @@ export const SFX_DND_TYPE = 'application/x-pcgx-sfx';
 
 // ---------------- sound set ----------------
 
-const kitSet = (id: string | undefined) => kitById(id)?.sfxSet;
-
 /** Sound set the automatic sounds of this project use. */
 export function currentSfxSet(doc: ProjectDoc = useEditor.getState().doc): SfxSetDef {
-  return projectSfxSet(doc, kitSet);
+  return projectSfxSet(doc, (id) => kitOf(doc, id)?.sfxSet);
 }
 
 /** The style kit applied suggests a sound set and the automatic sounds are off. */
 export function kitSuggestsSounds(doc: ProjectDoc): SfxSetDef | null {
   if (doc.audio?.autoSfx) return null;
-  return sfxSetById(kitSet(doc.styleKit)) ?? null;
+  return sfxSetById(kitOf(doc)?.sfxSet) ?? null;
 }
 
 /** Sounds the automatic attach adds for a new graphic (empty when the switch is off). */

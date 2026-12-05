@@ -28,9 +28,34 @@ Phiên đang làm ghi vào đây ở mỗi điểm lưu (commit + push): mục �
   - Giao diện `ui/GraphicsDirector.tsx` ở tab AI edit Video (sau mục AI học phong cách): mật độ, bộ phong cách (giữ nguyên / đổi), Tạo bản nháp, Bỏ bản nháp AI, báo cáo, nút xuất / nhập kế hoạch.
   - Bộ kiểm tra thêm luật mỗi cửa sổ 60 giây ≤ số đồ họa/phút của mật độ (xét mọi cửa sổ, không chỉ cửa sổ bắt đầu ở đồ họa).
   - Không có key Gemini trong môi trường này: chỉ thử bằng provider giả lập và unit test kiểm tra đúng yêu cầu gửi Gemini (lời dặn, danh mục, lời nói, schema) qua fetch giả.
-- **Kế tiếp:** E.3 (AI học phong cách v3 → bộ phong cách; đang viết `src/graphics/styleKit.ts`).
+- **Điểm lưu E.1:** commit `2ef8545`.
+- **Điểm lưu E.3 (commit ngay sau mục này): AI học phong cách v3 → bộ phong cách.**
+  - Lõi thuần `src/graphics/styleKit.ts`:
+    - `clusterColors`: gom cụm màu (OKLab, histogram 5 bit, k-means 10 cụm, tất định).
+    - `rolesFromClusters`: chọn vai trò màu; màu AI gọi tên được thay bằng mã của cụm đo được gần nhất (≤ 0,1).
+    - `nearestFont`: chọn trong 25 font, có bảng đặc điểm `FONT_TRAITS`.
+    - `subtitlePresetFrom`, `densityFrom` (tỉ lệ khung có đồ họa × 60 / 2,8 s), `sfxStats` (tiếng pop / click ngắn trong mức âm), `tallyFrames` (đếm mẫu, bố cục).
+    - `buildLearnedKit`, `kitFromFormula` (thành `StyleKit`, mã `hoc`, có cache), `kitOf(doc)`, `kitsFor(doc)`, `nearestBuiltInKit`.
+    - Phần hỏi AI: `kitSchema`, `kitPromptLines`, `parseKitReading`. Provider giả lập `mockKitReading` gán nhãn khung bằng luật màu.
+  - Đọc `.style.json` v1 / v2 / v3: `src/core/styleFormula.ts` (`parseStyleFormula`, `cleanLearnedKit`). Bộ phong cách hỏng thì bỏ và kèm ghi chú; file bản mới hơn bị từ chối. `parseLearnedStyle` của dự án dùng chung bộ đọc này.
+  - Quá trình học (`styleActions.analyzeReference`):
+    - 16 khung (trước là 10); worker trả thêm bản RGBA 64 px (`swatches`).
+    - Cùng một lần gọi Gemini đọc thêm phần "kit": nhãn từng khung (có đồ họa, mẫu, bố cục), màu theo vai trò, font, preset phụ đề, bo góc.
+    - Màu được gom cụm trên các khung có đồ họa; tiếng hiệu ứng đo từ mức âm.
+    - File lưu là `version: 3`. Các trường đổi tên để file không có khóa `"frames"`, vì test chống lưu ảnh kiểm tra đúng khóa này.
+  - Áp dụng:
+    - `ui/LearnedKitBox.tsx` hiện trong cửa sổ học phong cách và trong mục AI học phong cách ở hai tab: màu theo vai trò, dải cụm màu, font, preset, mẫu hay dùng, mật độ, tiếng, bộ có sẵn gần nhất.
+    - Nút **Áp dụng bộ phong cách**: chỉ đổi giao diện, `applyStyleKit('hoc')`.
+    - Nút **Áp dụng + AI đạo diễn đồ họa**: `runGraphicsDirector({ kitId: 'hoc', density: mật độ học được })`, một bước Hoàn tác.
+    - Bộ "Học: <tên>" xuất hiện đầu danh sách bộ ở tab Đồ họa và ở đạo diễn đồ họa. Thư viện gợi ý mẫu của bộ. Bộ tiếng lấy theo bộ có sẵn gần nhất khi có tiếng hiệu ứng.
+    - Chuyển cảnh lấy đúng kiểu của video mẫu; video mẫu cắt thẳng thì không thêm (`dur: 0`).
+    - Video mẫu có tiếng hiệu ứng: áp bộ còn bật "Tự gắn tiếng hiệu ứng" (`StyleKit.autoSfx`, cùng bước Hoàn tác).
+  - Fixture mới `tests/fixtures/kit_ref.mp4` (`scripts/gen-fixtures.sh`): video tổng hợp màu kem / cam / bạc hà, có tiếng pop. Kết quả: bộ gần "Kem – Cam Serif" 97 %, 10/16 khung có đồ họa → Dày, có tiếng hiệu ứng.
+  - Tài liệu: `docs/style-formula.md` (version 3, bảng `kit`, cách học).
+- **Kế tiếp:** việc cuối giai đoạn E (HelpDialog, CHANGELOG, KNOWN_ISSUES, README, docs/test-report.md, prompt giai đoạn F, chạy lại toàn bộ kể cả smoke).
 - **Giả định đã chọn:** phong cách đã học cũng áp sau "Chuyển Short thủ công"; toast ở góc trên phải; phong cách đã học lưu trong file dự án; hộp thoại xuất xong tắt được trong Cài đặt; kéo/đổi cỡ phụ đề áp cho mọi dòng phụ đề (kiểu phụ đề là một kiểu cho cả làn); đạo diễn đồ họa chưa có lời nói thì đề nghị tạo phụ đề trước; đổi bộ phong cách nằm cùng bước Hoàn tác với bản nháp; chạy lại chỉ thay đồ họa AI; nhập kế hoạch hỏi Thay toàn bộ / Thêm vào; áp kế hoạch xong không chọn sẵn đồ họa nào.
-- **Test gần nhất (trước commit E.1):** typecheck sạch (web + Electron); unit 337/337 (33 file, mới `director.test.ts` 7 test, `plan.test.ts` thêm luật cửa sổ 60 giây); E2E 59/59 (6,0 phút, mới `g16-v24e` đạo diễn giả lập: video 3 phút + bộ Kem – Cam Serif → 29 đồ họa + 18 lần phóng to + tiếng trong vài giây, một lần Hoàn tác, chạy lại thay bản cũ). Không đụng phần xuất video nên không chạy lại smoke.
+- **Test gần nhất (trước commit E.3):** typecheck sạch (web + Electron); unit 356/356 (34 file, mới `styleKit.test.ts` 19 test: gom cụm màu, vai trò màu, font, preset, mật độ, tiếng hiệu ứng, bộ phong cách, `.style.json` v1 / v2 / v3); E2E 60/60 (6,4 phút, mới `g16-v24e` học phong cách v3 từ `kit_ref.mp4`; `g9-v238` nay chờ file version 3), sau đó build lại và chạy lại g13, g14, g16 (11/11) cho thay đổi bật tự gắn tiếng. Không đụng phần xuất video nên không chạy lại smoke.
+- **Test trước commit E.1:** typecheck sạch (web + Electron); unit 337/337 (33 file, mới `director.test.ts` 7 test, `plan.test.ts` thêm luật cửa sổ 60 giây); E2E 59/59 (6,0 phút, mới `g16-v24e` đạo diễn giả lập: video 3 phút + bộ Kem – Cam Serif → 29 đồ họa + 18 lần phóng to + tiếng trong vài giây, một lần Hoàn tác, chạy lại thay bản cũ). Không đụng phần xuất video nên không chạy lại smoke.
 - **Test trước commit E.2:** typecheck sạch; unit 330/330 (32 file, mới `plan.test.ts` 18 test); E2E 58/58 (5,9 phút, mới `g16-v24e` xuất → nhập → Hoàn tác, file lỗi, file sai loại). Không đụng phần xuất video nên không chạy lại smoke.
 - **Test trước commit việc 0:** typecheck sạch (web + Electron); unit 312/312 (31 file); E2E 57/57 (6,0 phút); build Electron Linux đạt; smoke dưới xvfb: `smoke-audio` 16/16 (mới: bản sao −14,0 LUFS, file xuất chênh đúng −3,95 dB so với bản thường, lọc ồn + Hoàn tác đổi file, hộp thoại xuất xong), `electron-smoke` đạt, `smoke-24` 19/19, `smoke-gfx` 12/12, `smoke-gfxc` 38/38.
 

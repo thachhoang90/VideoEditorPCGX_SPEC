@@ -4,7 +4,7 @@
 import { Clapperboard, Eraser } from 'lucide-react';
 import { mockMode } from '../ai/mock';
 import { DENSITY_LABEL, PLAN_DENSITIES } from '../graphics/plan';
-import { STYLE_KITS } from '../graphics/theme';
+import { kitOf, kitsFor } from '../graphics/styleKit';
 import { clearDirectorDraft, DIRECTOR_TASK, directorAvailable, runGraphicsDirector, useDirector } from '../state/directorActions';
 import { setDialog, useEditor } from '../state/store';
 import { useSettings } from '../storage/settings';
@@ -20,12 +20,14 @@ export function GraphicsDirector() {
   const ready = useEditor((s) => s.sourceStatus === 'ready' && !!s.doc.source);
   const busy = useEditor((s) => s.tasks.some((t) => t.label === DIRECTOR_TASK));
   const current = useEditor((s) => s.doc.styleKit ?? null);
+  const currentKit = useEditor((s) => kitOf(s.doc));
+  const learnt = useEditor((s) => s.doc.learnedStyle);
   const aiCount = useEditor((s) => s.doc.tracks.find((t) => t.kind === 'graphic')?.clips.filter((c) => 'auto' in c && c.auto === 'ai').length ?? 0);
   const last = useDirector((s) => s.last);
   const [kit, setKit] = useState<string>('keep');
   const avail = directorAvailable();
   const hint = !avail.ok ? avail.reason! : !ready ? 'Nạp video trước.' : '';
-  const currentName = STYLE_KITS.find((k) => k.id === current)?.name ?? 'Mặc định';
+  const currentName = currentKit?.name ?? 'Mặc định';
   return (
     <div className="field director-box" data-testid="director">
       <span className="field-label row">
@@ -48,7 +50,7 @@ export function GraphicsDirector() {
         <span className="hint">Bộ phong cách (màu, font, kiểu phụ đề, mẫu ưu tiên)</span>
         <select value={kit} onChange={(e) => setKit(e.target.value)} data-testid="dir-kit">
           <option value="keep">Giữ bộ đang dùng: {currentName}</option>
-          {STYLE_KITS.filter((k) => k.id !== current).map((k) => (
+          {kitsFor({ learnedStyle: learnt }).filter((k) => k.id !== current).map((k) => (
             <option key={k.id} value={k.id}>
               {k.name}
             </option>

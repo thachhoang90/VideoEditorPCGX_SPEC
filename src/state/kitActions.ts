@@ -2,13 +2,13 @@
 // theme of every graphic, the subtitle style and the transitions at the cuts
 // in ONE undo step (Ctrl+Z puts everything back).
 import { applyKit, kitReportText, type KitApplyReport } from '../graphics/kitApply';
-import { kitById } from '../graphics/theme';
+import { kitOf } from '../graphics/styleKit';
 import { syncFontRefs } from './graphicActions';
 import { toast, useEditor } from './store';
 import { kitSuggestsSounds } from './soundActions';
 
 export function applyStyleKit(kitId: string | null): KitApplyReport | null {
-  const kit = kitId ? kitById(kitId) : null;
+  const kit = kitId ? kitOf(useEditor.getState().doc, kitId) : null;
   if (kitId && !kit) {
     toast('error', `Không có bộ phong cách "${kitId}".`);
     return null;

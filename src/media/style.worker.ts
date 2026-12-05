@@ -24,8 +24,16 @@ export interface StyleJob {
 
 export type StyleOut =
   | { type: 'progress'; value: number; stage: string }
-  | { type: 'done'; motion: MotionSample[]; frames: Array<{ t: number; data: string; w: number; h: number }>; transitions: TransitionSample[] }
+  | { type: 'done'; motion: MotionSample[]; frames: Array<{ t: number; data: string; w: number; h: number }>; transitions: TransitionSample[]; swatches: StyleSwatch[] }
   | { type: 'error'; message: string };
+
+/** 2.4 E.3: the same still frame as raw RGBA, long side 64 px (colour clusters of the style kit). */
+export interface StyleSwatch {
+  t: number;
+  rgba: Uint8Array;
+  w: number;
+  h: number;
+}
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -115,6 +123,11 @@ async function run(job: StyleJob): Promise<void> {
     const fc = new OffscreenCanvas(fw, fh);
     const fctx = fc.getContext('2d')!;
     const frames: Array<{ t: number; data: string; w: number; h: number }> = [];
+    const sw = ar >= 1 ? 64 : Math.max(16, Math.round(64 * ar));
+    const sh = ar >= 1 ? Math.max(16, Math.round(64 / ar)) : 64;
+    const sc = new OffscreenCanvas(sw, sh);
+    const sctx = sc.getContext('2d', { willReadFrequently: true })!;
+    const swatches: StyleSwatch[] = [];
     let fi = 0;
     for await (const s of sink.samplesAtTimestamps(job.frameTimes)) {
       const t = job.frameTimes[fi++];
@@ -126,8 +139,10 @@ async function run(job: StyleJob): Promise<void> {
       }
       const blob = await fc.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
       frames.push({ t, data: u8ToBase64(new Uint8Array(await blob.arrayBuffer())), w: fw, h: fh });
+      sctx.drawImage(fc, 0, 0, sw, sh);
+      swatches.push({ t, rgba: new Uint8Array(sctx.getImageData(0, 0, sw, sh).data.buffer), w: sw, h: sh });
     }
-    post({ type: 'done', motion, frames, transitions });
+    post({ type: 'done', motion, frames, transitions, swatches });
   } finally {
     input.dispose();
   }

@@ -20,6 +20,8 @@ export interface KitApplyReport {
   params: number;
   transitions: number;
   subtitles: boolean;
+  /** 2.4 E.3: the automatic graphic sounds were turned on. */
+  autoSfx?: boolean;
 }
 
 /** Theme-linked parameters of a graphic set to a value of their own. */
@@ -35,6 +37,10 @@ export function applyKit(doc: ProjectDoc, kit: StyleKit | null): { doc: ProjectD
   if (kit) {
     d.theme = { ...kit.theme };
     d.styleKit = kit.id;
+    if (kit.autoSfx && !d.audio?.autoSfx) {
+      d.audio = { ...d.audio, autoSfx: true };
+      report.autoSfx = true;
+    }
   } else {
     delete d.theme;
     delete d.styleKit;
@@ -96,5 +102,6 @@ export function kitReportText(kit: StyleKit | null, r: KitApplyReport): string {
   if (r.subtitles) parts.push('phụ đề đổi kiểu');
   if (r.transitions) parts.push(`${r.transitions} điểm cắt chuyển cảnh mờ → nét`);
   if (r.params) parts.push(`${r.params} màu/font riêng của ${r.graphics} đồ họa về theo bộ`);
+  if (r.autoSfx) parts.push('bật tự gắn tiếng hiệu ứng (video mẫu có tiếng khi đồ họa hiện)');
   return `${parts.join(', ')}. Ctrl+Z để hoàn tác.`;
 }

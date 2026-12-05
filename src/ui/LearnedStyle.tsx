@@ -10,6 +10,7 @@ import { openStyleLearn } from '../state/styleActions';
 import { applyLearnedStyleNow, clearLearnedStyle, openStyleFileForProject, pendingStyleParts, setStyleAuto } from '../state/learnedStyleActions';
 import { STYLE_AUTO_KEYS, STYLE_AUTO_LABEL, styleAvailability } from '../core/styleApply';
 import { mainClips } from '../core/timeline';
+import { LearnedKitBox } from './LearnedKitBox';
 
 const AFTER: Record<'short' | 'edit', string> = {
   short: 'Chuyển Short bằng AI',
@@ -85,6 +86,7 @@ export function LearnedStyleSection({ where }: { where: 'short' | 'edit' }) {
         </p>
       ) : (
         <>
+          <LearnedKitBox testPrefix={`style-${where}`} />
           <LearnedStyleOptions testPrefix={`style-auto-${where}`} />
           <p className="hint" data-testid={`style-plan-${where}`}>
             {parts.length ? `Sau khi bấm "${AFTER[where]}": ${parts.join(', ').toLowerCase()}.` : 'Chưa tích mục nào: nút AI chỉ dựng, không áp dụng phong cách.'} Không cắt theo nhịp của video mẫu (mỗi video lời nói khác nhau nên dễ cắt khi chưa nói hết câu).
