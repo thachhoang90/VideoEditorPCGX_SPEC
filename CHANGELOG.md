@@ -526,3 +526,4 @@ Sửa theo 2 video và ảnh chụp người dùng gửi sau khi thử các mụ
   - `styleKit.test.ts` (19 bài): gom cụm màu, vai trò màu, font, preset, mật độ, tiếng hiệu ứng, bộ phong cách, `.style.json` v1 / v2 / v3.
 - E2E mới `tests/e2e/g16-v24e.spec.ts` (3 bài): xuất / nhập kế hoạch khứ hồi và một lần Hoàn tác; AI đạo diễn giả lập (video 3 phút + Kem – Cam Serif → bản nháp dày dưới 2 phút); học phong cách v3 từ video thử `kit_ref.mp4` (bộ gần Kem – Cam Serif 97 %), lưu / mở lại v3, áp dụng + đạo diễn, một lần Hoàn tác.
 - Fixture mới `kit_ref.mp4` (video tổng hợp màu kem / cam / bạc hà, có tiếng pop), tạo bằng `npm run gen:fixtures`.
+- Tổng cuối giai đoạn: typecheck sạch (web + Electron); unit 356/356 (34 file); E2E 60/60; 5 smoke Electron đạt (gốc, 2.4 A 19/19, âm thanh 16/16, đồ họa B 12/12, giai đoạn C 38/38). Chưa thử với Gemini thật (không có key) và chưa thử trên 2 video mẫu thật (không được đính kèm).

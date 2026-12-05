@@ -8,8 +8,8 @@ Môi trường thử như giai đoạn D: Linux, 4 nhân, không GPU, Chromium c
 |---|---|
 | Typecheck (web + Electron) | Đạt |
 | Unit test | 356/356 đạt (34 file) |
-| E2E (Playwright, Chromium) | 60/60 đạt (6,4 phút, trước khi sửa nút xuống dòng); lượt cuối: đang chạy |
-| Smoke Electron | đang chạy (sau E2E) |
+| E2E (Playwright, Chromium) | 60/60 đạt, 2 lần chạy: 6,4 phút (trước khi sửa nút xuống dòng) và 6,1 phút (lượt cuối) |
+| Smoke Electron (chạy sau E2E) | Đạt cả 5: gốc `ok: true`; 2.4 A 19/19; âm thanh 16/16 (bản sao −14,0 LUFS, đỉnh −5,9 dBTP, hạ nhạc sau chuẩn hóa −12,02 dB, thêm nhạc + tiếng hiệu ứng chậm hơn 5 %); đồ họa B 12/12; giai đoạn C 38/38 (22,7 / 24,6 / 25,1 khung/giây có đồ họa) |
 
 ### Bài mới
 
@@ -30,6 +30,8 @@ Môi trường thử như giai đoạn D: Linux, 4 nhân, không GPU, Chromium c
 | AI đạo diễn đồ họa (giả lập), video 3 phút, Dày, Kem – Cam Serif | 29 đồ họa, 18 lần phóng to, 24 tiếng hiệu ứng, nhấn 33 từ phụ đề; bỏ 6 mục sai hoặc quá dày, chỉnh 4 giá trị; 514 từ lấy từ phụ đề; 0,2 giây (không tính tạo phụ đề giả lập) | < 2 phút, ≥ 15 đồ họa |
 | Học phong cách từ `kit_ref.mp4` | gần "Kem – Cam Serif" 97 %; 10/16 khung có đồ họa → khoảng 13,4 đồ họa/phút (Dày); khoảng 15 tiếng ngắn/phút (5 tiếng pop trong 20 giây) | ≥ 80 %, 9–11 khung |
 | Áp dụng + AI đạo diễn đồ họa với bộ học được | 30 đồ họa, 18 lần phóng to, 25 tiếng hiệu ứng, nhấn 33 từ; bỏ 5 mục | ≥ 15 đồ họa, > 5 tiếng |
+
+Tốc độ xuất không đổi so với giai đoạn D: giai đoạn E không đụng đường xuất (smoke giai đoạn C 22,7 / 24,6 / 25,1 khung/giây, giai đoạn D 23,3–28,3).
 
 Bộ học được từ video tổng hợp chỉ cho thấy cách đo đúng hướng: màu được vẽ gần màu của bộ Kem – Cam Serif nên kết quả gần là điều chờ đợi. Video mẫu thật có người nói, nền phức tạp và chữ cháy sẵn, nên kết quả có thể kém hơn. Cần đính kèm lại `video_2.mp4` để đo.
 
