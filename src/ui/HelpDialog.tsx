@@ -28,6 +28,9 @@ export const HELP_PAGES: Page[] = [
           <li>
             Bấm <b>Chạy phân tích video</b> (nút xanh) khi cần khung dọc tự bám người, ảnh thu nhỏ và điểm chuyển cảnh.
           </li>
+          <li>
+            <b>Tỉ lệ khung</b> (trên khung xem trước): <b>Gốc</b> (mặc định, giữ tỉ lệ của video), 4:3, 3:4, 16:9, 9:16, Tự do. Chuyển Short trên video ngang đang ở Gốc thì app tự đổi sang 9:16.
+          </li>
           <li>Cắt, sắp xếp trên timeline; chỉnh ở cột Thuộc tính bên phải.</li>
           <li>
             <b>Xuất video</b> (góc trên phải) ra MP4 720p / 1080p.
@@ -44,7 +47,13 @@ export const HELP_PAGES: Page[] = [
     title: 'Timeline: cắt, kéo, khoảng trống',
     body: (
       <>
-        <p>Các làn từ trên xuống: Video, Khung (keyframe), Âm thanh gốc, Âm thanh thêm, Tiếng hiệu ứng (nhiều hàng), Video phủ (nhiều lớp), Ảnh (nhiều lớp), Đồ họa, Phụ đề.</p>
+        <p>
+          Timeline xếp như CapCut: làn <b>Video</b>, <b>Khung</b> (keyframe) và <b>Âm thanh gốc</b> luôn ghim ở dưới cùng; các làn khác xếp phía trên (từ trên xuống: Phụ đề, Đồ họa, Ảnh, Video phủ, Tiếng hiệu ứng,
+          Âm thanh thêm). Cuộn timeline thì phần dưới cùng đứng yên.
+        </p>
+        <p>
+          <b>Khóa làn</b>: bấm ổ khóa ở đầu làn. Làn đã khóa không chọn, kéo, cắt, xóa hay thả gì vào được (vẫn phát và xuất bình thường). Bấm lại để mở khóa.
+        </p>
         <ul>
           <li>
             <b>Tách</b> (<K>S</K>) tại kim phát; <b>Xóa</b> (<K>Delete</K>); <b>Nhân bản</b> (<K>Ctrl</K>+<K>D</K>); kéo mép đoạn để cắt.
@@ -104,6 +113,10 @@ export const HELP_PAGES: Page[] = [
           <li>
             <b>Hòa âm ở điểm cắt</b> (chọn một đoạn âm thanh gốc, tab Âm thanh bên phải): ở mỗi chỗ cắt, tiếng đoạn trước kéo dài thêm vài mili giây rồi nhỏ dần, đoạn sau to dần. Hết tiếng &quot;bụp&quot; ở chỗ cắt mà không
             lệch khẩu hình. Mặc định 16 ms, nên để 10–20 ms; 0 = tắt. Áp cho cả dự án, ở xem trước và file xuất.
+          </li>
+          <li>
+            <b>Chuẩn hóa âm lượng −14 LUFS</b> và <b>Lọc ồn giọng nói</b> (tab Âm thanh, bản Windows): FFmpeg tạo một bản sao video có âm thanh đã xử lý (hình chép nguyên), lưu trong thư mục dữ liệu của app. Khung xem
+            trước và file xuất đều dùng bản sao này, nên nghe trước được kết quả. Hoàn tác (<K>Ctrl</K>+<K>Z</K>) để về âm thanh gốc.
           </li>
         </ul>
       </>
@@ -257,6 +270,9 @@ export const HELP_PAGES: Page[] = [
             Trong cột Thuộc tính, trường màu / font có nhãn "(theo bộ phong cách)" sẽ đổi khi đổi bộ. Tự chọn màu thì mục đó giữ màu riêng; bấm <b>Theo bộ</b> để quay về màu của bộ.
           </li>
           <li>Khi đang dùng một bộ, nhóm <b>Gợi ý cho bộ …</b> hiện đầu thư viện với các mẫu hợp phong cách đó.</li>
+          <li>
+            Dự án có phong cách học từ video mẫu (trang "AI học phong cách") thì có thêm bộ <b>Học: &lt;tên&gt;</b> đứng đầu danh sách, với màu, font, kiểu phụ đề và mẫu hay dùng của video mẫu.
+          </li>
         </ul>
         <p>
           <b>Bố cục</b> thay đổi cả khung video, không chỉ đặt chữ lên trên. Bố cục nằm trong nhóm <b>Bố cục</b> của thư viện:
@@ -347,6 +363,9 @@ export const HELP_PAGES: Page[] = [
             Sửa dòng: bấm đúp vào dòng trên làn Phụ đề. Thêm dòng: dấu <b>+</b> đầu làn. Kéo dòng / kéo mép để chỉnh thời gian.
           </li>
           <li>Phụ đề tự đi theo lời nói khi bạn tách, xóa, cắt, kéo, đổi tốc độ đoạn video hay kéo lệch âm thanh.</li>
+          <li>
+            <b>Chỉnh trên khung xem trước</b>: bấm vào phụ đề để chọn, kéo để dời (tự hút về giữa khung), kéo góc khung để đổi cỡ chữ. Vị trí và cỡ áp cho mọi dòng phụ đề.
+          </li>
           <li>"Gắn phụ đề vào hình khi xuất" bật sẵn (TikTok không nhận file .srt riêng).</li>
         </ul>
       </>
@@ -399,6 +418,9 @@ export const HELP_PAGES: Page[] = [
           <li>
             <b>Phụ đề sau cắt</b>: toàn bộ phụ đề dạng SRT. Xóa cả khối để cắt câu đó khỏi video, xóa vài từ để cắt các từ đó, sửa chữ hoặc thời gian chỉ đổi phụ đề.
           </li>
+          <li>
+            <b>AI đạo diễn đồ họa</b>: xem trang "AI đạo diễn đồ họa và kế hoạch đồ họa".
+          </li>
         </ul>
         <p className="hint">Mọi thao tác Hoàn tác được (Ctrl+Z). Chuyển cảnh, zoom, rung của từng đoạn chỉnh ở cột Thuộc tính → tab Video → "Chuyển cảnh & hiệu ứng".</p>
       </>
@@ -409,22 +431,78 @@ export const HELP_PAGES: Page[] = [
     body: (
       <>
         <p>
-          Nút <b>AI học phong cách</b> (thanh trên) học "công thức dựng" của một video mẫu:
+          Mục <b>AI học phong cách</b> nằm trong tab <b>AI short video</b> và <b>AI edit Video</b> (cột trái). Bấm <b>Học từ video mẫu…</b> để học "công thức dựng" của một video mẫu:
         </p>
         <ol>
           <li>Dán link YouTube (bản Windows tự tải về thư mục tạm bằng công cụ yt-dlp, lần đầu hỏi tải công cụ), hoặc chọn file video trên máy.</li>
-          <li>App đo: độ dài mỗi cảnh, nhịp cắt, 3 giây hook đầu, kiểu phụ đề, zoom/rung, B-roll, nhạc nền. Có key Gemini thì AI xem ~10 khung hình để đọc kiểu phụ đề và mô tả hook.</li>
-          <li>Xem bảng tóm tắt tiếng Việt (có thêm kiểu chuyển cảnh: cắt thẳng, hòa trộn, mờ qua đen, lóe sáng, làm mờ, zoom, lướt), đặt tên rồi <b>Lưu công thức (.style.json)</b>.</li>
           <li>
-            <b>Áp dụng phong cách vào video đang dựng</b>: chọn các mục rồi bấm <b>Áp dụng vào dự án</b> — nhịp cắt (đổi khung ở chỗ ngắt lời), zoom vào/ra, chuyển cảnh, rung nhẹ, kiểu phụ đề (cỡ, màu chữ, màu nền,
-            số chữ mỗi dòng), B-roll (ảnh trong thư viện) và nhạc nền (file nhạc trong thư viện). Áp dụng lại sẽ thay phần đã thêm lần trước.
+            App đo: độ dài mỗi cảnh, 3 giây hook đầu, kiểu phụ đề, zoom/rung, chuyển cảnh, B-roll, nhạc nền, tiếng hiệu ứng. Có key Gemini thì AI xem 16 khung hình để đọc kiểu phụ đề, hook và{' '}
+            <b>bộ phong cách đồ họa</b>.
           </li>
+          <li>Xem bảng tóm tắt tiếng Việt, đặt tên rồi <b>Lưu công thức (.style.json)</b>. Nút <b>Mở công thức đã lưu…</b> mở lại file (đọc được cả file của bản cũ).</li>
         </ol>
+        <p>
+          Phong cách vừa học (hoặc vừa mở) thành phong cách của dự án. Tích các mục muốn dùng (zoom, chuyển cảnh, rung, kiểu phụ đề, B-roll, nhạc): khi bấm <b>Chuyển Short bằng AI</b>, <b>Chuyển Short thủ công</b>{' '}
+          hoặc <b>Tối ưu video có thoại bằng AI</b>, app tự áp các mục đó lên video vừa dựng (cùng một bước Hoàn tác). <b>Áp dụng ngay vào video đang dựng</b> để áp lên các đoạn đang có. App không cắt theo nhịp của video
+          mẫu, vì mỗi video lời nói khác nhau.
+        </p>
+        <p>
+          <b>Bộ phong cách học được</b> (cần AI đọc khung hình để có đủ):
+        </p>
+        <ul>
+          <li>Bảng màu: app gom cụm màu trên các khung có đồ họa, rồi chọn màu nền, thẻ, chữ trên thẻ, màu nhấn. Màu AI gọi tên được thay bằng đúng mã màu đo được.</li>
+          <li>Font tiêu đề và chữ thường: font gần nhất trong 25 font của app (đủ dấu tiếng Việt). Kiểu phụ đề gần nhất (Cổ điển, Đánh dấu, Serif, Karaoke, Chữ đuổi).</li>
+          <li>Mẫu đồ họa hay dùng, bố cục hay dùng (nền mờ, chia đôi, toàn màn hình), mật độ đồ họa mỗi phút, có tiếng hiệu ứng hay không, và bộ có sẵn gần nhất.</li>
+          <li>
+            <b>Áp dụng bộ phong cách</b>: đổi màu, font của mọi đồ họa, kiểu phụ đề, chuyển cảnh ở điểm cắt theo bộ (như chọn một bộ ở tab Đồ họa; bộ hiện tên "Học: …"). Video mẫu có tiếng hiệu ứng thì bật luôn "Tự gắn
+            tiếng hiệu ứng".
+          </li>
+          <li>
+            <b>Áp dụng + AI đạo diễn đồ họa</b>: áp bộ rồi để AI đặt đồ họa theo mẫu hay dùng và mật độ của video mẫu. <K>Ctrl</K>+<K>Z</K> một lần bỏ cả hai.
+          </li>
+        </ul>
         <p>
           Tải YouTube lỗi: app hiện lý do bằng tiếng Việt kèm <b>Chi tiết lỗi</b> và nút <b>Cập nhật yt-dlp rồi thử lại</b>. Video bị YouTube chặn tải tự động (yêu cầu đăng nhập, xác minh không phải robot) thì
           tải về máy rồi bấm "Chọn file video trên máy".
         </p>
-        <p className="hint">Chỉ lưu số liệu và mô tả, không chép hình, chữ hay nhạc. Video tải về bị xóa ngay sau khi phân tích. Chỉ phân tích video bạn được phép dùng.</p>
+        <p className="hint">Chỉ lưu số liệu, mã màu, tên mẫu và mô tả; không chép hình, chữ hay tiếng. Video tải về bị xóa ngay sau khi phân tích. Chỉ phân tích video bạn được phép dùng.</p>
+      </>
+    ),
+  },
+  {
+    title: 'AI đạo diễn đồ họa và kế hoạch đồ họa',
+    body: (
+      <>
+        <p>
+          <b>AI đạo diễn đồ họa</b> (tab <b>AI edit Video</b>): AI đọc lời nói của phần đã dựng rồi đặt tiêu đề, thẻ ý chính, số liệu, danh sách, phóng to theo từ nhấn và tiếng hiệu ứng, theo bộ phong cách.
+        </p>
+        <ol>
+          <li>
+            Chọn <b>Mật độ</b>: Ít (3 đồ họa/phút), Vừa (6), Dày (10, như video người nói dùng đồ họa dày).
+          </li>
+          <li>Chọn bộ phong cách (giữ bộ đang dùng, hoặc đổi sang bộ khác, kể cả bộ "Học: …").</li>
+          <li>
+            Bấm <b>Tạo bản nháp đồ họa bằng AI</b>. Chưa có lời nói (bản chép lời hoặc phụ đề) thì app đề nghị tạo phụ đề trước.
+          </li>
+        </ol>
+        <ul>
+          <li>
+            App kiểm tra lại từng mục AI đưa ra: mẫu và kiểu có thật, chữ đủ ngắn, thời gian nằm trong video, không quá dày, không chồng quá số lớp, không che mặt. Mục không hợp lệ bị bỏ hoặc chỉnh lại; thông báo liệt kê
+            từng mục.
+          </li>
+          <li>
+            Đồ họa AI đặt có thể sửa như đồ họa thường. Chạy lại chỉ thay đồ họa do AI đặt; đồ họa bạn tự thêm giữ nguyên. <b>Bỏ bản nháp AI</b> xóa mọi đồ họa AI và tiếng của chúng.
+          </li>
+          <li>
+            <K>Ctrl</K>+<K>Z</K> một lần bỏ cả bản nháp (đồ họa, tiếng hiệu ứng, từ nhấn, đổi bộ phong cách).
+          </li>
+        </ul>
+        <p>
+          <b>Kế hoạch đồ họa (.graphics.json)</b>: nút <b>Xuất kế hoạch đồ họa</b> / <b>Nhập kế hoạch đồ họa</b> ở tab Đồ họa và dưới AI đạo diễn đồ họa. File liệt kê từng đồ họa (mẫu, thời điểm theo giây hoặc theo số thứ tự từ, chữ,
+          vị trí, tiếng). Bạn có thể nhờ Claude (chat) viết kế hoạch theo định dạng trong <code>docs/timeline-schema.md</code> rồi nhập vào. Khi nhập, app hỏi <b>Thay toàn bộ</b> hay <b>Thêm vào</b>, và kiểm tra lại
+          như với AI.
+        </p>
+        <p className="hint">Gửi đi: chữ của lời nói kèm mốc thời gian, danh sách mẫu, bộ phong cách. Không gửi hình hay âm thanh. Bản web xem trước được đồ họa; xuất video có đồ họa cần bản Windows.</p>
       </>
     ),
   },
@@ -443,6 +521,9 @@ export const HELP_PAGES: Page[] = [
         <p>
           Bản Windows có thêm hai lựa chọn âm thanh (cần FFmpeg, chạy sau khi ghi xong hình): <b>Chuẩn hóa âm lượng −14 LUFS</b> (độ to chuẩn của YouTube, TikTok) và <b>Lọc ồn giọng nói</b> (giảm tiếng quạt, điều hòa, xì
           đều). Khi chuẩn hóa, đỉnh tiếng được giữ không quá −1 dBTP (không vỡ tiếng khi nền tảng nén lại). Xuất xong, thông báo ghi độ to trước / sau và đỉnh.
+        </p>
+        <p>
+          Xuất xong, app hiện hộp thoại <b>Về màn hình dựng</b> (bản Windows có thêm <b>Mở thư mục chứa file</b>). Tắt hộp thoại này trong <b>Cài đặt</b> nếu không cần.
         </p>
         <table className="help-keys">
           <tbody>

@@ -4,7 +4,7 @@
 
 Phiên đang làm ghi vào đây ở mỗi điểm lưu (commit + push): mục đã xong (kèm commit), mục đang dở và dở chỗ nào, bước kế tiếp, giả định đã chọn, kết quả test gần nhất. Phiên mới đọc mục này trước tiên.
 
-**Giai đoạn E — đang làm** trên nhánh `claude/dazzling-brown-3ywxr6`, theo prompt `docs/prompts/2.4-giai-doan-E.md` cộng 6 việc điều chỉnh người dùng gửi kèm ("việc 0", làm trước). Thứ tự ưu tiên: việc 0 → E.2 → E.1 → E.3. Giai đoạn D: người dùng đã thử 6 điểm trên Windows, đạt. Hai video mẫu KHÔNG được đính kèm trong phiên này (chỉ có 4 ảnh), nên nghiệm thu trên video mẫu thật cần đính kèm lại.
+**Giai đoạn E — đã xong** (commit cuối ngay sau mục này) trên nhánh `claude/dazzling-brown-3ywxr6`, theo prompt `docs/prompts/2.4-giai-doan-E.md` cộng 6 việc điều chỉnh người dùng gửi kèm ("việc 0", làm trước). Thứ tự ưu tiên: việc 0 → E.2 → E.1 → E.3. Giai đoạn D: người dùng đã thử 6 điểm trên Windows, đạt. Hai video mẫu KHÔNG được đính kèm trong phiên này (chỉ có 4 ảnh), nên nghiệm thu trên video mẫu thật cần đính kèm lại.
 
 - **Điểm lưu việc 0 (commit ngay sau mục này): 6 việc điều chỉnh.**
   - 0.1 Tỉ lệ khung: thứ tự Gốc, 4:3, 3:4, 16:9, 9:16, Tự do; "Gốc" là mặc định của dự án mới (`aspect.preset = 'source'`, `withSourceAspect` trong `core/project.ts`); Chuyển Short trên video ngang đang ở Gốc thì đổi sang 9:16 (`withShortAspect`). Schema **v9** (đọc được v1–v8; file ≤ v8 không có `aspect` mở ở 9:16).
@@ -52,9 +52,12 @@ Phiên đang làm ghi vào đây ở mỗi điểm lưu (commit + push): mục �
     - Video mẫu có tiếng hiệu ứng: áp bộ còn bật "Tự gắn tiếng hiệu ứng" (`StyleKit.autoSfx`, cùng bước Hoàn tác).
   - Fixture mới `tests/fixtures/kit_ref.mp4` (`scripts/gen-fixtures.sh`): video tổng hợp màu kem / cam / bạc hà, có tiếng pop. Kết quả: bộ gần "Kem – Cam Serif" 97 %, 10/16 khung có đồ họa → Dày, có tiếng hiệu ứng.
   - Tài liệu: `docs/style-formula.md` (version 3, bảng `kit`, cách học).
-- **Kế tiếp:** việc cuối giai đoạn E (HelpDialog, CHANGELOG, KNOWN_ISSUES, README, docs/test-report.md, prompt giai đoạn F, chạy lại toàn bộ kể cả smoke).
-- **Giả định đã chọn:** phong cách đã học cũng áp sau "Chuyển Short thủ công"; toast ở góc trên phải; phong cách đã học lưu trong file dự án; hộp thoại xuất xong tắt được trong Cài đặt; kéo/đổi cỡ phụ đề áp cho mọi dòng phụ đề (kiểu phụ đề là một kiểu cho cả làn); đạo diễn đồ họa chưa có lời nói thì đề nghị tạo phụ đề trước; đổi bộ phong cách nằm cùng bước Hoàn tác với bản nháp; chạy lại chỉ thay đồ họa AI; nhập kế hoạch hỏi Thay toàn bộ / Thêm vào; áp kế hoạch xong không chọn sẵn đồ họa nào.
-- **Test gần nhất (trước commit E.3):** typecheck sạch (web + Electron); unit 356/356 (34 file, mới `styleKit.test.ts` 19 test: gom cụm màu, vai trò màu, font, preset, mật độ, tiếng hiệu ứng, bộ phong cách, `.style.json` v1 / v2 / v3); E2E 60/60 (6,4 phút, mới `g16-v24e` học phong cách v3 từ `kit_ref.mp4`; `g9-v238` nay chờ file version 3), sau đó build lại và chạy lại g13, g14, g16 (11/11) cho thay đổi bật tự gắn tiếng. Không đụng phần xuất video nên không chạy lại smoke.
+- **Điểm lưu E.3:** commit `be00be1`.
+- **Cuối giai đoạn E (commit ngay sau mục này):** hướng dẫn (nút i), CHANGELOG, KNOWN_ISSUES mục 17, README, `docs/test-report.md` mục 2.4-E, `docs/third-party.md`, prompt giai đoạn F (`docs/prompts/2.4-giai-doan-F.md`), HANDOFF mục 1, 4d, 6, 10. Sửa thêm: nút dài ở AI đạo diễn đồ họa và ở bộ phong cách học được tự xuống dòng và cao theo chữ (ảnh chụp thấy chữ "(giả lập)" bị cắt ở nút cao cố định 30 px).
+- **Kế tiếp:** người dùng thử giai đoạn E trên Windows (danh sách trong câu trả lời cuối của phiên E); giai đoạn F tùy chọn. Không còn việc dở của giai đoạn E.
+- **Giả định đã chọn:** phong cách đã học cũng áp sau "Chuyển Short thủ công"; toast ở góc trên phải; phong cách đã học lưu trong file dự án; hộp thoại xuất xong tắt được trong Cài đặt; kéo/đổi cỡ phụ đề áp cho mọi dòng phụ đề (kiểu phụ đề là một kiểu cho cả làn); đạo diễn đồ họa chưa có lời nói thì đề nghị tạo phụ đề trước; đổi bộ phong cách nằm cùng bước Hoàn tác với bản nháp; chạy lại chỉ thay đồ họa AI; nhập kế hoạch hỏi Thay toàn bộ / Thêm vào; áp kế hoạch xong không chọn sẵn đồ họa nào; bộ học được có mã `hoc`, tên "Học: <tên>"; áp bộ học được bật Tự gắn tiếng hiệu ứng khi video mẫu có tiếng hiệu ứng; học 16 khung; mật độ ước lượng 2,8 giây mỗi đồ họa; video mẫu cắt thẳng thì không thêm chuyển cảnh; provider giả lập gán nhãn khung bằng luật màu.
+- **Test cuối giai đoạn E (đang chạy):** typecheck sạch (web + Electron); unit 356/356 (34 file); E2E 60/60 (6,4 phút) trước khi sửa nút xuống dòng. Còn: E2E lượt cuối sau khi build lại, 5 smoke Electron.
+- **Test trước commit E.3:** typecheck sạch (web + Electron); unit 356/356 (34 file, mới `styleKit.test.ts` 19 test: gom cụm màu, vai trò màu, font, preset, mật độ, tiếng hiệu ứng, bộ phong cách, `.style.json` v1 / v2 / v3); E2E 60/60 (6,4 phút, mới `g16-v24e` học phong cách v3 từ `kit_ref.mp4`; `g9-v238` nay chờ file version 3), sau đó build lại và chạy lại g13, g14, g16 (11/11) cho thay đổi bật tự gắn tiếng. Không đụng phần xuất video nên không chạy lại smoke.
 - **Test trước commit E.1:** typecheck sạch (web + Electron); unit 337/337 (33 file, mới `director.test.ts` 7 test, `plan.test.ts` thêm luật cửa sổ 60 giây); E2E 59/59 (6,0 phút, mới `g16-v24e` đạo diễn giả lập: video 3 phút + bộ Kem – Cam Serif → 29 đồ họa + 18 lần phóng to + tiếng trong vài giây, một lần Hoàn tác, chạy lại thay bản cũ). Không đụng phần xuất video nên không chạy lại smoke.
 - **Test trước commit E.2:** typecheck sạch; unit 330/330 (32 file, mới `plan.test.ts` 18 test); E2E 58/58 (5,9 phút, mới `g16-v24e` xuất → nhập → Hoàn tác, file lỗi, file sai loại). Không đụng phần xuất video nên không chạy lại smoke.
 - **Test trước commit việc 0:** typecheck sạch (web + Electron); unit 312/312 (31 file); E2E 57/57 (6,0 phút); build Electron Linux đạt; smoke dưới xvfb: `smoke-audio` 16/16 (mới: bản sao −14,0 LUFS, file xuất chênh đúng −3,95 dB so với bản thường, lọc ồn + Hoàn tác đổi file, hộp thoại xuất xong), `electron-smoke` đạt, `smoke-24` 19/19, `smoke-gfx` 12/12, `smoke-gfxc` 38/38.
@@ -69,10 +72,11 @@ Web app (Vite + React + TS, chạy hoàn toàn trong trình duyệt) và bản W
 - **Giai đoạn B đã xong**: làn Đồ họa HTML (xem trước + xuất desktop), thư viện 25 font tiếng Việt, mẫu "Chữ", phụ đề kiểu mới. Người dùng thử trên Windows: đạt phần đồ họa, xuất và phụ đề. Chưa tìm thấy nút nhập font (nằm cuối danh sách font), nên phần nhập font chưa được thử. Cảnh báo bản web chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-B.
 - **Giai đoạn C đã xong**: thư viện 34 mẫu / 55 mục có ảnh thu nhỏ và tìm kiếm, 4 bố cục vẽ trên khung video, 2 bộ phong cách, xuất nhanh hơn. Ngoài ra sửa các việc còn lại của B: nút nhập font ở đầu danh sách, mục "Font của tôi", giao diện ở 125–150 %. Người dùng thử trên Windows: bước 1–6 đạt, bước 7 (nhập font) chưa thử. Chi tiết ở `docs/test-report.md` mục 2.4-C.
 - **Bổ sung sau thử nghiệm C đã xong**, người dùng thử trên Windows báo **cơ bản đạt**, không có lỗi cần sửa ngay: làm theo 2 video và ảnh chụp người dùng gửi. Gồm: tránh mặt khi thêm đồ họa, sửa khoảng trống của số đếm, phụ đề tự thu chữ + chia dòng đều, bóng chữ trên video, cửa sổ vừa màn hình, xuất mặc định tối đa 30 khung/giây, phụ đề **Chữ đuổi**, thêm 5 bộ phong cách (tổng 7). Chi tiết ở mục 4b và `docs/test-report.md` mục "2.4-C bổ sung".
-- **Giai đoạn D (Âm thanh) đã xong**, chưa được người dùng thử trên Windows: hạ nhạc khi có giọng, 10 loại tiếng hiệu ứng tạo bằng thuật toán (thư viện, làn riêng, tự gắn theo đồ họa, bộ tiếng theo bộ phong cách), tiếng của người dùng, hòa âm 16 ms ở điểm cắt, giới hạn đỉnh −1 dBTP khi chuẩn hóa. Schema v8. Chi tiết ở mục 4c và `docs/test-report.md` mục 2.4-D.
-- **Giai đoạn E chưa làm** (AI đạo diễn đồ họa, AI học phong cách v3). Prompt dán sẵn: `docs/prompts/2.4-giai-doan-E.md`.
+- **Giai đoạn D (Âm thanh) đã xong**, người dùng đã thử 6 điểm trên Windows, đạt (báo trong tin nhắn đầu của phiên E): hạ nhạc khi có giọng, 10 loại tiếng hiệu ứng tạo bằng thuật toán (thư viện, làn riêng, tự gắn theo đồ họa, bộ tiếng theo bộ phong cách), tiếng của người dùng, hòa âm 16 ms ở điểm cắt, giới hạn đỉnh −1 dBTP khi chuẩn hóa. Schema v8. Chi tiết ở mục 4c và `docs/test-report.md` mục 2.4-D.
+- **Giai đoạn E đã xong**, chưa được người dùng thử trên Windows: 6 điều chỉnh sau thử nghiệm D (việc 0), kế hoạch đồ họa `.graphics.json`, AI đạo diễn đồ họa, AI học phong cách v3 → bộ phong cách. Chưa thử với key Gemini thật và chưa nghiệm thu trên 2 video mẫu thật (phiên E không nhận được file video). Chi tiết ở mục 4d và `docs/test-report.md` mục 2.4-E.
+- **Giai đoạn F (tùy chọn) chưa làm**: whisper.cpp, xuất / nhập HyperFrames, Remotion nếu cần. Prompt dán sẵn: `docs/prompts/2.4-giai-doan-F.md`.
 - `package.json` là **2.4.0** (người dùng tự đổi ở commit 048023d). Người dùng tự chọn số phiên bản, phải hỏi trước khi đổi.
-- Schema dự án **version 8** (từ giai đoạn D, đọc được v1–v7); công thức `.style.json` version 2.
+- Schema dự án **version 9** (từ giai đoạn E, đọc được v1–v8); công thức `.style.json` **version 3** (đọc được v1, v2); file kế hoạch đồ họa `.graphics.json` version 1.
 - Phát hành trước: tag `v1.2.3`, `v2.3.6`, `v2.3.8` có Release. **2.4 chưa có tag.**
 
 ## 2. Đã làm trong giai đoạn A
@@ -216,6 +220,22 @@ Test mới: `tests/unit/c8.test.ts`, `tests/e2e/g13-v24c2.spec.ts`, cảnh thứ
 
 Test mới: unit `sfxSynth`, `sfxSets`, `sfxMix`, `duck`, `xfade`, phần đỉnh thật của `toolsCore`; E2E `tests/e2e/g14-v24d.spec.ts` (4 bài, đo bằng ffmpeg qua `tests/e2e/audioMeasure.ts`); smoke `tests/electron-smoke-audio.cjs`. Test xuất hai lần trong một trang phải gọi `__pcgx.actions.resetLastExport()` (gán `lastExport = null` không có tác dụng).
 
+## 4d. Đã làm trong giai đoạn E (AI đạo diễn đồ họa, kế hoạch đồ họa, AI học phong cách v3)
+
+| Phần | File |
+|---|---|
+| Việc 0: tỉ lệ Gốc | `withSourceAspect`, `withShortAspect` trong `src/core/project.ts`; schema v9 (`aspect.preset = 'source'`) |
+| Việc 0: timeline kiểu CapCut, khóa làn | thứ tự làn trong `src/ui/timeline/Timeline.tsx`, `Track.locked` + `src/core/locks.ts`; toast ở góc trên phải |
+| Việc 0: AI học phong cách trong tab AI | `src/ui/LearnedStyle.tsx`, `src/state/learnedStyleActions.ts` (`doc.learnedStyle = { formula, auto }`, tự áp sau Chuyển Short / Tối ưu video có thoại) |
+| Việc 0: phụ đề kéo trên khung xem trước | `src/ui/SubtitleBox.tsx`, `style.posX`, `subtitleLayout` trong `src/core/overlays.ts` (xem trước, worker xuất, runtime HTML dùng chung) |
+| Việc 0: Chuẩn hóa / Lọc ồn ở tab Âm thanh, hộp thoại xuất xong | `src/state/audioFxActions.ts`, `source.audioFx`, `audioFxCopy` trong `electron/tools.ts`; `loudnormApplyFilter` kẹp LRA ≥ 0,1 |
+| Kế hoạch đồ họa | `src/graphics/plan.ts` (`parseGraphicsPlan`, `validatePlan`, `applyPlan`, `planFromDoc`, `facesOnTimeline`), `src/state/planActions.ts`, `src/ui/PlanFileButtons.tsx`; `GraphicClip.auto = 'ai'`; định dạng ở `docs/timeline-schema.md` |
+| AI đạo diễn đồ họa | `src/graphics/director.ts` (danh mục, lời nói, lời dặn, `directorSchema`, `directorAnswerToPlan`, `wordsFromCues`, `mockDirectorAnswer`), `src/ai/director.ts` (lớp nhà cung cấp: `geminiDirector`, `mockDirector`), `src/state/directorActions.ts` (`runGraphicsDirector`, `clearDirectorDraft`), `src/ui/GraphicsDirector.tsx` |
+| AI học phong cách v3 | `src/graphics/styleKit.ts` (gom cụm màu OKLab, vai trò màu, font gần nhất, preset, mật độ, tiếng hiệu ứng, `buildLearnedKit`, `kitFromFormula`, `kitOf`, `kitsFor`, phần hỏi AI, `mockKitReading`), `src/core/styleFormula.ts` (đọc `.style.json` v1 / v2 / v3), `src/media/style.worker.ts` (`swatches` 64 px), `src/state/styleActions.ts` (16 khung), `src/ui/LearnedKitBox.tsx`; `StyleKit.autoSfx` trong `src/graphics/theme.ts` và `src/graphics/kitApply.ts`; tài liệu `docs/style-formula.md` |
+| Hướng dẫn (nút i) | `src/ui/HelpDialog.tsx`: trang mới "AI đạo diễn đồ họa và kế hoạch đồ họa", viết lại "AI học phong cách" |
+
+Test mới: unit `plan.test.ts`, `director.test.ts`, `styleKit.test.ts`; E2E `tests/e2e/g16-v24e.spec.ts` (3 bài); fixture `tests/fixtures/kit_ref.mp4` (`npm run gen:fixtures`). Bộ "Học: …" có mã `hoc`, lấy từ `doc.learnedStyle.formula.kit` qua `kitOf(doc, id)`; mọi chỗ cần bộ theo mã phải dùng `kitOf` / `kitsFor`, không dùng `kitById` (chỉ có 7 bộ dựng sẵn).
+
 ## 5. Kết quả kiểm thử
 
 Xem `docs/test-report.md` mục 2.4-D, 2.4-C bổ sung, 2.4-C, 2.4-B và 2.4-A. Tóm tắt giai đoạn D: typecheck đạt, unit 298/298, E2E 51/51, smoke âm thanh 10/10 (hạ nhạc −11,98 dB trên file xuất, −14,0 LUFS sau chuẩn hóa, đỉnh ≤ −1 dBTP, thêm nhạc + tiếng hiệu ứng chậm hơn 6–14 %), smoke gốc, 2.4 A 19/19, đồ họa B 12/12, giai đoạn C 38/38. Tóm tắt phần bổ sung sau thử nghiệm C: typecheck đạt, unit 243/243, E2E 47/47, smoke Electron giai đoạn C 38/38 (thêm cảnh "Trắng – Xanh y tế" với phụ đề Chữ đuổi, so 1:1 4 khung; nhận diện mặt chạy trong app đóng gói với WebGL phần mềm, máy không WebGL thì báo rõ), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 A (19/19) đạt; workflow Windows lượt 47369726992 (commit `105da4d`) đạt. Tóm tắt giai đoạn C: typecheck đạt, unit 231/231, E2E 43/43, smoke Electron giai đoạn C 26/26 (dựng lại 2 đoạn 15 giây theo 2 bộ, so 1:1 9 khung: 8 mẫu + 4 bố cục), smoke đồ họa giai đoạn B 12/12, smoke gốc và 2.4 đạt; workflow Windows lượt 47335294826 đạt (thử cài 14/14). Tóm tắt giai đoạn B: typecheck đạt, unit 208/208, E2E 39/39, smoke Electron đồ họa 12/12 (Linux, xvfb). Giai đoạn A: smoke Electron 2.4 19/19; workflow Windows thử cài → chạy → cập nhật → gỡ 14/14 mục đạt; người dùng thử tay 7/7 bước đạt. Chạy lại:
@@ -264,7 +284,8 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 `KNOWN_ISSUES.md` mục 1–2 (AI thật), 4 (Windows thật), 11–16.
 
-- Giai đoạn D chưa thử trên Windows và chưa nghe bằng tai: test chỉ đo số. Cần thử: hạ nhạc trên video thật có lời nói (và video gốc có ồn / nhạc nền), tiếng hiệu ứng nghe có hợp không, bộ mã hóa AAC của Windows với tiếng gõ phím, chuẩn hóa + lọc ồn trên video thật.
+- Giai đoạn E chưa thử trên Windows. Chưa thử AI đạo diễn đồ họa và AI học phong cách v3 với **Gemini thật** (không có key trong môi trường build; unit test chỉ kiểm tra đúng yêu cầu gửi đi qua fetch giả). Chưa nghiệm thu trên **2 video mẫu thật** (phiên E không nhận được file video): kết quả "gần bộ Kem – Cam Serif 97 %" đo trên video tổng hợp `kit_ref.mp4`. Chưa thử bản sao Chuẩn hóa / Lọc ồn ở tab Âm thanh với video thật dài trên Windows.
+- Giai đoạn D: người dùng thử 6 điểm trên Windows, đạt. Chưa có số đo bằng tai về tiếng hiệu ứng, AAC của Windows với tiếng gõ phím.
 
 - Giai đoạn C: người dùng đã thử bước 1–6 trên Windows (đạt). Chưa thử nút nhập font mới.
 - Bổ sung sau thử nghiệm C: người dùng báo cơ bản đạt trên Windows, chưa có số liệu chi tiết. Các điểm chưa được kiểm riêng: tránh mặt với mặt người thật (test chỉ có mặt giả lập; mô hình thật mới được kiểm là tải và chạy được), chữ đuổi với bản chép lời ElevenLabs thật, cửa sổ app trên laptop 125–150 %, xuất video 59,94 khung/giây ở 29,97.
@@ -338,20 +359,22 @@ Spike: `xvfb-run -a -s "-screen 0 1920x2100x24" npx electron scripts/spike-html-
 
 ## 10. Bước tiếp theo (ưu tiên giảm dần)
 
-1. **Người dùng thử giai đoạn D trên Windows** (danh sách ở cuối `docs/test-report.md` mục 2.4-D và trong câu trả lời cuối của phiên D), ghi kết quả vào dòng "Kết quả tôi đã thử" của prompt E.
-2. **Giai đoạn E — AI đạo diễn đồ họa, AI học phong cách v3**: dán `docs/prompts/2.4-giai-doan-E.md` vào phiên mới, đính kèm lại 2 video mẫu.
-3. Người dùng còn thử bước 7 của C (nhập font .ttf) khi tiện.
-4. Có thể làm thêm cho âm thanh: tiếng thu thật (giấy, cửa…) có giấy phép rõ; tự dời tiếng gắn khi đổi kiểu hiệu ứng vào; hạ nhạc phân biệt lời nói với tiếng ồn (VAD); chuẩn hóa độ to trên bản web.
-5. Người dùng chọn thời điểm push tag `v2.4.0`.
-6. Có thể làm thêm cho đồ họa:
+1. **Người dùng thử giai đoạn E trên Windows** (danh sách trong câu trả lời cuối của phiên E và dòng "Kết quả tôi đã thử" của `docs/prompts/2.4-giai-doan-F.md`): việc 0, xuất / nhập kế hoạch đồ họa, AI đạo diễn đồ họa với key Gemini thật, AI học phong cách v3 trên video mẫu thật.
+2. Lỗi tìm thấy khi thử thì sửa trước (việc 0 của phiên sau). Nếu bộ học được từ video mẫu thật lệch nhiều: chỉnh ngưỡng gom cụm màu (`SNAP_DISTANCE`, khoảng cách hạt giống / gộp trong `clusterColors`), hệ số 2,8 giây của `densityFrom`, ngưỡng `sfxStats`.
+3. **Giai đoạn F (tùy chọn)**: dán `docs/prompts/2.4-giai-doan-F.md` vào phiên mới, xóa phần không chọn; đính kèm 2 video mẫu nếu muốn kiểm lại học phong cách trên video thật.
+4. Người dùng còn thử bước 7 của C (nhập font .ttf) khi tiện.
+5. Có thể làm thêm cho âm thanh: tiếng thu thật (giấy, cửa…) có giấy phép rõ; tự dời tiếng gắn khi đổi kiểu hiệu ứng vào; hạ nhạc phân biệt lời nói với tiếng ồn (VAD); chuẩn hóa độ to trên bản web.
+6. Người dùng chọn thời điểm push tag `v2.4.0`.
+7. Có thể làm thêm cho đồ họa:
    - tham số ảnh trong mẫu (Lưới ô trôi, Thẻ nghiêng 3D đang dùng ô màu);
-   - bộ phong cách của người dùng (lưu / sửa theme);
+   - sửa tay bộ phong cách (đổi từng màu, font của bộ "Học: …" hay bộ tự tạo) rồi lưu lại;
+   - thêm Claude API làm nhà cung cấp thứ hai cho AI đạo diễn đồ họa (cùng giao diện `GraphicsDirectorProvider` trong `src/ai/director.ts`);
    - ảnh thu nhỏ theo bộ đang chọn;
    - chữ phụ đề tự đổi màu trên nền sáng;
    - tránh mặt theo suốt thời gian đồ họa hiện (hiện chỉ nhìn một khung), dời ngang / thu nhỏ khi không đủ chỗ dọc;
    - che phụ đề có sẵn trong video gốc (video mẫu thứ hai có chữ vàng cháy sẵn trong hình);
    - kiểm tra dấu tiếng Việt khi nhập font;
    - gộp file Bold / Italic cùng họ.
-7. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
-8. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
-9. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).
+8. Nếu sau này chụp đồ họa lỗi trên một máy Windows khác: xem thông báo lỗi (cỡ khung nhận được, "cửa sổ ẩn không vẽ lại"), thử tắt tăng tốc phần cứng, ghi lại GPU.
+9. Kèm file THIRD_PARTY_NOTICES (văn bản giấy phép của các gói npm đã bundle vào app) trong bản phát hành, ví dụ sinh khi build (`docs/third-party.md` mục 2 ghi đây là việc còn thiếu). Font đã có `licenses/fonts-OFL.txt`.
+10. Có thể làm thêm cho Video phủ: dời keyframe khi cắt mép trái; dọn proxy cũ trong Cài đặt → Công cụ; tone mapping HDR khi tạo proxy (`zscale`, cần kiểm tra bản build essentials).

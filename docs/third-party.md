@@ -1,6 +1,6 @@
 # Thành phần bên thứ ba và giấy phép
 
-Danh sách mọi thứ được đóng gói hoặc tải về cùng app, giấy phép và nguồn. Cập nhật lần cuối: 2.4 giai đoạn C (2026-12-04). Kiểm tra bằng `package.json` của từng gói trong `node_modules`, file LICENSE và README của bản build.
+Danh sách mọi thứ được đóng gói hoặc tải về cùng app, giấy phép và nguồn. Cập nhật lần cuối: 2.4 giai đoạn E (2026-12-05). Giai đoạn D và E không thêm thư viện, font hay công cụ nào. Kiểm tra bằng `package.json` của từng gói trong `node_modules`, file LICENSE và README của bản build.
 
 ## 1. Công cụ đi kèm bản cài đặt Windows (từ 2.4)
 
@@ -76,7 +76,8 @@ Chưa làm: app chưa kèm một file tổng hợp văn bản giấy phép (THIR
 - **HyperFrames engine** (Puppeteer + chrome-headless-shell): không đưa vào. App dùng cùng mô hình (HTML + CSS + Web Animations API, tua theo thời gian) nhưng tự viết runtime nhỏ (`src/graphics/runtime`, mã của dự án) và chụp bằng cửa sổ Electron offscreen có sẵn: nhanh hơn capturePage gần gấp đôi, cho cùng kết quả với cùng thời điểm, không phải tải thêm trình duyệt.
 - **Bebas Neue, Caveat**: OFL-1.1 nhưng không có bộ ký tự tiếng Việt, bị script kiểm tra loại.
 - **Thư viện tiếng hiệu ứng có sẵn (freesound, Pixabay, Zapsplat…)** *(2.4 D)*: không đưa vào. Giấy phép mỗi tiếng một khác (CC-BY cần ghi công trong từng video, một số cấm phân phối lại trong phần mềm). 10 loại tiếng hiệu ứng của app (whoosh, swoosh lên / xuống, pop, click, tick, gõ phím, ding, tiền, lấp lánh) được **tạo bằng thuật toán** trong `src/audio/sfxSynth.ts` (mã của dự án: nhiễu lọc dải, sóng sin tắt dần, bộ lọc biquad), nên không có file âm thanh nào của bên thứ ba và người dùng dùng tự do trong video. Tiếng người dùng tự nhập ("Tiếng của bạn") nằm trên máy họ, không đi kèm app.
+- **Thư viện gom cụm màu, đổi hệ màu, k-means** *(2.4 E)*: không đưa vào. Gom cụm màu (OKLab, k-means trên histogram), đo tiếng hiệu ứng trong mức âm, chọn font gần nhất là mã của dự án (`src/graphics/styleKit.ts`). AI đạo diễn đồ họa và AI học phong cách v3 gọi Gemini API bằng `fetch` như các tính năng AI cũ, không thêm SDK.
 
 ## 5. Dữ liệu thử
 
-Video, ảnh và tiếng dùng trong test được tạo bằng ffmpeg (`scripts/gen-fixtures.sh`, nguồn `testsrc2`, `sine`, `anoisesrc`) và không nằm trong repo. Tiếng thử của 2.4 D (file WAV tiếng chuông, tiếng giọng + tiếng hiệu ứng để đo độ to) cũng được tạo ngay trong test. Video mẫu của người dùng không được đưa vào repo.
+Video, ảnh và tiếng dùng trong test được tạo bằng ffmpeg (`scripts/gen-fixtures.sh`, nguồn `testsrc2`, `sine`, `anoisesrc`) và không nằm trong repo. Tiếng thử của 2.4 D (file WAV tiếng chuông, tiếng giọng + tiếng hiệu ứng để đo độ to) cũng được tạo ngay trong test. Video thử `kit_ref.mp4` của 2.4 E (khối màu kem / trắng / cam / bạc hà vẽ bằng `drawbox`, tiếng pop tạo bằng `aevalsrc`) cũng tạo bằng script này; nó chỉ bắt chước kiểu màu của bộ Kem – Cam Serif, không có hình hay chữ của video mẫu. Video mẫu của người dùng không được đưa vào repo.

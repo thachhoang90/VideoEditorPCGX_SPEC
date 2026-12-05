@@ -208,3 +208,28 @@ _Cập nhật 1.2.3:_ lỗi Gemini 503 ("model is currently experiencing high de
   - Khi tiếng hiệu ứng to hơn hẳn giọng nói (tiếng hiệu ứng là phần to nhất của video), không đưa được về −14 LUFS mà không bóp méo tiếng hiệu ứng. FFmpeg (loudnorm) khi đó dừng ở mức thấp hơn (thử với tiếng giả lập: −17 LUFS). Thông báo sau khi xuất ghi đúng con số đo được. Cách xử lý: giảm âm lượng tiếng hiệu ứng (mặc định 80 %) rồi xuất lại.
   - Đỉnh được giữ ≤ −1 dBTP: loudnorm nhắm −1,5 dBTP; sau khi mã hóa AAC mà đo vẫn vượt −1 dBTP thì app mã hóa lại một lần, thấp hơn vừa đủ (độ to giảm tương ứng, thường dưới 0,5 dB). Mất thêm một lượt FFmpeg (khoảng 1–2 giây cho video 1 phút).
   - Bản web không có hai lựa chọn này (cần FFmpeg).
+
+## 17. Giới hạn của giai đoạn E (2.4, AI đạo diễn đồ họa, AI học phong cách v3)
+
+- **Chưa gọi Gemini thật**: môi trường làm việc không có API key.
+  - AI đạo diễn đồ họa và phần đọc bộ phong cách của AI học phong cách mới chạy bằng provider giả lập (`?mockAI=1`).
+  - Yêu cầu gửi Gemini (lời dặn, danh mục mẫu, lời nói, schema) được kiểm bằng unit test với fetch giả. Chưa biết Gemini thật bám schema và mật độ tốt đến đâu.
+  - Bộ kiểm tra / kẹp luôn chạy sau câu trả lời. Mục sai bị bỏ hoặc chỉnh, và thông báo liệt kê từng mục.
+- **Hai video mẫu không được đính kèm trong phiên này**, nên chưa nghiệm thu trên video thật:
+  - video người nói + bộ Kem – Cam Serif;
+  - `video_2.mp4` → bộ gần Kem – Cam Serif.
+
+  Thay vào đó dùng video tổng hợp `tests/fixtures/kit_ref.mp4` có màu kem / cam / bạc hà và tiếng pop. Kết quả: bộ gần Kem – Cam Serif 97 %, sai lệch màu dưới 0,06 (OKLab).
+- **AI đạo diễn đồ họa**:
+  - Gửi tối đa 3000 từ (khoảng 15–20 phút lời nói). Phần sau không được đặt đồ họa.
+  - Tránh mặt chỉ dùng khi đã chạy phân tích video (cần vị trí mặt). Chưa phân tích thì đồ họa đặt theo vị trí AI chọn.
+  - Lời dặn cấm AI bịa số liệu, nhưng chữ trên đồ họa vẫn cần người dựng đọc lại trước khi xuất.
+  - Chữ dài bị rút gọn theo giới hạn của bộ kiểm tra (48 ký tự, chữ định dạng 90), có thể cắt giữa ý. Sửa lại ở cột Thuộc tính.
+- **AI học phong cách v3**:
+  - **Màu**: không có AI đánh dấu khung có đồ họa thì app gom màu trên mọi khung. Tường sáng, áo trắng có thể bị lấy làm màu thẻ hoặc màu nền. Có AI thì chỉ dùng các khung có đồ họa.
+  - **Mật độ**: ước lượng từ 16 khung, với giả định mỗi đồ họa hiện khoảng 2,8 giây. Sai số vài đồ họa mỗi phút; mức Ít / Vừa / Dày thường đúng.
+  - **Tiếng hiệu ứng**: chỉ bắt tiếng ngắn (pop, click, ting). Bỏ sót tiếng "vút" dài; nhạc có trống dồn có thể bị đếm nhầm. Đây là ước lượng, nên bảng tóm tắt ghi "ước lượng".
+  - **Font**: chỉ chọn được trong 25 font của app. Font riêng của video mẫu không dựng lại được; tiêu đề nghiêng chỉ có khi font gần nhất có kiểu nghiêng.
+  - **Mẫu đồ họa**: nhãn mẫu do AI gán theo danh mục 34 mẫu. Đồ họa không có mẫu tương tự trong app sẽ không học được.
+  - **Đổi phong cách khi đang dùng bộ "Học: …"**: học hoặc mở một phong cách khác thì giao diện đồ họa chưa đổi ngay. Bấm "Áp dụng bộ phong cách" (hoặc chạy AI đạo diễn đồ họa, nó tự áp lại) để đổi.
+- Bản web xem trước được đồ họa do AI đặt. Xuất video có đồ họa vẫn chỉ ở bản Windows (quyết định 2).

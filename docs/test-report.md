@@ -1,5 +1,44 @@
 # Báo cáo kiểm thử
 
+## 2.4 — giai đoạn E: AI đạo diễn đồ họa, kế hoạch đồ họa, AI học phong cách v3 (2026-12-05, `package.json` 2.4.0)
+
+Môi trường thử như giai đoạn D: Linux, 4 nhân, không GPU, Chromium của Playwright, ffmpeg 6.1. **Không có key Gemini**: AI đạo diễn đồ họa và AI học phong cách chạy bằng provider giả lập (`?mockAI=1`); yêu cầu gửi Gemini chỉ được kiểm tra qua `fetch` giả. **Hai video mẫu không được đính kèm** trong phiên này, nên phần học phong cách được thử trên video tổng hợp `tests/fixtures/kit_ref.mp4` (720×1280, 20 giây, khối màu kem / trắng / cam / bạc hà xen kẽ, 5 tiếng pop), bắt chước kiểu màu của bộ Kem – Cam Serif.
+
+| Hạng mục | Kết quả |
+|---|---|
+| Typecheck (web + Electron) | Đạt |
+| Unit test | 356/356 đạt (34 file) |
+| E2E (Playwright, Chromium) | 60/60 đạt (6,4 phút, trước khi sửa nút xuống dòng); lượt cuối: đang chạy |
+| Smoke Electron | đang chạy (sau E2E) |
+
+### Bài mới
+
+| Test | Kết quả |
+|---|---|
+| Unit `plan.test.ts` (19): đọc câu trả lời AI và file `.graphics.json`; báo rõ file không phải JSON, file phong cách, file dự án, bản mới hơn; mẫu không có bị bỏ, kiểu lạ về mặc định; tham số lạ bị bỏ, số bị kẹp; chữ ≤ 48 ký tự, chữ định dạng ≤ 90, danh sách ≤ 6 dòng; thời điểm theo từ, từ ngoài danh sách bị bỏ; thời lượng kẹp 0,8–8 giây, quá cuối video thì bỏ; mật độ (khoảng cách, mọi cửa sổ 60 giây, ưu tiên cao giữ trước); giới hạn lớp, bố cục không chồng nhau; phóng to theo từ; tránh mặt (dời lên / xuống, không vào dải phụ đề); thay đồ họa AI cũ, giữ đồ họa tự thêm; xuất → nhập khứ hồi | Đạt |
+| Unit `director.test.ts` (7): danh mục đủ 34 mẫu; lời nói "số thứ tự, chữ, giây" kèm bộ phong cách, mật độ, tỉ lệ khung; schema câu trả lời (danh sách mẫu đóng, tham số key / value); câu trả lời → kế hoạch, đánh dấu "ai"; provider giả lập đúng mật độ, lỗi cố ý bị bắt; lời nói lấy từ phụ đề; yêu cầu gửi Gemini (lời dặn hệ thống, danh mục, lời nói, nhiệt độ 0,6, schema) qua `fetch` giả | Đạt |
+| Unit `styleKit.test.ts` (19): gom cụm màu (kem, trắng, cam, bạc hà, mực tách riêng, đúng tỉ lệ, tất định; độ phủ theo khung; chỉ gom trên khung có đồ họa khi AI đánh dấu ≥ 2); vai trò màu bộ sáng / tối; màu AI gọi tên gần cụm đo được thì lấy đúng mã đo; font gần nhất trong 25 font; preset phụ đề; mật độ; tiếng "pop" ngắn, bỏ qua lời nói; đếm mẫu và bố cục; video kem / cam → gần Kem – Cam Serif; thành `StyleKit` (cùng công thức → cùng đối tượng); `kitOf`, danh sách bộ, áp bộ, thư viện; provider giả lập; kiểm tra phần "kit" của câu trả lời AI; `.style.json` v1 / v2 / v3, bộ hỏng bị bỏ kèm ghi chú, bản mới hơn bị từ chối; dự án mở lại giữ bộ | Đạt |
+| E2E `g16` kế hoạch đồ họa: xuất `.graphics.json` 2 đồ họa + tiếng, xóa, nhập lại đúng như cũ (cả tiếng vào); một lần Hoàn tác bỏ cả đồ họa lẫn tiếng, Làm lại đặt lại; file có mục sai (mẫu lạ, thời lượng 99 giây, cỡ 9999, chữ dài, tham số lạ) được bỏ / kẹp / rút gọn kèm lý do; hỏi Thay toàn bộ / Thêm vào; file phong cách bị báo lỗi, không đụng dự án | Đạt |
+| E2E `g16` AI đạo diễn đồ họa (giả lập): video 3 phút, bộ Kem – Cam Serif, mật độ Dày; chưa có lời nói thì đề nghị tạo phụ đề trước; bản nháp < 2 phút; tiêu đề hook trong 3 giây đầu; khoảng cách ≥ 1,5 giây; mọi cửa sổ 60 giây ≤ 10 đồ họa; đồ họa tự thêm giữ nguyên khi chạy lại; một lần Hoàn tác bỏ cả đồ họa lẫn tiếng | Đạt (số liệu dưới) |
+| E2E `g16` AI học phong cách v3 (giả lập) từ `kit_ref.mp4`: bộ gần Kem – Cam Serif ≥ 80 %, sai khác màu theo vai trò < 0,06; Playfair nghiêng; preset Serif; mẫu hay dùng; 9–11/16 khung có đồ họa → Dày; có tiếng hiệu ứng; lưu `.style.json` v3 rồi mở lại ra cùng bộ; Áp dụng + AI đạo diễn đồ họa: bộ "Học: Kem mẫu", preset Serif, bật Tự gắn tiếng hiệu ứng, ≥ 15 đồ họa, > 5 tiếng; một lần Hoàn tác về như cũ | Đạt (số liệu dưới) |
+| E2E `g9-v238` (cũ): file `.style.json` lưu ra là version 3, có `kit.colors` | Đạt |
+
+### Số đo
+
+| Đo | Kết quả | Ngưỡng đạt |
+|---|---|---|
+| AI đạo diễn đồ họa (giả lập), video 3 phút, Dày, Kem – Cam Serif | 29 đồ họa, 18 lần phóng to, 24 tiếng hiệu ứng, nhấn 33 từ phụ đề; bỏ 6 mục sai hoặc quá dày, chỉnh 4 giá trị; 514 từ lấy từ phụ đề; 0,2 giây (không tính tạo phụ đề giả lập) | < 2 phút, ≥ 15 đồ họa |
+| Học phong cách từ `kit_ref.mp4` | gần "Kem – Cam Serif" 97 %; 10/16 khung có đồ họa → khoảng 13,4 đồ họa/phút (Dày); khoảng 15 tiếng ngắn/phút (5 tiếng pop trong 20 giây) | ≥ 80 %, 9–11 khung |
+| Áp dụng + AI đạo diễn đồ họa với bộ học được | 30 đồ họa, 18 lần phóng to, 25 tiếng hiệu ứng, nhấn 33 từ; bỏ 5 mục | ≥ 15 đồ họa, > 5 tiếng |
+
+Bộ học được từ video tổng hợp chỉ cho thấy cách đo đúng hướng: màu được vẽ gần màu của bộ Kem – Cam Serif nên kết quả gần là điều chờ đợi. Video mẫu thật có người nói, nền phức tạp và chữ cháy sẵn, nên kết quả có thể kém hơn. Cần đính kèm lại `video_2.mp4` để đo.
+
+### Chưa thử được
+
+- Gemini thật: chất lượng chữ AI viết, thời gian một lần gọi với 3000 từ, số mục bị bộ kiểm tra bỏ.
+- Hai video mẫu thật (xem trên).
+- Bản sao Chuẩn hóa / Lọc ồn ở tab Âm thanh trên Windows với video dài (smoke Linux đã đo trên video 12 giây).
+
 ## 2.4 — giai đoạn D: Âm thanh (2026-12-04, `package.json` 2.4.0)
 
 Môi trường thử như giai đoạn C: Linux, 4 nhân, không GPU, Chromium của Playwright, ffmpeg 6.1 để đo. "Giọng" là tiếng bíp 880 Hz của video mẫu (1,5 giây có, 1,5 giây không); "nhạc" là `tests/fixtures/music.mp3` (330 + 495 Hz). Không dùng video hay giọng của người dùng.

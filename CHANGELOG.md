@@ -460,3 +460,68 @@ Sửa theo 2 video và ảnh chụp người dùng gửi sau khi thử các mụ
 - E2E mới `tests/e2e/g14-v24d.spec.ts` (4 bài, đo file xuất bằng ffmpeg): hạ nhạc (xem trước = file xuất), thư viện tiếng hiệu ứng và tự gắn theo đồ họa, tiếng hiệu ứng xem trước = file xuất (dạng sóng, mức) và tiếng của người dùng, hòa âm ở điểm cắt. Tổng 51/51 đạt.
 - Smoke Electron mới `tests/electron-smoke-audio.cjs` (10/10): xuất có nhạc hạ theo giọng + tiếng hiệu ứng + chuẩn hóa + lọc ồn, đo bằng ffmpeg.
 - Sửa hạ tầng test: phép gán `__pcgx.actions.lastExport = null` không có tác dụng (module namespace), nên khi một trang xuất hai lần, lần sau không được đợi. Thêm `resetLastExport()`; mọi E2E và smoke dùng hàm này.
+
+## 2.4 — giai đoạn E: AI đạo diễn đồ họa, kế hoạch đồ họa, AI học phong cách v3 (package.json vẫn 2.4.0)
+
+**Việc 0: 6 điều chỉnh sau thử nghiệm giai đoạn D**
+- Tỉ lệ khung: thứ tự Gốc, 4:3, 3:4, 16:9, 9:16, Tự do. **Gốc** (giữ tỉ lệ video) là mặc định của dự án mới. Chuyển Short trên video ngang đang ở Gốc thì app tự đổi sang 9:16.
+- Timeline kiểu CapCut: làn Video, Khung và Âm thanh gốc ghim dưới cùng; các làn khác xếp phía trên (Phụ đề, Đồ họa, Ảnh, Video phủ, Tiếng hiệu ứng, Âm thanh thêm). Mỗi làn có ổ khóa: làn khóa không chọn, kéo, sửa, xóa, thả được. Thông báo dời lên góc trên phải.
+- Nút "i" hướng dẫn: nền đỏ, chữ to.
+- "AI học phong cách" chuyển vào tab AI short video và AI edit Video, bỏ "Nhịp cắt". Phong cách đã học lưu trong dự án. Các mục đã tích (zoom, chuyển cảnh, rung, phụ đề, B-roll, nhạc) tự áp ngay sau "Chuyển Short bằng AI", "Chuyển Short thủ công" và "Tối ưu video có thoại bằng AI", cùng một bước Hoàn tác.
+- Phụ đề trên khung xem trước: bấm để chọn, kéo để dời (hút về giữa), kéo góc để đổi cỡ. Thêm `style.posX`; xem trước, worker xuất và runtime HTML dùng chung một cách tính khối chữ.
+- Tab Âm thanh (bản Windows) có "Chuẩn hóa âm lượng −14 LUFS" và "Lọc ồn giọng nói". FFmpeg tạo bản sao video có âm thanh đã xử lý (hình chép nguyên), dùng cho cả xem trước và file xuất, nên nghe trước được. Xuất xong có hộp thoại "Mở thư mục chứa file" / "Về màn hình dựng" (tắt được trong Cài đặt).
+- Sửa lỗi: âm thanh đều (LRA đo được = 0) làm loudnorm của FFmpeg chuyển sang chế độ động, vì FFmpeg hiểu `measured_LRA=0` là "chưa đo". Nay kẹp ≥ 0,1.
+
+**Kế hoạch đồ họa `.graphics.json`**
+- File liệt kê từng đồ họa: mẫu, kiểu, thời điểm theo giây hoặc theo số thứ tự từ, tham số chữ, từ nhấn, vị trí, bố cục, tiếng hiệu ứng, phóng to. Định dạng mô tả trong `docs/timeline-schema.md`, để nhờ Claude (chat) viết rồi nhập vào app.
+- Nút **Xuất kế hoạch đồ họa** / **Nhập kế hoạch đồ họa** ở tab Đồ họa. Khi nhập, app hỏi **Thay toàn bộ** hay **Thêm vào**.
+- Bộ kiểm tra / kẹp (`src/graphics/plan.ts`):
+  - mẫu và kiểu phải có thật; tham số theo schema của mẫu;
+  - chữ ≤ 48 ký tự, chữ định dạng ≤ 90, danh sách ≤ 6 dòng;
+  - thời gian 0,8–8 giây và nằm trong video;
+  - mật độ Ít / Vừa / Dày (số đồ họa mỗi cửa sổ 60 giây, khoảng cách tối thiểu);
+  - không chồng quá số lớp, bố cục không chồng nhau, tránh che mặt.
+
+  Mục sai được bỏ hoặc chỉnh lại, kèm lý do từng mục. File phong cách, file dự án hay file của bản mới hơn được báo rõ.
+- Một lần nhập là một bước Hoàn tác, gồm cả tiếng hiệu ứng của đồ họa. Schema dự án v9 thêm `GraphicClip.auto = "ai"` (không bắt buộc).
+
+**AI đạo diễn đồ họa** (tab AI edit Video)
+- AI đọc lời nói của phần đã dựng (bản chép lời có mốc từng từ, hoặc phụ đề) cùng danh mục 34 mẫu, bộ phong cách và ảnh / video trong thư viện. Kết quả trả về là kế hoạch đồ họa: tiêu đề hook ở đầu video, thẻ ý chính, số liệu, danh sách, phóng to theo từ nhấn, từ nhấn trong phụ đề, tiếng hiệu ứng.
+- Kế hoạch đi qua đúng bộ kiểm tra / kẹp của file `.graphics.json`. Mật độ Ít (3/phút), Vừa (6/phút), Dày (10/phút).
+- Chạy lại chỉ thay đồ họa do AI đặt; đồ họa tự thêm giữ nguyên. Có nút **Bỏ bản nháp AI**. Đổi bộ phong cách, đồ họa, tiếng và từ nhấn nằm trong một bước Hoàn tác.
+- Chưa có lời nói thì app đề nghị tạo phụ đề trước. Báo cáo ghi số đồ họa, số lần phóng to, số tiếng, số từ nhấn, các mục bị bỏ, model và thời gian.
+- Lớp nhà cung cấp (`src/ai/director.ts`): Gemini hôm nay (có thử lại, model dự phòng), provider giả lập cho `?mockAI=1`.
+
+**AI học phong cách v3 → bộ phong cách**
+- App xem 16 khung hình của video mẫu (trước là 10). Một lần gọi Gemini đọc thêm:
+  - khung nào có đồ họa, giống mẫu nào, bố cục gì;
+  - màu theo vai trò;
+  - kiểu chữ tiêu đề / chữ thường;
+  - kiểu phụ đề gần nhất;
+  - độ bo góc.
+- Màu **đo được**: gom cụm màu (OKLab, k-means) trên các khung có đồ họa. Màu AI gọi tên được thay bằng đúng mã của cụm đo được gần nhất.
+- Font gần nhất trong 25 font của app; preset phụ đề gần nhất.
+- Tần suất từng mẫu, bố cục hay dùng, mật độ đồ họa mỗi phút. Tiếng hiệu ứng ngắn đo từ mức âm (ước lượng).
+- Bộ có sẵn gần nhất kèm % giống: bộ học được lấy thêm mẫu ưu tiên và bộ tiếng từ bộ này.
+- Lưu `.style.json` **version 3** (trường `kit`); vẫn mở được file v1, v2. Bộ phong cách hỏng thì bỏ qua và báo; file của bản mới hơn bị từ chối.
+- Bộ "Học: <tên>" có trong danh sách bộ ở tab Đồ họa và ở AI đạo diễn đồ họa. Hai cách áp dụng:
+  - **Áp dụng bộ phong cách**: đổi theme, kiểu phụ đề, chuyển cảnh theo video mẫu. Video mẫu có tiếng hiệu ứng thì bật luôn "Tự gắn tiếng hiệu ứng".
+  - **Áp dụng + AI đạo diễn đồ họa**: áp bộ, rồi AI đặt đồ họa theo mẫu hay dùng và mật độ học được. Cả hai là một bước Hoàn tác.
+
+**Hướng dẫn sử dụng (nút i)**
+- Trang mới "AI đạo diễn đồ họa và kế hoạch đồ họa"; viết lại trang "AI học phong cách" (trong tab AI, bộ phong cách học được).
+- Cập nhật các trang:
+  - Bắt đầu: tỉ lệ Gốc;
+  - Timeline: làn ghim dưới cùng, khóa làn;
+  - Âm thanh: bản sao đã chuẩn hóa / lọc ồn;
+  - Phụ đề: kéo, đổi cỡ trên khung xem trước;
+  - Bộ phong cách: bộ "Học: …";
+  - Xuất video: hộp thoại xuất xong.
+
+**Kiểm thử**
+- Unit test mới:
+  - `plan.test.ts` (19 bài): kiểm tra / kẹp kế hoạch, mật độ, cửa sổ 60 giây, tránh mặt, đọc / ghi `.graphics.json`;
+  - `director.test.ts` (7 bài): danh mục, lời nói, schema, câu trả lời AI, provider giả lập, yêu cầu gửi Gemini qua fetch giả;
+  - `styleKit.test.ts` (19 bài): gom cụm màu, vai trò màu, font, preset, mật độ, tiếng hiệu ứng, bộ phong cách, `.style.json` v1 / v2 / v3.
+- E2E mới `tests/e2e/g16-v24e.spec.ts` (3 bài): xuất / nhập kế hoạch khứ hồi và một lần Hoàn tác; AI đạo diễn giả lập (video 3 phút + Kem – Cam Serif → bản nháp dày dưới 2 phút); học phong cách v3 từ video thử `kit_ref.mp4` (bộ gần Kem – Cam Serif 97 %), lưu / mở lại v3, áp dụng + đạo diễn, một lần Hoàn tác.
+- Fixture mới `kit_ref.mp4` (video tổng hợp màu kem / cam / bạc hà, có tiếng pop), tạo bằng `npm run gen:fixtures`.

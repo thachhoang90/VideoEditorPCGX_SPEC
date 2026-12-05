@@ -2417,7 +2417,9 @@ details.learned-style .style-tag {
   border-radius: 6px;
   background: var(--panel-2);
 }
-.director-box .btn.primary { justify-content: center; white-space: normal; }
+/* long labels ("… (giả lập)", narrow column, 125–150 % scale) wrap and the button grows instead of clipping */
+.director-box .btn.primary { justify-content: center; white-space: normal; height: auto; min-height: 30px; padding: 5px 12px; line-height: 1.25; text-align: center; }
+.learned-kit .btn { white-space: normal; height: auto; min-height: 26px; padding-top: 4px; padding-bottom: 4px; line-height: 1.25; text-align: left; }
 .director-box .plan-files { margin-bottom: 0; }
 .director-kit { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; }
 .director-kit select { width: 100%; }
